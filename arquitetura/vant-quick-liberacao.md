@@ -11,7 +11,7 @@ Dynamic Island (block revenue equal to the lock screen, fix of PR #401).
 | What | Value |
 |---|---|
 | Build | iOS 1.0.0 (33), TestFlight only, uploaded 28/11/2026 20:31 UTC (GitHub run 46186502687) |
-| Code | `main` at `108286e` (merge of PR #401), git tag `vant-quick-homologado-b33` |
+| Code | `main` at `108286e` (merge of PR #401), frozen in branch `estavel/vant-quick-b33` (never push to it) |
 | Server | migrations up to `20261129100000` applied; edge function `vant-quick` v2 |
 | Frozen | VANT Quick design and scope (Rick, 28/11): only fixes, no new behaviour |
 
@@ -56,7 +56,7 @@ The server switch does not install anything. A Pro customer sees VANT Quick only
   once. That is separate from the App Store review of build 29, which stays untouched.
 - **App Store**: once 1.0.0 (build 29) is approved, the next App Store version must be **1.0.1** or
   higher, and build 33 is stamped 1.0.0. Shipping VANT Quick in the App Store therefore needs one
-  build of the **same code** (tag `vant-quick-homologado-b33`) with only the version number raised.
+  build of the **same code** (branch `estavel/vant-quick-b33`) with only the version number raised.
   If build 29 is rejected instead, build 33 can be submitted as 1.0.0.
 
 An Android or web account in a wave gets only the ledger (no visible change, guarded by ADR 0001).
