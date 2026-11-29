@@ -74,7 +74,9 @@ begin
   end loop;
   return jsonb_build_object('perdas', round(v_perdas, 2), 'recuperado', round(v_recup, 2), 'recebido', round(v_receb, 2),
     'pendente', coalesce((select round(sum(pendente), 2) from public.calotes_dias_de(p_user) where dia <= p_ate), 0),
-    'pendente_do_periodo', coalesce((select round(sum(pendente), 2) from public.calotes_dias_de(p_user) where dia between p_de and p_ate), 0));
+    'pendente_do_periodo', coalesce((select round(sum(pendente), 2) from public.calotes_dias_de(p_user) where dia between p_de and p_ate), 0),
+    -- what the DEFCON counted as sold by Pix/cash/card but did not come in at the close of the period's days
+    'nao_recebido_no_dia', coalesce((select round(sum(original), 2) from public.calotes_dias_de(p_user) where dia between p_de and p_ate), 0));
 end $$;
 
 -- the Financial Core: profit − confirmed losses + reversals; cash + money received later
@@ -89,8 +91,12 @@ begin
     v_est := v_est || jsonb_build_object('valor', round((v_est ->> 'valor')::numeric + v_aj, 2), 'minimo', round((v_est ->> 'minimo')::numeric + v_aj, 2));
   end if;
   v_cx := r -> 'caixa';
-  v_cx := v_cx || jsonb_build_object('recebido', round((v_cx ->> 'recebido')::numeric + (c ->> 'recebido')::numeric, 2),
-                                     'valor', round((v_cx ->> 'valor')::numeric + (c ->> 'recebido')::numeric, 2));
+  -- cash = what really came in: the sales taps minus what did not come in at the close, plus what was
+  -- received later (on its date). Counting the taps AND the later receipt would take the same money twice.
+  v_cx := v_cx || jsonb_build_object(
+    'recebido', round((v_cx ->> 'recebido')::numeric - (c ->> 'nao_recebido_no_dia')::numeric + (c ->> 'recebido')::numeric, 2),
+    'valor', round((v_cx ->> 'valor')::numeric - (c ->> 'nao_recebido_no_dia')::numeric + (c ->> 'recebido')::numeric, 2),
+    'recebido_depois', (c ->> 'recebido')::numeric);
   return f || jsonb_build_object(
     'a_receber', (c ->> 'pendente_do_periodo')::numeric,
     'lucro_operacional', round((f ->> 'lucro_operacional')::numeric + v_aj, 2),

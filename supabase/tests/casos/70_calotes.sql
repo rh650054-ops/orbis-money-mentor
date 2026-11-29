@@ -19,6 +19,9 @@ select t.verdade('A1 pending is not a loss: Vendeu 200, A receber 50, profit 200
   (pg_temp.f(1, 1) ->> 'faturamento')::numeric = 200 and (pg_temp.f(1, 1) ->> 'a_receber')::numeric = 50
   and (pg_temp.f(1, 1) -> 'resultados' ->> 'apurado')::numeric = 150 and (pg_temp.f(1, 1) -> 'calotes' ->> 'perdas')::numeric = 0);
 
+select t.verdade('A2 cash of that day is what came in (200 sold − 50 not received = 150), not the 200 tapped',
+  (pg_temp.f(1, 1) -> 'resultados' -> 'caixa' ->> 'recebido')::numeric = 150);
+
 select t.logar(pg_temp.u('cal'));
 select public.calote_baixar(t.dia(1), 'perda', 50) as perda \gset
 reset role;
@@ -38,6 +41,8 @@ select t.verdade('C1 R$ 20 came in after the loss: the loss is reversed by 20 (p
   and (pg_temp.f(1, 0) ->> 'faturamento')::numeric = 200);
 select t.verdade('C2 the cash moves on the receipt date (today: + R$ 20), never as a new sale',
   (pg_temp.f(0, 0) -> 'resultados' -> 'caixa' ->> 'recebido')::numeric = 20 and (pg_temp.f(0, 0) ->> 'faturamento')::numeric = 0);
+select t.verdade('C3 over both days the money is counted once: 150 at the close + 20 later = 170',
+  (pg_temp.f(1, 0) -> 'resultados' -> 'caixa' ->> 'recebido')::numeric = 170);
 
 select t.logar(pg_temp.u('cal'));
 select public.calote_desfazer(:'perda') as ok \gset
