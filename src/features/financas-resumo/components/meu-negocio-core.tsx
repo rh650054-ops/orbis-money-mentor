@@ -76,7 +76,7 @@ export function MeuNegocioCore({ f, hoje }: { f: FinanceiroMes; hoje: HojeProps 
             sub={`recebido ${reais(caixa.recebido)} − despesas ${reais(caixa.despesas)} − compras ${reais(caixa.compras)}${caixa.pendente > 0 ? ` · ${reais(caixa.pendente)} a conferir` : ""}`}
             cor={caixa.valor < 0 ? COR.vermelho : COR.texto} />
         )}
-        <Linha rotulo="A receber" valor={reais(f.a_receber)} sub="vendido que ainda não caiu" cor={f.a_receber > 0 ? "#F2B43A" : COR.texto} />
+        <Linha rotulo="A receber" valor={reais(f.a_receber)} sub={f.resultados ? "vendido que ainda não foi recebido nem dado como calote" : "vendido que ainda não caiu"} cor={f.a_receber > 0 ? "#F2B43A" : COR.texto} />
         <Linha rotulo="Vendido hoje" valor={reais(hoje.vendidoHoje)} />
         {(f.resultados ? f.resultados.apurado != null : f.status === "completo") && <Linha rotulo="Média diária" valor={reais(media)} sub="de lucro operacional por dia com venda" />}
         {hoje.fiadoHoje > 0 && <Linha rotulo="Fiado hoje" valor={reais(hoje.fiadoHoje)} cor="#F2B43A" sub="entra no caixa quando cair" />}
