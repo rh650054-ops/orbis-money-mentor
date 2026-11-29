@@ -3,6 +3,7 @@ export { MeuNegocio } from "./components/meu-negocio";
 // 29/11: VANT Financial Core, released account by account (financeiro_mes)
 export { MeuNegocioCore } from "./components/meu-negocio-core";
 export { useFinanceiroMes, financasResumoKeys, type FinanceiroMes } from "./api/use-financeiro-mes";
+export { useFinanceiroPeriodo } from "./api/use-financeiro-periodo";
 export { FolegoFinanceiro, FluxoDeCaixa } from "./components/folego-fluxo";
 export { Esqueleto as EsqueletoResumo, Secao as SecaoResumo, nomeMes as mesDoResumo } from "./components/pecas";
 // 28/11: the Bancos screen uses the same cards and colours as the Resumo
