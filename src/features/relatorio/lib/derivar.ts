@@ -21,6 +21,8 @@ export interface Resumo {
   diasNaRua: number;
   dinheiro: {
     vendeu: number; caiu: number; faltou: number; gastos: number; sobrou: number;
+    /** Financial Core (29/11): sold − fell − still to receive. 0 when the account does not read the core. */
+    naoConciliado: number;
     pctCaiu: number; pctSobrou: number; pctGastou: number; pctNaoCaiu: number; deCada10: number;
     delta: Delta | null; vendas: number;
   };
@@ -82,7 +84,11 @@ function deltaPp(atual: number | null, ref: number | null, rotulo: string): Delt
 
 /** `caiuDepoisBanco`: Pix que caiu depois de fechar o Foco, lido do banco (Open Finance).
  *  Com ele o "caiu depois" é automático; sem ele vale o registro manual (late_pix). */
-export function derivar(rel: Relatorio, banco: DiaBanco[], periodo: Periodo, rotuloAnt: string, caiuDepoisBanco: { total: number; n: number } | null = null): Resumo {
+/** faturamentoCore (29/11, released accounts): "Vendeu" is the DEFCON sales of the VANT Financial
+ *  Core; "Caiu" and "Faltou" stay as reconciled with the bank. What does not match is shown as
+ *  "não conciliado", never forced into one side. */
+export function derivar(rel: Relatorio, banco: DiaBanco[], periodo: Periodo, rotuloAnt: string, caiuDepoisBanco: { total: number; n: number } | null = null,
+  faturamentoCore: number | null = null): Resumo {
   const a = rel.atual, ant = rel.anterior, nor = rel.normal;
   const umDia = ehUmDia(periodo);
   const diasNaRua = Math.max(1, a.dias_na_rua);
@@ -101,7 +107,8 @@ export function derivar(rel: Relatorio, banco: DiaBanco[], periodo: Periodo, rot
   const ajuste = diasAjustados.reduce((t, d, i) => ({ caiu: t.caiu + d.caiu - a.dias[i]!.caiu, faltou: t.faltou + d.faltou - a.dias[i]!.faltou }), { caiu: 0, faltou: 0 });
   const caiu = Math.max(0, a.dinheiro.caiu + ajuste.caiu);
   const faltou = Math.max(0, a.dinheiro.faltou + ajuste.faltou);
-  const vendeu = caiu + faltou;
+  const vendeu = faturamentoCore ?? caiu + faltou;
+  const naoConciliado = faturamentoCore == null ? 0 : Math.round((faturamentoCore - caiu - faltou) * 100) / 100;
   const gastos = a.dinheiro.gastos;
   const sobrou = caiu - gastos;
   const vendas = a.vendas.vendas;
@@ -181,7 +188,7 @@ export function derivar(rel: Relatorio, banco: DiaBanco[], periodo: Periodo, rot
   const resumo: Resumo = {
     periodo, umDia, semDados: vendeu <= 0 && vendas <= 0 && worked <= 0, diasNaRua: a.dias_na_rua,
     dinheiro: {
-      vendeu, caiu, faltou, gastos, sobrou, vendas,
+      vendeu, caiu, faltou, gastos, sobrou, vendas, naoConciliado,
       pctCaiu: pct(caiu, vendeu), pctSobrou: pct(Math.max(0, sobrou), vendeu), pctGastou: pct(gastos, vendeu), pctNaoCaiu: pct(faltou, vendeu),
       deCada10: vendeu > 0 ? (Math.max(0, sobrou) / vendeu) * 10 : 0,
       delta: deltaPct(vendeu, vendeuAnt, rotuloAnt),
