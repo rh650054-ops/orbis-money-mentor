@@ -1,5 +1,6 @@
-/* The month's imported movements (extrato_lista, the Raio-X's reader), for one bank's statement.
-   Read from the database only: no call to the bank or to Open Finance. */
+/* The imported movements (extrato_lista, the Raio-X's reader) of the months of a period, for one
+   bank's statement, and the Raio-X category labels. Read from the database only: no call to the
+   bank or to Open Finance. */
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { supabase } from "@/shared/api";
@@ -10,7 +11,7 @@ const num = z.union([z.number(), z.string()]).transform(Number).pipe(z.number().
 const linha = z.object({
   id: z.string(), data: z.string(), hora: z.string().nullable().catch(null), descricao: z.string().catch(""),
   comerciante: z.string().nullable().catch(null), valor: num, tipo: z.enum(["entrada", "saida"]),
-  banco: z.string().nullable().catch(null), movimento: z.string().catch("normal"),
+  banco: z.string().nullable().catch(null), movimento: z.string().catch("normal"), categoria: z.string().nullable().catch(null),
 });
 
 type Rpc = (f: string, a?: object) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
@@ -23,14 +24,28 @@ async function lista(mes: string, categoria: string | null): Promise<Movimento[]
   });
 }
 
-export function useExtratoQuery(userId: string | undefined, mes: string, ativo: boolean) {
+export function useExtratoQuery(userId: string | undefined, meses: string[], ativo: boolean) {
   return useQuery({
-    queryKey: [...financasBancosKeys.all, "extrato", userId ?? "", mes] as const,
+    queryKey: [...financasBancosKeys.all, "extrato", userId ?? "", ...meses] as const,
     enabled: !!userId && ativo,
     queryFn: async () => {
       // transfers between the person's own accounts come apart in extrato_lista: both are movements of the account
-      const [normais, entre] = await Promise.all([lista(mes, null), lista(mes, "__entre_contas")]);
-      return [...normais, ...entre].sort((a, b) => (b.data + (b.hora ?? "")).localeCompare(a.data + (a.hora ?? "")));
+      const partes = await Promise.all(meses.flatMap((m) => [lista(m, null), lista(m, "__entre_contas")]));
+      return partes.flat().sort((a, b) => (b.data + (b.hora ?? "")).localeCompare(a.data + (a.hora ?? "")));
+    },
+  });
+}
+
+/** slug → label of the Raio-X categories ("mercadoria" → "Mercadoria"). */
+export function useRotulosCategorias(ativo: boolean) {
+  return useQuery({
+    queryKey: [...financasBancosKeys.all, "categorias"] as const,
+    enabled: ativo,
+    staleTime: 10 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("extrato_categorias" as never).select("slug,rotulo");
+      if (error) throw new Error(error.message);
+      return Object.fromEntries(((data ?? []) as { slug: string; rotulo: string }[]).map((c) => [c.slug, c.rotulo])) as Record<string, string>;
     },
   });
 }

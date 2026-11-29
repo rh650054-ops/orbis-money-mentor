@@ -6,15 +6,18 @@ import type { ContaNoSaldo } from "../lib/saldo";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn(), rpc: vi.fn(), functions: { invoke: vi.fn() }, auth: { getSession: vi.fn() } } }));
 const dados: { data: Movimento[] | undefined; isLoading: boolean; isError: boolean } = { data: [], isLoading: false, isError: false };
 const pedidos: string[] = [];
-vi.mock("../api/use-extrato-query", () => ({ useExtratoQuery: (_u: string, mes: string) => { pedidos.push(mes); return dados; } }));
+vi.mock("../api/use-extrato-query", () => ({
+  useExtratoQuery: (_u: string, meses: string[]) => { pedidos.push(meses.join(",")); return dados; },
+  useRotulosCategorias: () => ({ data: { mercadoria: "Mercadoria" } }),
+}));
 
-import { doBanco, mesesRecentes, porTipo, totais } from "../lib/extrato";
+import { doBanco, mesesRecentes, noPeriodo, nomeDoMovimento, periodos, porDia, porTipo, totais } from "../lib/extrato";
 import { ExtratoBanco } from "./extrato-banco";
 
 const mov = (o: Partial<Movimento>): Movimento => ({ id: Math.random().toString(36), data: "2026-11-20", hora: "10:00", descricao: "Pix", comerciante: null,
   valor: 10, tipo: "entrada", banco: "C6 Bank", movimento: "normal", ...o });
 const lista = [
-  mov({ valor: 40, comerciante: "Cliente A" }), mov({ valor: 20, tipo: "saida", comerciante: "Mercado" }),
+  mov({ valor: 40, comerciante: "Cliente A" }), mov({ valor: 20, tipo: "saida", comerciante: "Mercado", categoria: "mercadoria" }),
   mov({ valor: 15, banco: "c6 bank ", movimento: "entre_contas", tipo: "saida", descricao: "Transferência" }),
   mov({ valor: 999, banco: "Santander" }),
 ];
@@ -42,6 +45,34 @@ describe("statement of one bank: rules", () => {
   });
 });
 
+describe("statement: periods and days (29/11 18:02)", () => {
+  it("7 days, this month and the two before; 7 days reads two months when it crosses one", () => {
+    const p = periodos(new Date("2026-12-03T15:00:00Z"));
+    expect(p.map((x) => x.rotulo)).toEqual(["7 dias", "Este mês", "Novembro", "Outubro"]);
+    expect(p[0]).toMatchObject({ desde: "2026-11-27", meses: ["2026-12-01", "2026-11-01"] });
+    expect(periodos(new Date("2026-11-29T15:00:00Z"))[0]).toMatchObject({ desde: "2026-11-23", meses: ["2026-11-01"] });
+  });
+  it("7 days keeps only the last seven days", () => {
+    const p = periodos(new Date("2026-11-29T15:00:00Z"))[0]!;
+    expect(noPeriodo([mov({ data: "2026-11-22" }), mov({ data: "2026-11-23" }), mov({ data: "2026-11-29" })], p)).toHaveLength(2);
+  });
+  it("readable names: the bank's sentence over a shouted merchant copy, no 'Pix recebido de', normal case", () => {
+    const n = (comerciante: string | null, descricao: string) => nomeDoMovimento(mov({ comerciante, descricao }));
+    expect(n("PIX RECEBIDO DE YAN FARIAS SOUZA", "Pix recebido de YAN FARIAS SOUZA")).toBe("Yan Farias Souza");
+    expect(n("COMPRA NO DEBITO", "Compra no débito")).toBe("Compra no débito");
+    expect(n("MONIQUE CRISTINA DOS SANTOS VICENTE", "Pix recebido de MONIQUE CRISTINA DOS SANTOS VICENTE")).toBe("Monique Cristina dos Santos Vicente");
+    expect(n("Padaria Bom Pão", "COMPRA")).toBe("Padaria Bom Pão");
+    expect(n("RAFAEL DA SILVA CARDOSO", "Pix recebido c6 de rafael da silva cardoso")).toBe("Rafael da Silva Cardoso");
+    expect(n("TECNOLOGIA LTDA", "Pix enviado para 99 TECNOLOGIA LTDA")).toBe("99 Tecnologia Ltda");  // the cut copy loses to the full name
+    expect(n("KIWIFY PAGAMENTOS TECNOLOGIA E SERVICOS", "KIWIFY PAGAMENTOS, TECNOLOGIA E SERVICOS")).toBe("Kiwify Pagamentos, Tecnologia e Servicos");
+    expect(n(null, "")).toBe("Movimento");
+  });
+  it("by day, newest first, with the day's net", () => {
+    const g = porDia([mov({ data: "2026-11-20", valor: 40 }), mov({ data: "2026-11-20", valor: 15, tipo: "saida" }), mov({ data: "2026-11-21", valor: 5 })]);
+    expect(g.map((x) => [x.dia, x.liquido, x.itens.length])).toEqual([["2026-11-21", 5, 1], ["2026-11-20", 25, 2]]);
+  });
+});
+
 describe("statement sheet", () => {
   it("shows the bank, its role, balance, totals and movements; filters by type", () => {
     dados.data = lista;
@@ -51,7 +82,9 @@ describe("statement sheet", () => {
     expect(screen.getByText(/Atualizado às/)).toBeTruthy();
     expect(screen.getByText("Cliente A")).toBeTruthy();
     expect(screen.queryByText(/999/)).toBeNull();
-    expect(screen.getByText(/entre suas contas/)).toBeTruthy();
+    expect(screen.getByText(/entre suas contas/i)).toBeTruthy();
+    expect(screen.getByText(/Mercadoria/)).toBeTruthy();  // the Raio-X category of the movement
+    for (const r of ["Entradas", "Saídas", "Resultado"]) expect(screen.getAllByText(r).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByText("Entradas", { selector: "button" }));
     expect(screen.queryByText("Mercado")).toBeNull();
     expect(screen.getByText("Cliente A")).toBeTruthy();
@@ -61,7 +94,8 @@ describe("statement sheet", () => {
     pedidos.length = 0;
     render(<ExtratoBanco conta={conta} {...props} />);
     const botoes = screen.getByRole("group", { name: "Período" }).querySelectorAll("button");
-    fireEvent.click(botoes[1]!);
+    expect(pedidos.at(-1)).toBe(mesesRecentes(3)[0]);  // opens on "Este mês"
+    fireEvent.click(botoes[2]!);
     expect(pedidos.at(-1)).toBe(mesesRecentes(3)[1]);
     expect(screen.getByText(/Nenhuma movimentação/)).toBeTruthy();
   });
