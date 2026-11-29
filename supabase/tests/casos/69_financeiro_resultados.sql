@@ -60,6 +60,6 @@ select t.verdade('E3 a partial photo is not used for the check', pg_temp.r('ok')
 
 -- F. nothing else changes and the app cannot call the internals
 select t.verdade('F1 the base numbers are the same as before E6 (same function, one block more)',
-  (select (public.financeiro_periodo_de(pg_temp.u('ok'), t.dia(0), t.dia(0)) - 'resultados' - 'calotes') = public.financeiro_periodo_base_de(pg_temp.u('ok'), t.dia(0), t.dia(0))));  -- E7 adds 'calotes'
+  (select (public.financeiro_periodo_de(pg_temp.u('ok'), t.dia(0), t.dia(0)) - 'resultados' - 'calotes' - 'despesas_categorias') = public.financeiro_periodo_base_de(pg_temp.u('ok'), t.dia(0), t.dia(0))));  -- E7 adds 'calotes'
 select t.verdade('F2 the month view gets the results too', public.financeiro_mes_de(pg_temp.u('ok'), t.dia(0)) ? 'resultados');
 select t.verdade('F3 the app cannot call the base function', t.erro('select public.financeiro_periodo_base_de(''' || pg_temp.u('ok') || ''', current_date, current_date)', 'authenticated', pg_temp.u('ok')) like '42501|%');

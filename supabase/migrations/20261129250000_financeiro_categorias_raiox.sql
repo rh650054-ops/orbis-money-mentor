@@ -5,8 +5,8 @@
 --     expense joined to a bank outflow takes the bank's category.
 --   * The automatic join never eliminates two different expenses of the same value: a typed entry
 --     and a bank outflow are the same only when at most 90 minutes apart (was 3 h).
--- financeiro_periodo_base_de is the same function with one key more ("despesas_categorias").
--- Read-only; nothing stored changes. Rollback: re-apply 20261129240000 and the base of 20261129200000.
+-- financeiro_periodo_de (the E7 wrapper) gains one key, "despesas_categorias"; the base is untouched.
+-- Read-only; nothing stored changes. Rollback: re-apply 20261129240000 and the wrapper of 20261129230000.
 -- ============================================================================================
 
 create or replace function public.despesas_conciliadas_de(p_user uuid, p_de date, p_ate date) returns jsonb
@@ -268,120 +268,30 @@ begin
                             'juntadas', v_junt, 'pendentes', jsonb_array_length(v_pend), 'pendencias', v_pend);
 end $$;
 
-create or replace function public.financeiro_periodo_base_de(p_user uuid, p_de date, p_ate date) returns jsonb
+create or replace function public.financeiro_periodo_de(p_user uuid, p_de date, p_ate date) returns jsonb
 language plpgsql stable security definer set search_path to 'public' as $$
-declare v_ini date := p_de; v_fim date := p_ate;
-        v jsonb; r record; a record; d record; o record; e record; b record; dv record; v_status text;
-        v_lucro numeric; v_margem numeric; v_margem_coberta numeric; cj jsonb; cc jsonb;
+declare f jsonb := public.financeiro_periodo_e6_de(p_user, p_de, p_ate); c jsonb := public.calotes_periodo_de(p_user, p_de, p_ate);
+        r jsonb := f -> 'resultados'; v_aj numeric; v_est jsonb; v_cx jsonb;
 begin
-  if p_de is null or p_ate is null or p_ate < p_de or p_ate - p_de > 400 then raise exception 'periodo_invalido'; end if;
-  -- sales of the period, by the DEFCON day (session date, else the Brasília date of the sale)
-  with vs as (
-    select s.id, s.amount, s.method, s.product_id,
-           coalesce((select cs.date from public.challenge_sessions cs where cs.id = s.session_id),
-                    (s.created_at at time zone 'America/Sao_Paulo')::date) as dia
-      from public.defcon_sales s
-     where s.user_id = p_user and not coalesce(s.late, false) and coalesce(s.method, '') <> 'gorjeta'
-       and s.created_at >= (v_ini - 1)::timestamp at time zone 'America/Sao_Paulo'
-       and s.created_at <  (v_fim + 2)::timestamp at time zone 'America/Sao_Paulo'),
-  vm as (select * from vs where dia between v_ini and v_fim),
-  custo as (select l.defcon_sale_id, sum(l.unit_cost * l.quantity) as cmv
-              from public.product_sales_log l where l.defcon_sale_id in (select id from vm) and coalesce(l.unit_cost, 0) > 0
-             group by 1)
-  select count(*)::int as vendas,
-         coalesce(round(sum(vm.amount), 2), 0) as fat_vendas,
-         coalesce(round(sum(c.cmv), 2), 0) as cmv,
-         coalesce(round(sum(vm.amount) filter (where c.cmv is not null), 2), 0) as fat_com_custo,
-         coalesce(round(sum(vm.amount) filter (where c.cmv is null and vm.product_id is null), 2), 0) as fat_sem_produto,
-         coalesce(round(sum(vm.amount) filter (where c.cmv is null and vm.product_id is not null), 2), 0) as fat_produto_sem_custo,
-         count(distinct vm.dia)::int as dias_com_venda,
-         coalesce(round(sum(vm.amount) filter (where vm.method = 'pix'), 2), 0) as pix,
-         coalesce(round(sum(vm.amount) filter (where vm.method = 'dinheiro'), 2), 0) as dinheiro,
-         coalesce(round(sum(vm.amount) filter (where vm.method = 'cartao'), 2), 0) as cartao
-    into r from vm left join custo c on c.defcon_sale_id = vm.id;
-
-  select coalesce(round(sum(j.dinheiro + j.cartao + j.pix + j.calote + j.extra), 2), 0) as ajustes
-    into a from public.defcon_ajustes j join public.challenge_sessions cs on cs.id = j.session_id
-   where j.user_id = p_user and cs.date between v_ini and v_fim;
-
-  select coalesce(round(sum(coalesce(ds.transport_cost, 0) + coalesce(ds.food_cost, 0)), 2), 0) as transp_comida,
-         coalesce(round(sum(coalesce(ds.transport_cost, 0)), 2), 0) as transporte,
-         coalesce(round(sum(coalesce(ds.food_cost, 0)), 2), 0) as alimentacao,
-         coalesce(round(sum(coalesce(ds.total_debt, 0)), 2), 0) as a_receber,
-         coalesce(round(sum(coalesce(ds.tip_sales, 0)), 2), 0) as gorjetas
-    into d from public.daily_sales ds where ds.user_id = p_user and ds.date between v_ini and v_fim;
-
-  -- E5: typed and bank expenses reconciled (each expense once); purchases deduplicated
-  cj := public.despesas_conciliadas_de(p_user, v_ini, v_fim);
-  cc := public.compras_conciliadas_de(p_user, v_ini, v_fim);
-
-  select coalesce(round(sum(greatest(coalesce(p.stock_quantity, 0), 0) * coalesce(nullif(p.custo_estoque, 0), p.cost, 0))
-                  filter (where coalesce(p.controla_estoque, true) and coalesce(p.is_active, true)), 2), 0)
-         + coalesce((select round(sum(greatest(coalesce(i.stock_quantity, 0), 0) * coalesce(i.cost_per_unit, 0)), 2)
-                       from public.ingredients i where i.user_id = p_user), 0) as estoque,
-         coalesce(round(sum(greatest(coalesce(p.stock_quantity, 0), 0) * coalesce(nullif(p.custo_estoque, 0), p.cost, 0))
-                  filter (where coalesce(p.controla_estoque, true) and coalesce(p.is_active, true)
-                          and (p.custo_estoque is null or p.custo_estoque_origem in ('inicial_estimado', 'producao_estimada'))), 2), 0) as estoque_estimado,
-         count(*) filter (where coalesce(p.is_active, true)) as produtos,
-         count(*) filter (where coalesce(p.is_active, true) and coalesce(p.cost, 0) > 0) as produtos_com_custo
-    into e from public.products p where p.user_id = p_user;
-
-  -- saved days vs DEFCON sales, shown, never corrected
-  with fd as (
-    select coalesce((select cs.date from public.challenge_sessions cs where cs.id = s.session_id),
-                    (s.created_at at time zone 'America/Sao_Paulo')::date) as dia, sum(s.amount) as v
-      from public.defcon_sales s
-     where s.user_id = p_user and not coalesce(s.late, false) and coalesce(s.method, '') <> 'gorjeta'
-       and s.created_at >= (v_ini - 1)::timestamp at time zone 'America/Sao_Paulo'
-       and s.created_at <  (v_fim + 2)::timestamp at time zone 'America/Sao_Paulo'
-     group by 1),
-  sd as (select ds.date as dia, greatest(coalesce(ds.total_profit, 0), coalesce(ds.cash_sales, 0) + coalesce(ds.pix_sales, 0) + coalesce(ds.card_sales, 0)) as v
-           from public.daily_sales ds where ds.user_id = p_user and ds.date between v_ini and v_fim),
-  j as (select coalesce(fd.dia, sd.dia) as dia, coalesce(fd.v, 0) as defcon, coalesce(sd.v, 0) as salvo
-          from (select * from fd where dia between v_ini and v_fim) fd full join sd on sd.dia = fd.dia)
-  select count(*) filter (where abs(defcon - salvo) >= 1)::int as dias,
-         coalesce(round(sum(salvo), 2), 0) as total_salvo,
-         coalesce(jsonb_agg(jsonb_build_object('dia', dia, 'defcon', round(defcon, 2), 'salvo', round(salvo, 2)) order by dia)
-                  filter (where abs(defcon - salvo) >= 1), '[]'::jsonb) as lista
-    into dv from j;
-
-  v_lucro := round(r.fat_vendas + a.ajustes - r.cmv - (cj ->> 'total')::numeric, 2);
-  v_status := case
-    when r.fat_vendas + a.ajustes <= 0 then 'sem_vendas'
-    when r.cmv = 0 then 'sem_custos'
-    when r.fat_sem_produto + r.fat_produto_sem_custo > 0 then 'incompleto'
-    else 'completo' end;
-  v_margem := case when v_status = 'completo' and (cj ->> 'pendentes')::int = 0 then round(100 * v_lucro / (r.fat_vendas + a.ajustes), 1) end;
-  v_margem_coberta := case when r.fat_com_custo > 0 then round(100 * (r.fat_com_custo - r.cmv) / r.fat_com_custo, 1) end;
-
-  return jsonb_build_object(
-    'de', v_ini, 'ate', v_fim, 'status', v_status,
-    'faturamento', round(r.fat_vendas + a.ajustes, 2), 'vendas', r.vendas, 'ajustes', a.ajustes,
-    'por_metodo', jsonb_build_object('pix', r.pix, 'dinheiro', r.dinheiro, 'cartao', r.cartao),
-    'gorjetas', d.gorjetas,
-    'a_receber', d.a_receber,
-    'cmv', r.cmv,
-    'faturamento_com_custo', r.fat_com_custo,
-    'faturamento_sem_custo', round(r.fat_sem_produto + r.fat_produto_sem_custo, 2),
-    'sem_custo', jsonb_build_object('sem_produto', r.fat_sem_produto, 'produto_sem_custo', r.fat_produto_sem_custo),
-    'despesas_operacionais', (cj ->> 'total')::numeric,
-    'despesas', jsonb_build_object('transporte', (cj ->> 'transporte')::numeric, 'alimentacao', (cj ->> 'alimentacao')::numeric,
-                                   'outros', (cj ->> 'outros')::numeric),
-    'despesas_origem', jsonb_build_object('manual', (cj ->> 'manual')::numeric, 'banco', (cj ->> 'banco')::numeric, 'juntados', (cj ->> 'juntados')::int),
-    'despesas_categorias', coalesce(cj -> 'por_categoria', '[]'::jsonb),
-    'despesas_pendentes', jsonb_build_object('n', (cj ->> 'pendentes')::int, 'a_confirmar', (cj ->> 'a_confirmar')::numeric),
-    'despesas_banco_nao_somadas', (cj ->> 'a_confirmar')::numeric,
-    'lucro_bruto', round(r.fat_vendas + a.ajustes - r.cmv, 2),
-    'lucro_operacional', v_lucro,
-    'margem', v_margem,
-    'margem_vendas_com_custo', v_margem_coberta,
-    'dias_com_venda', r.dias_com_venda,
-    'estoque', e.estoque,
-    -- E4: the part of the stock valued without proof (start value or production without consumption)
-    'estoque_estimado', e.estoque_estimado,
-    'produtos', jsonb_build_object('ativos', e.produtos, 'com_custo', e.produtos_com_custo),
-    'compras', jsonb_build_object('banco', (cc ->> 'banco_sem_registro')::numeric, 'manuais', (cc ->> 'registradas')::numeric,
-      'registradas', (cc ->> 'registradas')::numeric, 'total', (cc ->> 'total')::numeric, 'juntadas', (cc ->> 'juntadas')::int),
-    'divergencia', jsonb_build_object('dias', dv.dias, 'total_dias_salvos', dv.total_salvo, 'lista', dv.lista));
+  v_aj := (c ->> 'recuperado')::numeric - (c ->> 'perdas')::numeric;
+  v_est := r -> 'estimado';
+  if v_est ->> 'valor' is not null then
+    v_est := v_est || jsonb_build_object('valor', round((v_est ->> 'valor')::numeric + v_aj, 2), 'minimo', round((v_est ->> 'minimo')::numeric + v_aj, 2));
+  end if;
+  v_cx := r -> 'caixa';
+  -- cash = what really came in: the sales taps minus what did not come in at the close, plus what was
+  -- received later (on its date). Counting the taps AND the later receipt would take the same money twice.
+  v_cx := v_cx || jsonb_build_object(
+    'recebido', round((v_cx ->> 'recebido')::numeric - (c ->> 'nao_recebido_no_dia')::numeric + (c ->> 'recebido')::numeric, 2),
+    'valor', round((v_cx ->> 'valor')::numeric - (c ->> 'nao_recebido_no_dia')::numeric + (c ->> 'recebido')::numeric, 2),
+    'recebido_depois', (c ->> 'recebido')::numeric);
+  return f || jsonb_build_object(
+    'a_receber', (c ->> 'pendente_do_periodo')::numeric,
+    'lucro_operacional', round((f ->> 'lucro_operacional')::numeric + v_aj, 2),
+    'calotes', c,
+    'despesas_categorias', coalesce(public.despesas_conciliadas_de(p_user, p_de, p_ate) -> 'por_categoria', '[]'::jsonb),
+    'resultados', r || jsonb_build_object(
+      'apurado', case when r ->> 'apurado' is not null then round((r ->> 'apurado')::numeric + v_aj, 2) end,
+      'estimado', v_est, 'caixa', v_cx));
 end $$;
-revoke all on function public.financeiro_periodo_base_de(uuid, date, date) from public, anon, authenticated;
+revoke all on function public.financeiro_periodo_de(uuid, date, date) from public, anon, authenticated;
