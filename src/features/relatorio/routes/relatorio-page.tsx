@@ -57,7 +57,7 @@ function RelatorioConteudo() {
     : comGastosBanco(rel.data, gastosAt.data, gastosAnt.data)), [rel.data, core, coreAnt.data, gastosAt.data, gastosAnt.data]);
   const resumo = useMemo(() => (relFinal ? derivar(relFinal, banco, periodo, rotuloAnterior(periodo),
     // com banco: "caiu depois" é o que o banco leu (quem tem banco não edita à mão)
-    pixBanco.temBanco ? caiuDepois.data ?? { total: 0, n: 0 } : null) : null), [relFinal, banco, periodo, caiuDepois.data, pixBanco.temBanco]);
+    pixBanco.temBanco ? caiuDepois.data ?? { total: 0, n: 0 } : null, core?.faturamento ?? null) : null), [relFinal, banco, periodo, caiuDepois.data, pixBanco.temBanco, core]);
 
   const hoje = hojeBR();
   const bancoDoDia = resumo?.umDia ? banco.find((d) => d.dia === periodo.de) ?? null : null;

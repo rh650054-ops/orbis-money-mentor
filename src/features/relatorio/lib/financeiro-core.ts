@@ -4,14 +4,16 @@ import type { Relatorio } from "../types";
 /** VANT Financial Core (Entrega 2, 29/11/2026), released accounts only. The costs of the report
  *  come from the core: "mercadoria" is the CMV (cost frozen at each sale), transport, food and
  *  others are the operating expenses. Purchases of merchandise are stock and cash, never a cost
- *  again (they used to enter via the day cost or the bank). Revenue and what fell stay as they are.
+ *  again (they used to enter via the day cost or the bank). "Vendeu" is the DEFCON sales; what fell and what is
+ *  still to receive stay as reconciled with the bank.
  *  Same swap in the current and the previous period, so the comparison keeps one rule. */
 export function comFinanceiroCore(rel: Relatorio, atual: FinanceiroMes | null | undefined, anterior: FinanceiroMes | null | undefined): Relatorio {
   const troca = (b: Relatorio["atual"], f: FinanceiroMes | null | undefined): Relatorio["atual"] => {
     if (!f) return b;
     const { transporte, alimentacao, outros } = f.despesas;
     const gastos = Math.round((f.cmv + transporte + alimentacao + outros) * 100) / 100;
-    return { ...b, dinheiro: { ...b.dinheiro, mercadoria: f.cmv, transporte, alimentacao, outros, gastos, sobrou: b.dinheiro.caiu - gastos } };
+    // "Vendeu" = the DEFCON sales (the previous period keeps the same rule for the comparison)
+    return { ...b, dinheiro: { ...b.dinheiro, vendeu: f.faturamento, mercadoria: f.cmv, transporte, alimentacao, outros, gastos, sobrou: b.dinheiro.caiu - gastos } };
   };
   return { ...rel, atual: troca(rel.atual, atual), anterior: troca(rel.anterior, anterior) };
 }

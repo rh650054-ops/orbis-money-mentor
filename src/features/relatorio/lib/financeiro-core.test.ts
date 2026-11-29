@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { financeiroMesSchema } from "@/features/financas-resumo/api/financeiro-mes-schema";
 import { avisoApuracao, comFinanceiroCore } from "./financeiro-core";
-import { relatorioExemplo } from "./exemplo";
+import { periodoExemplo, relatorioExemplo } from "./exemplo";
+import { derivar } from "./derivar";
 
 const exemploRelatorio = relatorioExemplo();
 
@@ -18,7 +19,8 @@ describe("Relatório · VANT Financial Core (29/11/2026)", () => {
     expect(r.atual.dinheiro.mercadoria).toBe(300);
     expect(r.atual.dinheiro.gastos).toBe(345);
     expect(r.atual.dinheiro.sobrou).toBe(r.atual.dinheiro.caiu - 345);
-    expect(r.atual.dinheiro.vendeu).toBe(exemploRelatorio.atual.dinheiro.vendeu); // revenue untouched
+    expect(r.atual.dinheiro.vendeu).toBe(1200); // "Vendeu" = DEFCON sales of the core
+    expect(r.atual.dinheiro.caiu).toBe(exemploRelatorio.atual.dinheiro.caiu); // what fell: untouched (bank reconciliation)
     expect(r.anterior).toBe(exemploRelatorio.anterior); // no core for the previous period: unchanged
   });
 
@@ -30,5 +32,14 @@ describe("Relatório · VANT Financial Core (29/11/2026)", () => {
     expect(avisoApuracao(core)).toBeNull();
     expect(avisoApuracao({ ...core, status: "incompleto", faturamento_sem_custo: 1165 })).toMatch(/não apurado: R\$\s?1\.165 vendidos sem custo/);
     expect(avisoApuracao({ ...core, status: "sem_custos", faturamento_sem_custo: 900 })).toMatch(/não apurado/);
+  });
+
+  it("'Vendeu' follows the core; what does not match is 'não conciliado', never forced into a side", () => {
+    const r = comFinanceiroCore(exemploRelatorio, core, null);
+    const res = derivar(r, [], periodoExemplo, "semana passada", null, core.faturamento);
+    const { caiu, faltou } = exemploRelatorio.atual.dinheiro;
+    expect(res.dinheiro.vendeu).toBe(1200);
+    expect(res.dinheiro.naoConciliado).toBe(Math.round((1200 - caiu - faltou) * 100) / 100);
+    expect(derivar(exemploRelatorio, [], periodoExemplo, "semana passada").dinheiro.naoConciliado).toBe(0);
   });
 });
