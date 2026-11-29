@@ -37,9 +37,13 @@ describe("Meu negócio · VANT Financial Core (29/11/2026)", () => {
     expect(screen.queryByText("Média diária")).toBeNull();
   });
 
-  it("part of the cost unknown: marked as estimated, the margin only of the sales with cost", () => {
+  it("part of the cost unknown: never shown as a measured profit, only as a ceiling", () => {
     ver({ status: "incompleto", margem: null, margem_vendas_com_custo: 60, faturamento_sem_custo: 20, sem_custo: { sem_produto: 0, produto_sem_custo: 20 } });
-    expect(screen.getByText("Estimado")).toBeTruthy();
+    expect(screen.getByText("Lucro ainda não apurado")).toBeTruthy();
+    expect(screen.queryByText("Lucro operacional")).toBeNull();
+    expect(screen.getByText("até R$ 900")).toBeTruthy();
+    expect(screen.getByText("Não apurado")).toBeTruthy();
+    expect(screen.queryByText("Média diária")).toBeNull();
     expect(screen.getByText(/R\$ 20 em vendas sem custo/)).toBeTruthy();
     expect(screen.getByText("60%*")).toBeTruthy();
     expect(screen.getByText(/só das vendas com custo conhecido/)).toBeTruthy();
