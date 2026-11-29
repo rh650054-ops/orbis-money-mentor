@@ -1,0 +1,105 @@
+import Foundation
+import DeviceActivity
+import FamilyControls
+import ManagedSettings
+
+/// VANT Focus (base, 29/11/2026): the state the app and its Screen Time extensions share through the
+/// App Group, and the only place that puts the shield on or takes it off.
+///
+/// One rule decides the shield, wherever it runs (app, monitor extension, action extension):
+///   shield ON  <=> a focus session is active AND no temporary access is running.
+/// The app turns the session on and off (DEFCON); a temporary access ends by itself, because the
+/// monitor extension re-evaluates the rule when its interval ends, even with the app closed.
+/// Behaviour on top of this (progressive unlock 5 s / 1 min / 5 min, 5-30 min access, emergency exit)
+/// is decided by the app and only uses these primitives.
+@available(iOS 16.0, *)
+public enum FocoArmazem {
+    public static let grupo = "group.app.vant.vendas"
+    public static let loja = ManagedSettingsStore(named: ManagedSettingsStore.Name("vant.focus"))
+    public static let pausa = DeviceActivityName("vant.focus.pausa")
+
+    private static var padroes: UserDefaults? { UserDefaults(suiteName: grupo) }
+    private enum Chave {
+        static let selecao = "focus.selecao"
+        static let ativo = "focus.ativo"
+        static let liberadoAte = "focus.liberadoAte"
+        static let pedidoAcesso = "focus.pedidoAcesso"
+        static let eventos = "focus.eventos"
+    }
+
+    // MARK: what the seller chose to block (opaque Apple tokens: the app never sees app names)
+
+    public static func salvarSelecao(_ s: FamilyActivitySelection) {
+        guard let dados = try? JSONEncoder().encode(s) else { return }
+        padroes?.set(dados, forKey: Chave.selecao)
+    }
+
+    public static func selecao() -> FamilyActivitySelection {
+        guard let dados = padroes?.data(forKey: Chave.selecao),
+              let s = try? JSONDecoder().decode(FamilyActivitySelection.self, from: dados) else { return FamilyActivitySelection() }
+        return s
+    }
+
+    // MARK: session and temporary access
+
+    public static var ativo: Bool {
+        get { padroes?.bool(forKey: Chave.ativo) ?? false }
+        set { padroes?.set(newValue, forKey: Chave.ativo) }
+    }
+
+    public static var liberadoAte: Date? {
+        get { padroes?.object(forKey: Chave.liberadoAte) as? Date }
+        set { if let d = newValue { padroes?.set(d, forKey: Chave.liberadoAte) } else { padroes?.removeObject(forKey: Chave.liberadoAte) } }
+    }
+
+    /// Set by the shield's "ask for access" button; the app reads and clears it when it opens.
+    public static var pedidoAcesso: Date? {
+        get { padroes?.object(forKey: Chave.pedidoAcesso) as? Date }
+        set { if let d = newValue { padroes?.set(d, forKey: Chave.pedidoAcesso) } else { padroes?.removeObject(forKey: Chave.pedidoAcesso) } }
+    }
+
+    /// The rule above. Idempotent: any part of the app or any extension may call it at any time.
+    public static func reavaliar(agora: Date = Date()) {
+        if let ate = liberadoAte, ate <= agora { liberadoAte = nil; registrar("rebloqueio") }
+        if ativo && liberadoAte == nil { aplicarEscudo() } else { loja.clearAllSettings() }
+    }
+
+    static func aplicarEscudo() {
+        let s = selecao()
+        loja.shield.applications = s.applicationTokens.isEmpty ? nil : s.applicationTokens
+        loja.shield.applicationCategories = s.categoryTokens.isEmpty ? nil : .specific(s.categoryTokens)
+        loja.shield.webDomains = s.webDomainTokens.isEmpty ? nil : s.webDomainTokens
+        loja.shield.webDomainCategories = s.categoryTokens.isEmpty ? nil : .specific(s.categoryTokens)
+    }
+
+    /// Short local log of what happened (for the app to send to the server later); last 50 only.
+    public static func registrar(_ evento: String, agora: Date = Date()) {
+        var lista = padroes?.array(forKey: Chave.eventos) as? [[String: Any]] ?? []
+        lista.append(["e": evento, "t": agora.timeIntervalSince1970 * 1000])
+        padroes?.set(Array(lista.suffix(50)), forKey: Chave.eventos)
+    }
+
+    public static func eventos(limpar: Bool) -> [[String: Any]] {
+        let lista = padroes?.array(forKey: Chave.eventos) as? [[String: Any]] ?? []
+        if limpar { padroes?.removeObject(forKey: Chave.eventos) }
+        return lista
+    }
+
+    // MARK: temporary access that ends by itself
+
+    /// DeviceActivity intervals are at least 15 minutes. A shorter access uses a 15-minute interval
+    /// whose "will end" warning fires at the access end; the monitor re-evaluates on either callback.
+    public static func agendarFimDoAcesso(minutos: Int, agora: Date = Date()) throws {
+        let centro = DeviceActivityCenter()
+        centro.stopMonitoring([pausa])
+        let duracao = max(15, minutos)
+        let cal = Calendar.current
+        let campos: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
+        let inicio = cal.dateComponents(campos, from: agora)
+        let fim = cal.dateComponents(campos, from: agora.addingTimeInterval(TimeInterval(duracao * 60)))
+        let aviso: DateComponents? = minutos < 15 ? DateComponents(minute: 15 - minutos) : nil
+        try centro.startMonitoring(pausa, during: DeviceActivitySchedule(intervalStart: inicio, intervalEnd: fim, repeats: false, warningTime: aviso))
+    }
+
+    public static func pararAgendamento() { DeviceActivityCenter().stopMonitoring([pausa]) }
+}

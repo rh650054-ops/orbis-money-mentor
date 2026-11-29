@@ -1,0 +1,39 @@
+import Foundation
+import ManagedSettings
+import UserNotifications
+
+/// VANT Focus shield buttons. An extension cannot open the app: "ask for access" records the request
+/// in the App Group and posts a notification that opens the VANT, where the unlock flow runs
+/// (progressive wait, 5-30 min access, emergency exit: decided by the app, not here).
+@available(iOS 16.0, *)
+final class FocoAcao: ShieldActionDelegate {
+    override func handle(action: ShieldAction, for application: ApplicationToken, completionHandler: @escaping (ShieldActionResponse) -> Void) {
+        responder(action, completionHandler)
+    }
+
+    override func handle(action: ShieldAction, for webDomain: WebDomainToken, completionHandler: @escaping (ShieldActionResponse) -> Void) {
+        responder(action, completionHandler)
+    }
+
+    override func handle(action: ShieldAction, for category: ActivityCategoryToken, completionHandler: @escaping (ShieldActionResponse) -> Void) {
+        responder(action, completionHandler)
+    }
+
+    private func responder(_ action: ShieldAction, _ fim: @escaping (ShieldActionResponse) -> Void) {
+        switch action {
+        case .primaryButtonPressed:
+            FocoArmazem.registrar("voltou")
+            fim(.close)
+        case .secondaryButtonPressed:
+            FocoArmazem.pedidoAcesso = Date()
+            FocoArmazem.registrar("pediu_acesso")
+            let c = UNMutableNotificationContent()
+            c.title = "VANT Focus"
+            c.body = "Toque para pedir acesso no VANT."
+            c.userInfo = ["vantFocus": "pedidoAcesso"]
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "vant.focus.pedido", content: c, trigger: nil)) { _ in fim(.close) }
+        @unknown default:
+            fim(.close)
+        }
+    }
+}
