@@ -34,3 +34,16 @@ begin
    where b.session_id = s.id and s.status = 'abandoned' and b.ended_at is null and s.ended_at is not null;
   return n;
 end $function$;
+
+-- and the total floor as it was (without the nightly-job bypass)
+CREATE OR REPLACE FUNCTION public.challenge_sessions_total_piso()
+ RETURNS trigger LANGUAGE plpgsql SET search_path TO 'public'
+AS $function$
+declare soma numeric;
+begin
+  if new.status in ('completed', 'abandoned') and coalesce(old.status, '') = 'active' then
+    select coalesce(sum(amount), 0) into soma from public.defcon_sales where session_id = new.id;
+    if coalesce(new.total_sold, 0) < soma then new.total_sold := soma; end if;
+  end if;
+  return new;
+end $function$;
