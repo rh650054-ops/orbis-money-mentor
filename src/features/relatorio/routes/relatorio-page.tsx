@@ -9,6 +9,8 @@ import { usePixDoBanco } from "@/components/conectar/banco-pix";
 import { FechamentoDoDia } from "@/components/relatorio/FechamentoDoDia";
 import { useCaloteBancoQuery, useGastosBancoQuery, useRelatorioQuery, relatorioKeys } from "../api/use-relatorio-query";
 import { comGastosBanco } from "../lib/gastos-banco";
+import { avisoApuracao, comFinanceiroCore } from "../lib/financeiro-core";
+import { useFinanceiroPeriodo } from "@/features/financas-resumo";
 import { derivar, diaComBanco } from "../lib/derivar";
 import { hojeBR, periodoDoPreset, rotuloAnterior } from "../lib/periodo";
 import type { Periodo } from "../types";
@@ -47,10 +49,15 @@ function RelatorioConteudo() {
   // com banco, os gastos também vêm do banco (mercadoria, Uber/99, comida do dia de rua)
   const gastosAt = useGastosBancoQuery(periodo.de, periodo.ate, pixBanco.temBanco);
   const gastosAnt = useGastosBancoQuery(rel.data?.anterior.de ?? "", rel.data?.anterior.ate ?? "", pixBanco.temBanco && !!rel.data);
-  const relFinal = useMemo(() => (rel.data ? comGastosBanco(rel.data, gastosAt.data, gastosAnt.data) : undefined), [rel.data, gastosAt.data, gastosAnt.data]);
+  // 29/11 (Financial Core, released accounts): costs = CMV + operating expenses; purchases are not a cost
+  const coreAt = useFinanceiroPeriodo(periodo.de, periodo.ate, !!user);
+  const coreAnt = useFinanceiroPeriodo(rel.data?.anterior.de ?? "", rel.data?.anterior.ate ?? "", !!user && !!coreAt.data);
+  const core = coreAt.data ?? null;
+  const relFinal = useMemo(() => (!rel.data ? undefined : core ? comFinanceiroCore(rel.data, core, coreAnt.data)
+    : comGastosBanco(rel.data, gastosAt.data, gastosAnt.data)), [rel.data, core, coreAnt.data, gastosAt.data, gastosAnt.data]);
   const resumo = useMemo(() => (relFinal ? derivar(relFinal, banco, periodo, rotuloAnterior(periodo),
     // com banco: "caiu depois" é o que o banco leu (quem tem banco não edita à mão)
-    pixBanco.temBanco ? caiuDepois.data ?? { total: 0, n: 0 } : null) : null), [relFinal, banco, periodo, caiuDepois.data, pixBanco.temBanco]);
+    pixBanco.temBanco ? caiuDepois.data ?? { total: 0, n: 0 } : null, core?.faturamento ?? null) : null), [relFinal, banco, periodo, caiuDepois.data, pixBanco.temBanco, core]);
 
   const hoje = hojeBR();
   const bancoDoDia = resumo?.umDia ? banco.find((d) => d.dia === periodo.de) ?? null : null;
@@ -91,7 +98,7 @@ function RelatorioConteudo() {
               onChanged={() => { void qc.invalidateQueries({ queryKey: relatorioKeys.all }); void qc.invalidateQueries({ queryKey: ["relatorio", "banco-conferencia"] }); }}
             />
           )}
-          <CardDinheiro r={resumo} />
+          <CardDinheiro r={resumo} core={core ? { aviso: avisoApuracao(core) } : null} />
           {!resumo.umDia && !resumo.semDados && (
             <GraficoDias r={resumo} onAbrirDia={(dia) => { setPeriodo(periodoDoPreset("custom", hoje, { de: dia, ate: dia })); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
           )}
@@ -109,7 +116,7 @@ function RelatorioConteudo() {
               <BlocoHoraAHora r={resumo} />
               <BlocoTempo r={resumo} />
               <BlocoRecebeu r={resumo} />
-              <BlocoGastos r={resumo} peloBanco={!!gastosAt.data} />
+              <BlocoGastos r={resumo} peloBanco={!core && !!gastosAt.data} core={core ? { compras: core.compras.banco + core.compras.manuais, aviso: avisoApuracao(core) } : null} />
               <BlocoCalote r={resumo} />
               <BlocoVantViu r={resumo} />
               {user && <Acoes r={resumo} userId={user.id} />}

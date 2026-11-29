@@ -9,7 +9,8 @@ import { BarraDividida, COR, Cartao, Chip, Linha } from "./ui-bits";
  * read like a bank statement: Vendeu → Caiu no bolso → Gastou → Sobrou pra você.
  * Costs opened by category and the calote detail live further down the page.
  */
-export function CardDinheiro({ r }: { r: Resumo }) {
+/** core: the account reads the VANT Financial Core (29/11): costs = CMV + operating expenses. */
+export function CardDinheiro({ r, core = null }: { r: Resumo; core?: { aviso: string | null } | null }) {
   const d = r.dinheiro;
   return (
     <Cartao dourado className="orbis-num">
@@ -30,9 +31,17 @@ export function CardDinheiro({ r }: { r: Resumo }) {
       <div className="mt-3">
         <Linha icone="=" iconeCor={COR.cinzaClaro} titulo="Vendeu" sub={`${d.vendas} ${d.vendas === 1 ? "venda" : "vendas"}${r.tempo.worked > 0 ? ` · ${fmtMin(r.tempo.worked)} na rua` : ""}`} valor={brl(d.vendeu)} valorCor={COR.fg2} />
         <Linha icone="↓" iconeCor={COR.ok} titulo="Caiu no bolso" sub="Pix + dinheiro + cartão" valor={brl(d.caiu)} valorCor={COR.ok} />
-        <Linha icone="−" iconeCor={COR.custo} titulo="Gastou" sub="mercadoria, transporte, comida" valor={`− ${brl(d.gastos)}`} valorCor={COR.custo} />
+        {core && d.faltou > 0 && (
+          <Linha icone="…" iconeCor={COR.cinzaClaro} titulo="A receber" sub="pendente: ainda pode cair, não é calote" valor={brl(d.faltou)} valorCor={COR.fg2} />
+        )}
+        {Math.abs(d.naoConciliado) >= 1 && (
+          <Linha icone="?" iconeCor={COR.cinzaClaro} titulo="Não conciliado"
+            sub={d.naoConciliado > 0 ? "vendido sem recebimento nem pendência registrados" : "recebido sem venda registrada no DEFCON"}
+            valor={brl(Math.abs(d.naoConciliado))} valorCor={COR.fg2} />
+        )}
+        <Linha icone="−" iconeCor={COR.custo} titulo="Gastou" sub={core ? "custo dos vendidos e despesas" : "mercadoria, transporte, comida"} valor={`− ${brl(d.gastos)}`} valorCor={COR.custo} />
         <Linha icone="★" iconeCor={COR.gold} negrito titulo="Sobrou pra você"
-          sub={d.vendeu > 0 ? `${brl(d.deCada10, true)} de cada R$ 10` : "nada lançado ainda"}
+          sub={core?.aviso ?? (d.vendeu > 0 ? `${brl(d.deCada10, true)} de cada R$ 10` : "nada lançado ainda")}
           valor={brl(d.sobrou)} valorCor={COR.gold} valorGrande />
       </div>
 
