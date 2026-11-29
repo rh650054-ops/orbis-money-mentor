@@ -9,14 +9,15 @@
 -- Now two costs:
 --   products.cost            the PLANNED cost of the next production (recipe), unchanged rules;
 --   products.custo_estoque   the weighted average cost of the finished stock on hand:
---                            + production: new units at the planned cost of that moment;
+--                            + production: new units at their REAL cost (ingredients consumed
+--                              x their cost at that moment / units produced), see below;
 --                            + resale purchase: new units at the price paid;
---                            sales, manual stock edits, deletions and corrections that take
---                            units out keep the average.
+--                            a production correction/undo and a purchase deletion take the
+--                            previous entry out exactly; sales and manual edits keep the average.
 -- The sale freezes custo_estoque. Past sales are never recalculated. Ingredient weighted average
 -- (aplicar_compra_mercadoria) unchanged.
 -- Released accounts only (financeiro_core_contas): every other account keeps the old behaviour.
--- The released accounts start from their current cost ("inicial": the best value known today).
+-- The released accounts start from their current cost, marked as ESTIMATED ("inicial_estimado").
 -- ============================================================================================
 
 alter table public.products add column if not exists custo_estoque numeric;
@@ -38,20 +39,81 @@ begin
    where id = p_produto;
 end $$;
 
--- production: after each product stock movement of a production record
+-- Production at its REAL cost (Rick, 29/11): the ingredients actually consumed (quantidade_real x
+-- the ingredient cost at that moment, producao_consumos) over the units actually produced
+-- (producao_itens). A production of several products splits its real cost by the planned cost of
+-- each (units x products.cost). No consumption recorded: the planned cost, marked "estimado".
+-- One valuation per production version, so a correction or an undo takes the previous entry out
+-- of the average and puts the new one in (exact moving average). If units were already sold and
+-- the previous entry cannot be taken out, the average is kept and the row says so.
+create table if not exists public.custo_estoque_producao (
+  evento_id uuid not null,  -- no FK: the production module's own rollback (rollback-etapa1.sql) must stay able to drop its tables
+  registro_id uuid not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  product_id uuid not null,
+  unidades numeric not null,
+  custo_unit numeric not null,
+  estimado boolean not null,
+  revertido boolean not null,
+  criado_em timestamptz not null default now(),
+  primary key (evento_id, product_id)
+);
+alter table public.custo_estoque_producao enable row level security;
+drop policy if exists "dono le custo da producao" on public.custo_estoque_producao;
+create policy "dono le custo da producao" on public.custo_estoque_producao for select using (user_id = auth.uid());
+revoke all on public.custo_estoque_producao from public, anon, authenticated;
+grant select on public.custo_estoque_producao to authenticated;
+
 create or replace function public.custo_estoque_da_producao() returns trigger
 language plpgsql security definer set search_path to 'public' as $$
-declare v_cost numeric;
+declare v_total numeric; v_peso numeric; r record; v_prev record; v_stock numeric; v_ce numeric; v_cost numeric;
+        v_antes numeric; v_num numeric; v_unit numeric; v_est boolean; v_rev boolean;
 begin
-  if new.alvo <> 'produto' or coalesce(new.delta, 0) <= 0 then return null; end if;
   if not exists (select 1 from public.financeiro_core_contas c where c.user_id = new.user_id) then return null; end if;
-  select cost into v_cost from public.products where id = new.alvo_id and user_id = new.user_id;
-  perform public.custo_estoque_entrada(new.alvo_id, new.antes, new.delta, coalesce(v_cost, 0), 'producao');
+  select coalesce(sum(coalesce(c.quantidade_real, 0) * coalesce(c.custo_unitario, 0)), 0) into v_total
+    from public.producao_consumos c where c.evento_id = new.id;
+  select coalesce(sum(i.unidades * coalesce(p.cost, 0)), 0) into v_peso
+    from public.producao_itens i join public.products p on p.id = i.product_id where i.evento_id = new.id;
+  -- every product of this version, plus the products of the previous version that left it
+  for r in
+    select x.product_id, coalesce(sum(x.un), 0) as unidades
+      from (select i.product_id, i.unidades::numeric as un from public.producao_itens i where i.evento_id = new.id
+            union all
+            select v.product_id, 0 from public.custo_estoque_producao v
+             where v.registro_id = new.registro_id and v.evento_id <> new.id) x
+     group by x.product_id
+  loop
+    select v.unidades, v.custo_unit into v_prev from public.custo_estoque_producao v
+     where v.registro_id = new.registro_id and v.product_id = r.product_id and v.evento_id <> new.id
+     order by v.criado_em desc limit 1;
+    select stock_quantity, custo_estoque, cost into v_stock, v_ce, v_cost from public.products
+     where id = r.product_id and user_id = new.user_id for update;
+    continue when not found;
+    v_est := v_total <= 0 or v_peso <= 0;
+    v_unit := case when r.unidades <= 0 then 0
+                   when v_est then coalesce(v_cost, 0)
+                   else v_total * (r.unidades * coalesce(v_cost, 0) / v_peso) / r.unidades end;
+    v_ce := coalesce(nullif(v_ce, 0), nullif(v_cost, 0), v_unit);
+    v_stock := greatest(coalesce(v_stock, 0), 0);
+    v_antes := v_stock - (r.unidades - coalesce(v_prev.unidades, 0));
+    v_num := v_antes * v_ce - coalesce(v_prev.unidades, 0) * coalesce(v_prev.custo_unit, 0) + r.unidades * v_unit;
+    v_rev := v_stock > 0 and v_antes >= 0 and v_num >= 0;
+    if v_rev then
+      update public.products set custo_estoque = round(v_num / v_stock, 4),
+             custo_estoque_origem = case when v_est then 'producao_estimada' else 'producao' end, custo_estoque_em = now()
+       where id = r.product_id;
+    end if;
+    insert into public.custo_estoque_producao (evento_id, registro_id, user_id, product_id, unidades, custo_unit, estimado, revertido)
+    values (new.id, new.registro_id, new.user_id, r.product_id, r.unidades, round(v_unit, 6), v_est, v_rev or v_prev is null)
+    on conflict (evento_id, product_id) do nothing;
+  end loop;
   return null;
 end $$;
+-- at commit: the version's items and consumption are written after the stock movements
 drop trigger if exists producao_movimentos_custo_estoque on public.producao_movimentos;
-create trigger producao_movimentos_custo_estoque after insert on public.producao_movimentos
-  for each row execute function public.custo_estoque_da_producao();
+drop trigger if exists producao_eventos_custo_estoque on public.producao_eventos;
+create constraint trigger producao_eventos_custo_estoque after insert on public.producao_eventos
+  deferrable initially deferred for each row execute function public.custo_estoque_da_producao();
 
 -- resale purchase: after compras_mercadoria_aplicar has added the units (stock already includes them)
 create or replace function public.custo_estoque_da_compra() returns trigger
@@ -71,6 +133,28 @@ drop trigger if exists compras_mercadoria_custo_estoque on public.compras_mercad
 create trigger compras_mercadoria_custo_estoque after insert on public.compras_mercadoria
   for each row execute function public.custo_estoque_da_compra();
 
+-- deleting a resale purchase takes exactly that entry out of the average (units at the price paid);
+-- "zz_": AFTER triggers run in name order, so this one runs after compras_mercadoria_reverter took the units out;
+-- if units of it were already sold, the average is kept
+create or replace function public.custo_estoque_compra_excluida() returns trigger
+language plpgsql security definer set search_path to 'public' as $$
+declare v_stock numeric; v_ce numeric; v_num numeric;
+begin
+  if old.item_tipo <> 'produto' or old.product_id is null or coalesce(old.quantidade, 0) <= 0 then return null; end if;
+  if not exists (select 1 from public.financeiro_core_contas c where c.user_id = old.user_id) then return null; end if;
+  select greatest(coalesce(stock_quantity, 0), 0), custo_estoque into v_stock, v_ce from public.products where id = old.product_id for update;
+  if not found or coalesce(v_ce, 0) <= 0 or v_stock <= 0 then return null; end if;
+  v_num := (v_stock + old.quantidade) * v_ce - old.total_pago;
+  if v_num > 0 then
+    update public.products set custo_estoque = round(v_num / v_stock, 4), custo_estoque_origem = 'compra_excluida', custo_estoque_em = now()
+     where id = old.product_id;
+  end if;
+  return null;
+end $$;
+drop trigger if exists compras_mercadoria_zz_custo_estoque_excluida on public.compras_mercadoria;
+create trigger compras_mercadoria_zz_custo_estoque_excluida after delete on public.compras_mercadoria
+  for each row execute function public.custo_estoque_compra_excluida();
+
 -- the sale freezes the cost of the stock it consumes
 create or replace function public.custo_da_venda_pelo_estoque() returns trigger
 language plpgsql security definer set search_path to 'public' as $$
@@ -86,10 +170,10 @@ create trigger product_sales_log_custo_estoque before insert on public.product_s
   for each row execute function public.custo_da_venda_pelo_estoque();
 
 revoke all on function public.custo_estoque_entrada(uuid, numeric, numeric, numeric, text), public.custo_estoque_da_producao(),
-  public.custo_estoque_da_compra(), public.custo_da_venda_pelo_estoque() from public, anon, authenticated;
+  public.custo_estoque_da_compra(), public.custo_estoque_compra_excluida(), public.custo_da_venda_pelo_estoque() from public, anon, authenticated;
 
--- released accounts start from the cost known today (no history invented)
-update public.products p set custo_estoque = p.cost, custo_estoque_origem = 'inicial', custo_estoque_em = now()
+-- released accounts start from the cost known today: ESTIMATED (no history proves it), marked "inicial_estimado"
+update public.products p set custo_estoque = p.cost, custo_estoque_origem = 'inicial_estimado', custo_estoque_em = now()
  where p.custo_estoque is null and coalesce(p.cost, 0) > 0
    and exists (select 1 from public.financeiro_core_contas c where c.user_id = p.user_id);
 
@@ -153,6 +237,9 @@ begin
                   filter (where coalesce(p.controla_estoque, true) and coalesce(p.is_active, true)), 2), 0)
          + coalesce((select round(sum(greatest(coalesce(i.stock_quantity, 0), 0) * coalesce(i.cost_per_unit, 0)), 2)
                        from public.ingredients i where i.user_id = p_user), 0) as estoque,
+         coalesce(round(sum(greatest(coalesce(p.stock_quantity, 0), 0) * coalesce(nullif(p.custo_estoque, 0), p.cost, 0))
+                  filter (where coalesce(p.controla_estoque, true) and coalesce(p.is_active, true)
+                          and (p.custo_estoque is null or p.custo_estoque_origem in ('inicial_estimado', 'producao_estimada'))), 2), 0) as estoque_estimado,
          count(*) filter (where coalesce(p.is_active, true)) as produtos,
          count(*) filter (where coalesce(p.is_active, true) and coalesce(p.cost, 0) > 0) as produtos_com_custo
     into e from public.products p where p.user_id = p_user;
@@ -205,6 +292,8 @@ begin
     'margem_vendas_com_custo', v_margem_coberta,
     'dias_com_venda', r.dias_com_venda,
     'estoque', e.estoque,
+    -- E4: the part of the stock valued without proof (start value or production without consumption)
+    'estoque_estimado', e.estoque_estimado,
     'produtos', jsonb_build_object('ativos', e.produtos, 'com_custo', e.produtos_com_custo),
     'compras', jsonb_build_object('banco', b.compras_banco, 'manuais', o.compras_manuais,
       -- E4: purchases registered in the app (Mercado, Custos, notes); shown apart, never added to the bank ones without matching

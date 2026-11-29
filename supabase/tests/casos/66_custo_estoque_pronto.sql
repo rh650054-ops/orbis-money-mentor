@@ -30,7 +30,7 @@ select public.producao_registrar('e4-lia-0001', jsonb_build_array(jsonb_build_ob
 select t.logar(pg_temp.id('bia'));
 select public.producao_registrar('e4-bia-0001', jsonb_build_array(jsonb_build_object('produto', pg_temp.id('p-bia'), 'unidades', 100))) is not null as ok \gset
 reset role;
-select t.verdade('A1 production of 100: finished stock valued at R$ 5 each', (select ce = 5 and estoque = 100 from pg_temp.custos('p-lia')));
+select t.verdade('A1 production of 100 at its real cost (100 L x R$ 5 / 100 units = R$ 5)', (select ce = 5 and estoque = 100 from pg_temp.custos('p-lia')));
 
 -- 2. milk gets more expensive: 100 L at R$ 9 (ingredient average becomes R$ 7)
 select t.logar(pg_temp.id('lia'));
@@ -77,3 +77,36 @@ select (select ce from pg_temp.custos('p-lia')) as ce_antes \gset
 delete from public.defcon_sales where id = (select id from public.defcon_sales where product_id = pg_temp.id('p-lia') order by created_at desc, id desc limit 1);
 select t.igual('F1 deleting a sale returns the unit and keeps the average', (select ce from pg_temp.custos('p-lia')), :ce_antes);
 select t.verdade('F2 the app cannot call the cost functions', t.erro('select public.custo_estoque_entrada(''' || pg_temp.id('p-lia') || ''', 0, 1, 1, ''x'')', 'authenticated', pg_temp.id('lia')) like '42501|%');
+
+-- G. real consumption and real yield; correction and undo of a production
+insert into public.products (user_id, name, recipe_mode, batch_yield, cost, sale_price) values (pg_temp.id('lia'), 'Cremo Duplo', 'batch', 10, 0, 25);
+insert into f select 'duplo', id from public.products where user_id = pg_temp.id('lia') and name = 'Cremo Duplo';
+insert into public.product_recipes (user_id, product_id, ingredient_id, quantity) values (pg_temp.id('lia'), pg_temp.id('duplo'), pg_temp.id('g-lia'), 10);
+update public.products set cost = 7 where id = pg_temp.id('duplo');  -- planned: 10 L x R$ 7 / 10
+select t.logar(pg_temp.id('lia'));
+select (public.producao_registrar('e4-lia-0003', jsonb_build_array(jsonb_build_object('produto', pg_temp.id('duplo'), 'unidades', 10)),
+  jsonb_build_array(jsonb_build_object('ingrediente', pg_temp.id('g-lia'), 'quantidade', 12)), null, 'derramou leite') ->> 'registro_id') as reg \gset
+reset role;
+select t.igual('G1 the real consumption counts (12 L, not 10): R$ 8,40 each, not the planned R$ 7', (select ce from pg_temp.custos('duplo')), 8.4);
+select t.logar(pg_temp.id('lia'));
+select public.producao_corrigir(:'reg'::uuid, 'e4-lia-0004', jsonb_build_array(jsonb_build_object('produto', pg_temp.id('duplo'), 'unidades', 20)),
+  jsonb_build_array(jsonb_build_object('ingrediente', pg_temp.id('g-lia'), 'quantidade', 20)), 'rendeu 20, nao 10') is not null as ok \gset
+reset role;
+select t.igual('G2 a correction takes the previous entry out and puts the new one in (20 units, 20 L x R$ 7 = R$ 7 each)', (select ce from pg_temp.custos('duplo')), 7);
+select t.logar(pg_temp.id('lia'));
+select public.producao_desfazer(:'reg'::uuid, 'e4-lia-0005', 'producao lancada errada') is not null as ok \gset
+reset role;
+select t.verdade('G3 undoing with no unit left keeps the average and records that it could not be reverted',
+  (select ce = 7 and estoque = 0 from pg_temp.custos('duplo'))
+  and exists (select 1 from public.custo_estoque_producao where registro_id = :'reg'::uuid and not revertido));
+
+-- H. deleting a resale purchase takes exactly that entry out
+insert into public.compras_mercadoria (id, user_id, item_tipo, product_id, quantidade, total_pago) values (gen_random_uuid(), pg_temp.id('lia'), 'produto', pg_temp.id('bala'), 100, 300);
+select t.igual('H1 100 more candies at R$ 3: average (100 x 1 + 100 x 3) / 200 = R$ 2', (select ce from pg_temp.custos('bala')), 2);
+delete from public.compras_mercadoria where product_id = pg_temp.id('bala') and total_pago = 300;
+select t.verdade('H2 deleting that purchase brings the average back to R$ 1 (100 units)', (select ce = 1 and estoque = 100 from pg_temp.custos('bala')));
+
+-- I. a value without proof is shown as estimated
+insert into public.products (user_id, name, cost, sale_price, stock_quantity) values (pg_temp.id('lia'), 'Antigo', 3, 8, 10);
+select t.verdade('I1 stock never produced nor bought in the app is valued at its cost but counted as estimated',
+  (public.financeiro_periodo_de(pg_temp.id('lia'), t.dia(0), t.dia(0)) ->> 'estoque_estimado')::numeric >= 30);
