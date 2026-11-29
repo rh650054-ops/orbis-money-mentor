@@ -8,24 +8,26 @@ import UserNotifications
 @available(iOS 16.0, *)
 final class FocoAcao: ShieldActionDelegate {
     override func handle(action: ShieldAction, for application: ApplicationToken, completionHandler: @escaping (ShieldActionResponse) -> Void) {
-        responder(action, completionHandler)
+        responder(action, app: application, completionHandler)
     }
 
     override func handle(action: ShieldAction, for webDomain: WebDomainToken, completionHandler: @escaping (ShieldActionResponse) -> Void) {
-        responder(action, completionHandler)
+        responder(action, app: nil, completionHandler)
     }
 
     override func handle(action: ShieldAction, for category: ActivityCategoryToken, completionHandler: @escaping (ShieldActionResponse) -> Void) {
-        responder(action, completionHandler)
+        responder(action, app: nil, completionHandler)
     }
 
-    private func responder(_ action: ShieldAction, _ fim: @escaping (ShieldActionResponse) -> Void) {
+    /// `app`: the blocked app the seller tried to open, so the access can free only that one.
+    private func responder(_ action: ShieldAction, app: ApplicationToken?, _ fim: @escaping (ShieldActionResponse) -> Void) {
         switch action {
         case .primaryButtonPressed:
             FocoArmazem.registrar("voltou")
             fim(.close)
         case .secondaryButtonPressed:
             FocoArmazem.pedidoAcesso = Date()
+            FocoArmazem.pedidoApp = app
             FocoArmazem.registrar("pediu_acesso")
             let c = UNMutableNotificationContent()
             c.title = "VANT Focus"

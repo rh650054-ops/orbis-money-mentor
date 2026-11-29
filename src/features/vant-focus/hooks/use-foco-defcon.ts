@@ -4,9 +4,10 @@
 import { useEffect, useRef } from "react";
 import { useAcaoFoco, useEstadoFoco } from "../api/use-foco";
 import { decidir } from "../lib/regras";
-import { focoLigado, lerSessao } from "../lib/sessao";
+import { getBrazilDate } from "@/shared/lib/date-utils";
+import { focoLigado, jornada, lerSessao } from "../lib/sessao";
 
-export interface DefconParaFoco { loading: boolean; phase: string; sessionId?: string | null }
+export interface DefconParaFoco { loading: boolean; phase: string; sessionDate?: string | null }
 
 export function useFocoDefcon(conta: string | null, d: DefconParaFoco) {
   const estado = useEstadoFoco();
@@ -15,7 +16,7 @@ export function useFocoDefcon(conta: string | null, d: DefconParaFoco) {
   const ultima = useRef<{ fazer: string; t: number } | null>(null);
   const fazer = decidir({
     fase: d.phase, carregando: !conta || d.loading || estado.isLoading,
-    estado: estado.data, ligado: focoLigado(conta), emergencia: lerSessao(d.sessionId).emergencia,
+    estado: estado.data, ligado: focoLigado(conta), emergencia: conta ? lerSessao(jornada(conta, d.sessionDate, getBrazilDate())).emergencia : false,
   });
   useEffect(() => {
     if (!fazer || enviando.current) return;

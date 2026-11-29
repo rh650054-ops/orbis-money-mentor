@@ -11,7 +11,7 @@ const { estado, ponte } = vi.hoisted(() => {
   estado: vi.fn(async () => ({ ...estado })),
   iniciar: vi.fn(async () => ({ ...estado, ativo: true })),
   encerrar: vi.fn(async () => ({ ...estado, ativo: false })),
-  liberar: vi.fn(async (m: number) => ({ ...estado, liberadoAte: Date.now() + m * 60_000 })),
+  liberar: vi.fn(async (m: number, _so?: boolean) => ({ ...estado, liberadoAte: Date.now() + m * 60_000 })),
   rebloquear: vi.fn(), autorizar: vi.fn(), escolherApps: vi.fn(), definirApps: vi.fn(), listarApps: vi.fn(async () => []),
 };
   return { estado, ponte };
@@ -22,7 +22,7 @@ import { FocoLinhaInicio } from "./foco-linha-inicio";
 import { useFocoDefcon } from "../hooks/use-foco-defcon";
 
 const envolver = (ui: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
-function Espelho({ fase, sessao = "s1" }: { fase: string; sessao?: string }) { useFocoDefcon("u1", { loading: false, phase: fase, sessionId: sessao }); return null; }
+function Espelho({ fase }: { fase: string }) { useFocoDefcon("u1", { loading: false, phase: fase, sessionDate: "2026-11-29" }); return null; }
 
 beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); Object.assign(estado, { ativo: true, apps: 2, disponivel: true }); });
 afterEach(() => vi.useRealTimers());
@@ -39,7 +39,7 @@ describe("VANT Focus follows the DEFCON", () => {
   });
   it("after the emergency exit of this session, the DEFCON does not block again", async () => {
     estado.ativo = false;
-    localStorage.setItem("orbis_focus_sessao:s1", JSON.stringify({ pedidos: 1, esperaAte: null, emergencia: true }));
+    localStorage.setItem("orbis_focus_sessao:u1:2026-11-29", JSON.stringify({ pedidos: 1, esperaAte: null, emergencia: true }));
     envolver(<Espelho fase="running" />);
     await vi.waitFor(() => expect(ponte.estado).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 20));
@@ -64,6 +64,12 @@ describe("access request: wait, then 5-30 min, re-block by itself, emergency exi
     fireEvent.click(screen.getByRole("button", { name: "30 min" }));
     fireEvent.click(screen.getByRole("button", { name: "Liberar por 30 min" }));
     await vi.waitFor(() => expect(ponte.liberar).toHaveBeenCalledWith(30));
+  });
+  it("a request from one app's block screen frees only that app (Rick, 19:20)", async () => {
+    estado.pedidoUmApp = true;
+    envolver(<FocoLiberar aberta onFechar={() => {}} sessao="s1" />);
+    await vi.waitFor(() => expect(screen.getByText(/Libera só o app que você tentou abrir/)).toBeTruthy());
+    delete estado.pedidoUmApp;
   });
   it("the second request of the same DEFCON waits 1 minute", () => {
     localStorage.setItem("orbis_focus_sessao:s1", JSON.stringify({ pedidos: 1, esperaAte: null, emergencia: false }));

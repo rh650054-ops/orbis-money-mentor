@@ -50,8 +50,9 @@ public class FocoServico extends Service {
             if (frente != null) ultimoPacote = frente;
             Set<String> escolhidos = FocoArmazem.pacotes(FocoServico.this);
             if (ultimoPacote != null && !ultimoPacote.equals(getPackageName()) && escolhidos.contains(ultimoPacote)
-                    && FocoArmazem.deveBloquear(FocoServico.this, agora)) {
+                    && FocoArmazem.deveBloquear(FocoServico.this, agora, ultimoPacote)) {
                 Intent i = new Intent(FocoServico.this, BloqueioActivity.class);
+                i.putExtra("pacote", ultimoPacote);
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NO_ANIMATION);
                 startActivity(i);  // needs "display over other apps" from the background (Android 10+)
                 ultimoPacote = getPackageName();

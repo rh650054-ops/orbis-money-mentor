@@ -32,7 +32,7 @@ export function FocoAoVivo({ sessao }: { sessao: string | null }) {
       {ate ? (
         <button type="button" onClick={() => acao.mutate({ tipo: "rebloquear" })}
           className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-success/40 bg-success/10 text-xs font-bold text-success active:scale-[.97]">
-          <LockOpen className="w-3.5 h-3.5" />Liberado até {hora(ate)} · Bloquear agora
+          <LockOpen className="w-3.5 h-3.5" />{e.liberadoUmApp ? "1 app liberado" : "Liberado"} até {hora(ate)} · Bloquear agora
         </button>
       ) : (
         <button type="button" onClick={() => setAberta(true)}

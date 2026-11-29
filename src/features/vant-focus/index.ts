@@ -3,3 +3,4 @@ export { vantFocus, type EstadoFoco, type EventoFoco, type Autorizacao, type App
 export { useFocoDefcon, type DefconParaFoco } from "./hooks/use-foco-defcon";
 export { FocoLinhaInicio } from "./components/foco-linha-inicio";
 export { FocoAoVivo } from "./components/foco-ao-vivo";
+export { jornada as jornadaFoco } from "./lib/sessao";

@@ -25,6 +25,8 @@ public enum FocoArmazem {
         static let ativoDesde = "focus.ativoDesde"
         static let liberadoAte = "focus.liberadoAte"
         static let pedidoAcesso = "focus.pedidoAcesso"
+        static let pedidoApp = "focus.pedidoApp"
+        static let liberadoApp = "focus.liberadoApp"
         static let eventos = "focus.eventos"
     }
 
@@ -66,20 +68,47 @@ public enum FocoArmazem {
         set { if let d = newValue { padroes?.set(d, forKey: Chave.pedidoAcesso) } else { padroes?.removeObject(forKey: Chave.pedidoAcesso) } }
     }
 
+    /// The app whose shield got "ask for access" (Rick, 19:20: one app per request when possible).
+    public static var pedidoApp: ApplicationToken? {
+        get { token(Chave.pedidoApp) }
+        set { guardar(newValue, Chave.pedidoApp) }
+    }
+
+    /// During a temporary access for ONE app: that app; nil = the access frees every chosen app.
+    public static var liberadoApp: ApplicationToken? {
+        get { token(Chave.liberadoApp) }
+        set { guardar(newValue, Chave.liberadoApp) }
+    }
+
+    private static func token(_ k: String) -> ApplicationToken? {
+        guard let d = padroes?.data(forKey: k) else { return nil }
+        return try? JSONDecoder().decode(ApplicationToken.self, from: d)
+    }
+
+    private static func guardar(_ t: ApplicationToken?, _ k: String) {
+        if let t, let d = try? JSONEncoder().encode(t) { padroes?.set(d, forKey: k) } else { padroes?.removeObject(forKey: k) }
+    }
+
     /// The rule above. Idempotent: any part of the app or any extension may call it at any time.
     public static func reavaliar(agora: Date = Date()) {
         if ativo, let desde = padroes?.object(forKey: Chave.ativoDesde) as? Date, agora != .distantFuture,
            agora.timeIntervalSince(desde) > duracaoMaxima {
             ativo = false; liberadoAte = nil; registrar("expirou")
         }
-        if let ate = liberadoAte, ate <= agora { liberadoAte = nil; registrar("rebloqueio") }
-        if ativo && liberadoAte == nil { aplicarEscudo() } else { loja.clearAllSettings() }
+        if let ate = liberadoAte, ate <= agora { liberadoAte = nil; liberadoApp = nil; registrar("rebloqueio") }
+        if !ativo { loja.clearAllSettings(); return }
+        if liberadoAte == nil { aplicarEscudo(exceto: nil) }
+        else if let um = liberadoApp { aplicarEscudo(exceto: um) }   // only that app is free
+        else { loja.clearAllSettings() }
     }
 
-    static func aplicarEscudo() {
+    static func aplicarEscudo(exceto um: ApplicationToken?) {
         let s = selecao()
-        loja.shield.applications = s.applicationTokens.isEmpty ? nil : s.applicationTokens
-        loja.shield.applicationCategories = s.categoryTokens.isEmpty ? nil : .specific(s.categoryTokens)
+        var apps = s.applicationTokens
+        if let um { apps.remove(um) }
+        loja.shield.applications = apps.isEmpty ? nil : apps
+        // an app blocked through its category is freed as an exception of that category
+        loja.shield.applicationCategories = s.categoryTokens.isEmpty ? nil : .specific(s.categoryTokens, except: Set(um.map { [$0] } ?? []))
         loja.shield.webDomains = s.webDomainTokens.isEmpty ? nil : s.webDomainTokens
         loja.shield.webDomainCategories = s.categoryTokens.isEmpty ? nil : .specific(s.categoryTokens)
     }

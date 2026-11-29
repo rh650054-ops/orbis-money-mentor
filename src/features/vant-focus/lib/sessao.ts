@@ -1,9 +1,16 @@
 import { esperaDoPedido } from "./regras";
 
-/* State of VANT Focus inside ONE DEFCON session, on this phone: how many access requests were made
-   (the next wait grows), the wait running now, and whether the emergency exit was used. Kept per
-   session id so a new DEFCON starts again at 5 s. Closing the sheet never skips a wait. */
+/* State of VANT Focus inside ONE working day (the DEFCON journey), on this phone: how many access
+   requests were made (the next wait grows), the wait running now, and whether the emergency exit was
+   used. Kept per account + DEFCON day (Rick, 19:20: the count lasts the whole journey, lunch
+   included): a lunch pause, a reopened app, an offline session that gets its id later, never reset
+   it; the next day starts again at 5 s. Closing the sheet never skips a wait. */
 export interface SessaoFoco { pedidos: number; esperaAte: number | null; emergencia: boolean }
+/** The key of the journey: the account and the DEFCON's own day (today when it has none yet). */
+export function jornada(conta: string, diaDoDefcon: string | null | undefined, hoje: string): string {
+  return `${conta}:${diaDoDefcon || hoje}`;
+}
+
 const VAZIA: SessaoFoco = { pedidos: 0, esperaAte: null, emergencia: false };
 const chave = (sessao: string) => `orbis_focus_sessao:${sessao}`;
 

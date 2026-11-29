@@ -21,6 +21,10 @@ export interface EstadoFoco {
   liberadoAte?: number;
   /** the seller tapped "ask for access" on the block screen, ms since epoch */
   pedidoAcesso?: number;
+  /** the pending request came from ONE app's block screen: the access can free only that app */
+  pedidoUmApp?: boolean;
+  /** the running access frees only one app */
+  liberadoUmApp?: boolean;
   /** Android: the two system settings the blocker needs */
   usoLiberado?: boolean;
   sobreposicaoLiberada?: boolean;
@@ -33,7 +37,7 @@ interface PluginFoco {
   autorizar(): Promise<EstadoFoco>;
   escolherApps(): Promise<EstadoFoco>;
   iniciar(): Promise<EstadoFoco>;
-  liberar(o: { minutos: number }): Promise<EstadoFoco>;
+  liberar(o: { minutos: number; soApp: boolean }): Promise<EstadoFoco>;
   rebloquear(): Promise<EstadoFoco>;
   encerrar(o: { motivo: "fim" | "emergencia" }): Promise<EstadoFoco>;
   eventos(o: { limpar: boolean }): Promise<{ eventos: EventoFoco[] }>;
@@ -66,7 +70,8 @@ export const vantFocus = {
   escolherApps: () => seguro((p) => p.escolherApps(), INDISPONIVEL),
   iniciar: () => seguro((p) => p.iniciar(), INDISPONIVEL),
   /** temporary access; the native side accepts 1-60 minutes and re-blocks by itself */
-  liberar: (minutos: number) => seguro((p) => p.liberar({ minutos: Math.round(minutos) }), INDISPONIVEL),
+  /** soApp (default): when the request came from one app's block screen, only that app is freed */
+  liberar: (minutos: number, soApp = true) => seguro((p) => p.liberar({ minutos: Math.round(minutos), soApp }), INDISPONIVEL),
   rebloquear: () => seguro((p) => p.rebloquear(), INDISPONIVEL),
   encerrar: (motivo: "fim" | "emergencia" = "fim") => seguro((p) => p.encerrar({ motivo }), INDISPONIVEL),
   eventos: (limpar = false) => seguro((p) => p.eventos({ limpar }).then((r) => r.eventos), [] as EventoFoco[]),

@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { Folha } from "@/shared/components/vant-ui";
 import { Barra, Cartao, Chip, COR, haptic } from "@/components/financas/planejar/ui";
-import { useAcaoFoco } from "../api/use-foco";
+import { useAcaoFoco, useEstadoFoco } from "../api/use-foco";
 import { DURACOES_MIN, esperaDoPedido } from "../lib/regras";
 import { abrirPedido, gravarSessao, lerSessao, type SessaoFoco } from "../lib/sessao";
 
@@ -13,6 +13,7 @@ const textoEspera = (s: number) => (s < 60 ? `${s} segundos` : s === 60 ? "1 min
 
 export function FocoLiberar({ aberta, onFechar, sessao }: { aberta: boolean; onFechar: () => void; sessao: string | null }) {
   const acao = useAcaoFoco();
+  const umApp = useEstadoFoco().data?.pedidoUmApp === true;
   const [s, setS] = useState<SessaoFoco>(() => lerSessao(sessao));
   const [agora, setAgora] = useState(Date.now());
   const [minutos, setMinutos] = useState<number>(10);
@@ -63,7 +64,9 @@ export function FocoLiberar({ aberta, onFechar, sessao }: { aberta: boolean; onF
             className="h-12 rounded-[14px] text-[15px] font-black disabled:opacity-40" style={{ background: COR.ouro, color: "#141005" }}>
             {pronto ? `Liberar por ${minutos} min` : `Aguarde ${relogio(falta)}`}
           </button>
-          <p className="text-[12.5px] text-center -mt-2" style={{ color: COR.mute }}>O bloqueio volta sozinho quando o tempo acabar.</p>
+          <p className="text-[12.5px] text-center -mt-2" style={{ color: COR.mute }}>
+            {umApp ? "Libera só o app que você tentou abrir." : "Libera os apps escolhidos. Para liberar só um, toque em “Pedir acesso” na tela de bloqueio dele."} O bloqueio volta sozinho quando o tempo acabar.
+          </p>
           <button type="button" onClick={() => setEmergencia(true)} className="h-10 text-[13.5px] font-semibold underline-offset-2 underline" style={{ color: COR.mute }}>
             Saída de emergência
           </button>

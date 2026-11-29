@@ -1,5 +1,5 @@
 import { useVantQuickDefcon } from "@/features/vant-quick";
-import { FocoAoVivo, FocoLinhaInicio, useFocoDefcon } from "@/features/vant-focus";
+import { FocoAoVivo, FocoLinhaInicio, jornadaFoco, useFocoDefcon } from "@/features/vant-focus";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getBrazilDate } from "@/shared/lib/date-utils";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -289,7 +289,7 @@ export default function DefconChallenge() {
           quickSaleValue={defcon.quickSaleValue}
           x1Live={treino ? undefined : x1Live}
           ticket={metaDoDia?.ticket ?? null}
-          foco={treino ? undefined : <FocoAoVivo sessao={defcon.sessionId ? String(defcon.sessionId) : null} />}
+          foco={treino ? undefined : <FocoAoVivo sessao={jornadaFoco(user.id, defcon.sessionDate, getBrazilDate())} />}
         />
       );
 

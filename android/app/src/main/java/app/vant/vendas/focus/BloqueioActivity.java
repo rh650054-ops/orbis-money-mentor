@@ -30,7 +30,10 @@ public class BloqueioActivity extends Activity {
     }
 
     private void abrirVant(boolean pedido) {
-        if (pedido) FocoArmazem.pedidoAcesso(this, System.currentTimeMillis());
+        if (pedido) {
+            FocoArmazem.pedidoAcesso(this, System.currentTimeMillis());
+            FocoArmazem.pedidoPacote(this, getIntent().getStringExtra("pacote"));
+        }
         Intent i = getPackageManager().getLaunchIntentForPackage(getPackageName());
         if (i != null) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); }
         finish();

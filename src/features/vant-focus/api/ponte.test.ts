@@ -22,7 +22,7 @@ describe("VANT Focus bridge (base)", () => {
     plataforma = "ios";
     nativo.liberar.mockResolvedValue({ disponivel: true, ativo: true, liberadoAte: 1 });
     expect(await vantFocus.liberar(4.6)).toMatchObject({ liberadoAte: 1 });
-    expect(nativo.liberar).toHaveBeenCalledWith({ minutos: 5 });
+    expect(nativo.liberar).toHaveBeenCalledWith({ minutos: 5, soApp: true });
   });
 
   it("a native failure never breaks the caller (the DEFCON keeps going)", async () => {

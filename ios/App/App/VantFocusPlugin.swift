@@ -4,6 +4,7 @@ import SwiftUI
 import UIKit
 import UserNotifications
 import FamilyControls
+import ManagedSettings
 
 /// VANT Focus bridge (iPhone, base of 29/11/2026). Primitives only: what the seller sees and when the
 /// DEFCON calls them is decided by the app (src/shared/lib/vant-focus.ts) after Rick's specification.
@@ -55,6 +56,8 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
         ]
         if let ate = FocoArmazem.liberadoAte { r["liberadoAte"] = ate.timeIntervalSince1970 * 1000 }
         if let p = FocoArmazem.pedidoAcesso { r["pedidoAcesso"] = p.timeIntervalSince1970 * 1000 }
+        r["pedidoUmApp"] = FocoArmazem.pedidoApp != nil
+        r["liberadoUmApp"] = FocoArmazem.liberadoAte != nil && FocoArmazem.liberadoApp != nil
         return r
     }
 
@@ -92,6 +95,7 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
         guard #available(iOS 16.0, *) else { call.resolve(["disponivel": false]); return }
         FocoArmazem.ativo = true
         FocoArmazem.liberadoAte = nil
+        FocoArmazem.liberadoApp = nil
         FocoArmazem.pararAgendamento()
         FocoArmazem.reavaliar()
         FocoArmazem.registrar("inicio")
@@ -99,6 +103,7 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// Temporary access for N minutes (1-60 here; the 5-30 min policy is the app's). Re-blocks by itself.
+    /// "soApp" (default): when the request came from one app's shield, only that app is freed.
     @objc func liberar(_ call: CAPPluginCall) {
         guard #available(iOS 16.0, *) else { call.resolve(["disponivel": false]); return }
         let minutos = call.getInt("minutos") ?? 0
@@ -109,8 +114,10 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
         } catch {
             call.reject("agendamento_recusado", nil, error); return  // never unlock without the re-block in place
         }
+        FocoArmazem.liberadoApp = (call.getBool("soApp") ?? true) ? FocoArmazem.pedidoApp : nil
         FocoArmazem.liberadoAte = Date().addingTimeInterval(TimeInterval(minutos * 60))
         FocoArmazem.pedidoAcesso = nil
+        FocoArmazem.pedidoApp = nil
         FocoArmazem.reavaliar()
         FocoArmazem.registrar("liberou_\(minutos)")
         call.resolve(Self.retrato())
@@ -120,6 +127,7 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func rebloquear(_ call: CAPPluginCall) {
         guard #available(iOS 16.0, *) else { call.resolve(["disponivel": false]); return }
         FocoArmazem.liberadoAte = nil
+        FocoArmazem.liberadoApp = nil
         FocoArmazem.pararAgendamento()
         FocoArmazem.reavaliar()
         call.resolve(Self.retrato())
@@ -131,6 +139,8 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
         FocoArmazem.ativo = false
         FocoArmazem.liberadoAte = nil
         FocoArmazem.pedidoAcesso = nil
+        FocoArmazem.pedidoApp = nil
+        FocoArmazem.liberadoApp = nil
         FocoArmazem.pararAgendamento()
         FocoArmazem.reavaliar()
         FocoArmazem.registrar(call.getString("motivo") == "emergencia" ? "saida_emergencia" : "fim")

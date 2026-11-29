@@ -1,0 +1,334 @@
+# VANT Dev: a DEVELOPMENT build of the iPhone app for Rick's own device (Rick, 29/11/2026 19:20).
+#
+# What it is for: testing VANT Focus (Family Controls) on a registered iPhone while Apple reviews the
+# Family Controls (Distribution) request. Development signing works with Family Controls
+# (Development), which every account has. It does NOT go to TestFlight or the App Store.
+#
+# What it never touches (Rick's conditions):
+#   - production identifiers, profiles and certificates: the build is a SEPARATE app,
+#       app.vant.vendas.dev (+ .dev.quick, .dev.focus.monitor/.escudo/.acao), App Group group.app.vant.vendas.dev.
+#     The renaming happens only inside this run; nothing in the repository changes.
+#     ios-build.yml, the App Store profiles and the Apple Distribution certificate are not read or used.
+#   - existing certificates: nothing is ever revoked or deleted. ONE Apple Development certificate is
+#     created the first time and reused afterwards. It is kept between runs as an artifact encrypted
+#     with a key derived from the ASC_KEY_P8_BASE64 secret, so only this repository's secrets open it.
+#     A new one is made only if that one is gone or expired.
+#   - real accounts: the web bundle carries VITE_SOMENTE_CONTA (the homologation account). Any other
+#     account is signed out at once, so tests never reach real results, ranking or prizes.
+# The only things it deletes are its own "VANT Dev ..." development profiles, which it recreates
+# with every registered device.
+#
+# One-time setup by Rick in the Apple Developer portal (see docs/vant-focus.md):
+#   Devices: the iPhone (UDID). App Groups: group.app.vant.vendas.dev.
+#   Identifiers: app.vant.vendas.dev (App Groups + Family Controls), app.vant.vendas.dev.quick (App Groups),
+#                app.vant.vendas.dev.focus.monitor / .escudo / .acao (App Groups + Family Controls).
+#   iPhone: Settings > Privacy & Security > Developer Mode ON.
+#
+# Install: the .ipa and its manifest go to the public storage bucket "vant-dev", under a random
+# folder (an unguessable link). The run prints the Safari link (itms-services) and first checks it:
+# HTTPS, content types and that the manifest matches the app. The app only installs on registered
+# devices: the profile carries their UDIDs.
+name: iOS dev (teste no aparelho)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch to build"
+        required: true
+        default: "feat/vant-focus-base"
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  CONTA_HOMOLOGACAO: 6261573e-d339-466d-b7de-665d2b6c76f4
+  PROJETO_SUPABASE: qbcsjsdwjjpybvzbxszi
+
+jobs:
+  dev:
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Pick the newest Xcode on the runner
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web bundle (homologation account only)
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_COBRANCA_LOJA: fora
+          VITE_SOMENTE_CONTA: ${{ env.CONTA_HOMOLOGACAO }}
+        run: |
+          test -n "$VITE_SUPABASE_URL" || { echo "::error::Missing repo variable VITE_SUPABASE_URL"; exit 1; }
+          npm run build
+          grep -rq "$VITE_SOMENTE_CONTA" dist/assets || { echo "::error::The homologation-only guard is not in the bundle."; exit 1; }
+
+      - name: Copy web bundle into the iOS project
+        run: npx cap sync ios
+
+      - name: Rename to the separate dev app (this run only)
+        run: |
+          P=ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' -E 's/PRODUCT_BUNDLE_IDENTIFIER = app\.vant\.vendas(;|\.)/PRODUCT_BUNDLE_IDENTIFIER = app.vant.vendas.dev\1/' "$P"
+          grep -rl 'group\.app\.vant\.vendas' ios/App --include='*.entitlements' --include='*.swift' | while read -r f; do
+            sed -i '' 's/group\.app\.vant\.vendas\([^.a-z]\)/group.app.vant.vendas.dev\1/g' "$f"
+          done
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName VANT Dev" ios/App/App/Info.plist 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string VANT Dev" ios/App/App/Info.plist
+          echo "--- bundle ids ---"; grep -o 'PRODUCT_BUNDLE_IDENTIFIER = [^;]*' "$P" | sort -u
+          echo "--- app groups ---"; grep -rho 'group\.app\.vant\.vendas[.a-z]*' ios/App | sort | uniq -c
+          ! grep -q 'PRODUCT_BUNDLE_IDENTIFIER = app.vant.vendas;' "$P" || { echo "::error::A production bundle id is still there."; exit 1; }
+          ! grep -rqE 'group\.app\.vant\.vendas([^.]|$)' ios/App --include='*.entitlements' --include='*.swift' || { echo "::error::The production App Group is still there."; exit 1; }
+
+      - name: Apple — device, identifiers, development certificate (reused) and profiles
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64 APPLE_TEAM_ID; do [ -n "${!v}" ] || { echo "::error::$v is missing."; exit 1; }; done
+          W="$RUNNER_TEMP/dev"; mkdir -p "$W"
+          echo "$ASC_KEY_P8_BASE64" | tr -d ' \r\n' | base64 --decode > "$W/AuthKey.p8"
+          # the key that seals the reusable certificate between runs (never printed)
+          CHAVE=$(printf '%s' "${ASC_KEY_P8_BASE64}vant-dev-assinatura" | shasum -a 256 | cut -d' ' -f1)
+          echo "::add-mask::$CHAVE"
+          cat > "$W/asc.mjs" <<'NODE'
+          import c from "crypto"; import fs from "fs";
+          const b = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+          const now = Math.floor(Date.now() / 1000);
+          const data = b({ alg: "ES256", kid: process.env.ASC_KEY_ID.trim(), typ: "JWT" }) + "." +
+            b({ iss: process.env.ASC_ISSUER_ID.trim(), iat: now, exp: now + 1100, aud: "appstoreconnect-v1" });
+          const sig = c.sign("sha256", Buffer.from(data), { key: fs.readFileSync(process.argv[2]), dsaEncoding: "ieee-p1363" });
+          const jwt = data + "." + sig.toString("base64url");
+          const [, , , metodo, caminho, corpo] = process.argv;
+          const r = await fetch("https://api.appstoreconnect.apple.com" + caminho, { method: metodo,
+            headers: { Authorization: "Bearer " + jwt, "Content-Type": "application/json" }, body: corpo || undefined });
+          const t = await r.text();
+          if (!r.ok && !(metodo === "GET" && r.status === 404)) { console.error(`ASC ${metodo} ${caminho} -> ${r.status} ${t.slice(0, 600)}`); process.exit(1); }
+          process.stdout.write(r.status === 204 ? "{}" : (t || "{}"));
+          NODE
+          cat > "$W/selo.mjs" <<'NODE'
+          // seal / open the reusable certificate (AES-256-GCM, key = the hex CHAVE)
+          import c from "crypto"; import fs from "fs";
+          const [, , modo, de, para] = process.argv; const k = Buffer.from(process.env.CHAVE, "hex");
+          if (modo === "fechar") { const iv = c.randomBytes(12); const x = c.createCipheriv("aes-256-gcm", k, iv);
+            const d = Buffer.concat([x.update(fs.readFileSync(de)), x.final()]); fs.writeFileSync(para, Buffer.concat([iv, x.getAuthTag(), d])); }
+          else { const b = fs.readFileSync(de); const x = c.createDecipheriv("aes-256-gcm", k, b.subarray(0, 12)); x.setAuthTag(b.subarray(12, 28));
+            fs.writeFileSync(para, Buffer.concat([x.update(b.subarray(28)), x.final()])); }
+          NODE
+          export CHAVE
+          asc() { node "$W/asc.mjs" "$W/AuthKey.p8" "$@"; }
+          j() { node -e "const d=JSON.parse(require('fs').readFileSync(0));$1"; }
+
+          # 1. registered iPhones
+          asc GET "/v1/devices?filter%5Bplatform%5D=IOS&filter%5Bstatus%5D=ENABLED&limit=200" > "$W/devices.json"
+          N=$(j 'console.log((d.data||[]).length)' < "$W/devices.json")
+          [ "$N" -gt 0 ] || { echo "::error::No iPhone registered in Devices. Add the UDID in the Apple portal."; exit 1; }
+          j 'for (const x of d.data) console.log("::notice::Device: "+x.attributes.name+" ("+x.attributes.model+")")' < "$W/devices.json"
+          DEVICES=$(j 'console.log(JSON.stringify(d.data.map(x=>({type:"devices",id:x.id}))))' < "$W/devices.json")
+
+          # 2. the five dev identifiers (created by Rick in the portal, with their capabilities)
+          printf '%s\n' "app.vant.vendas.dev|VANT Dev App" "app.vant.vendas.dev.quick|VANT Dev Quick" \
+            "app.vant.vendas.dev.focus.monitor|VANT Dev Focus Monitor" "app.vant.vendas.dev.focus.escudo|VANT Dev Focus Escudo" \
+            "app.vant.vendas.dev.focus.acao|VANT Dev Focus Acao" > "$W/ids.txt"
+          FALTA=""; : > "$W/bid.txt"
+          while IFS='|' read -r ID NOME; do
+            asc GET "/v1/bundleIds?filter%5Bidentifier%5D=$ID&limit=50" > "$W/b.json"
+            X=$(ID="$ID" j 'const x=(d.data||[]).find(b=>b.attributes.identifier===process.env.ID);console.log(x?x.id:"")' < "$W/b.json")
+            if [ -n "$X" ]; then echo "$ID|$NOME|$X" >> "$W/bid.txt"; else FALTA="$FALTA $ID"; fi
+          done < "$W/ids.txt"
+          [ -z "$FALTA" ] || { echo "::error::Create these identifiers in the Apple portal first:$FALTA"; exit 1; }
+
+          # 3. ONE Apple Development certificate, reused between runs (never revoked here)
+          CERT_ID=""; P12="$W/dev.p12"
+          ANTERIOR=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ios-dev.yml --status success --limit 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || true)
+          if [ -n "$ANTERIOR" ] && gh run download "$ANTERIOR" -R "$GITHUB_REPOSITORY" -n vant-dev-assinatura -D "$W/ant" 2>/dev/null; then
+            if node "$W/selo.mjs" abrir "$W/ant/assinatura.enc" "$W/ant.tar" 2>/dev/null; then
+              tar -xf "$W/ant.tar" -C "$W"
+              CID=$(cat "$W/cert_id")
+              asc GET "/v1/certificates/$CID" > "$W/c.json" || true
+              VALIDO=$(j 'const a=d.data&&d.data.attributes;console.log(a&&new Date(a.expirationDate)>new Date(Date.now()+86400e3)?"sim":"nao")' < "$W/c.json")
+              [ "$VALIDO" = sim ] && CERT_ID=$CID && echo "::notice::Reusing the Apple Development certificate $CID."
+            fi
+          fi
+          if [ -z "$CERT_ID" ]; then
+            openssl genrsa -out "$W/dev.key" 2048 2>/dev/null
+            openssl req -new -key "$W/dev.key" -subj "/CN=VANT Dev/O=VANT/C=BR" -out "$W/dev.csr"
+            CSR=$(awk 'NR>1 && !/END/' "$W/dev.csr" | tr -d '\n')
+            asc POST /v1/certificates "{\"data\":{\"type\":\"certificates\",\"attributes\":{\"certificateType\":\"DEVELOPMENT\",\"csrContent\":\"$CSR\"}}}" > "$W/novo.json"
+            CERT_ID=$(j 'console.log(d.data.id)' < "$W/novo.json")
+            j 'process.stdout.write(Buffer.from(d.data.attributes.certificateContent,"base64"))' < "$W/novo.json" > "$W/dev.cer"
+            openssl x509 -inform DER -in "$W/dev.cer" -out "$W/dev.pem"
+            openssl pkcs12 -export -legacy -inkey "$W/dev.key" -in "$W/dev.pem" -out "$P12" -passout "pass:$CHAVE" 2>/dev/null \
+              || openssl pkcs12 -export -inkey "$W/dev.key" -in "$W/dev.pem" -out "$P12" -passout "pass:$CHAVE"
+            rm -f "$W/dev.key"
+            echo "::notice::Created ONE Apple Development certificate ($CERT_ID). Next runs reuse it."
+          fi
+          echo "$CERT_ID" > "$W/cert_id"
+          tar -cf "$W/novo.tar" -C "$W" dev.p12 cert_id
+          mkdir -p "$RUNNER_TEMP/selado"
+          node "$W/selo.mjs" fechar "$W/novo.tar" "$RUNNER_TEMP/selado/assinatura.enc"
+
+          # keychain with that certificate only
+          KC="$RUNNER_TEMP/vant-dev.keychain-db"; KCPASS=$(openssl rand -hex 24)
+          security create-keychain -p "$KCPASS" "$KC"; security set-keychain-settings -lut 3600 "$KC"; security unlock-keychain -p "$KCPASS" "$KC"
+          security import "$P12" -k "$KC" -P "$CHAVE" -f pkcs12 -T /usr/bin/codesign -T /usr/bin/security >/dev/null
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KCPASS" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$KC" | grep -q "Apple Development" || { echo "::error::No Apple Development identity in the keychain."; exit 1; }
+
+          # 4. development profiles of the dev identifiers, with every registered iPhone
+          PERFIS="$HOME/Library/MobileDevice/Provisioning Profiles"; mkdir -p "$PERFIS" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          : > "$W/mapa.txt"
+          while IFS='|' read -r ID NOME BIDX; do
+            asc GET "/v1/profiles?filter%5Bname%5D=$(node -e 'console.log(encodeURIComponent(process.argv[1]))' "$NOME")&limit=20" > "$W/p.json"
+            for VELHO in $(NOME="$NOME" j 'for (const p of d.data||[]) if (p.attributes.name===process.env.NOME && p.attributes.profileType==="IOS_APP_DEVELOPMENT") console.log(p.id)' < "$W/p.json"); do
+              asc DELETE "/v1/profiles/$VELHO" >/dev/null   # only our own dev profile, recreated below
+            done
+            CORPO=$(NOME="$NOME" B="$BIDX" C="$CERT_ID" D="$DEVICES" node -e 'console.log(JSON.stringify({data:{type:"profiles",attributes:{name:process.env.NOME,profileType:"IOS_APP_DEVELOPMENT"},relationships:{bundleId:{data:{type:"bundleIds",id:process.env.B}},certificates:{data:[{type:"certificates",id:process.env.C}]},devices:{data:JSON.parse(process.env.D)}}}}))')
+            asc POST /v1/profiles "$CORPO" > "$W/np.json"
+            ARQ="$W/perfil.mobileprovision"
+            j 'process.stdout.write(Buffer.from(d.data.attributes.profileContent,"base64"))' < "$W/np.json" > "$ARQ"
+            UUID=$(security cms -D -i "$ARQ" | plutil -extract UUID raw -)
+            cp "$ARQ" "$PERFIS/$UUID.mobileprovision"; cp "$ARQ" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$UUID.mobileprovision"
+            security cms -D -i "$ARQ" > "$W/perfil.plist"
+            grep -q 'group.app.vant.vendas.dev' "$W/perfil.plist" || { echo "::error::$ID has no App Group group.app.vant.vendas.dev. Enable App Groups on it in the portal."; exit 1; }
+            if [ "$ID" != "app.vant.vendas.dev.quick" ]; then
+              grep -q 'com.apple.developer.family-controls' "$W/perfil.plist" || { echo "::error::$ID has no Family Controls. Enable it on the identifier in the portal."; exit 1; }
+            fi
+            echo "$ID|$NOME" >> "$W/mapa.txt"
+            echo "::notice::Profile \"$NOME\" ($UUID) ready."
+          done < "$W/bid.txt"
+          cp "$W/mapa.txt" "$RUNNER_TEMP/mapa.txt"
+          rm -f "$W/AuthKey.p8" "$P12" "$W"/*.tar
+
+      - name: Keep the sealed development certificate for the next run
+        uses: actions/upload-artifact@v4
+        with:
+          name: vant-dev-assinatura
+          path: ${{ runner.temp }}/selado/assinatura.enc
+          retention-days: 90
+
+      - name: Archive (unsigned) and export the development .ipa
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/VANTDev.xcarchive" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION=1.0.0 CURRENT_PROJECT_VERSION="$BUILD_NUMBER" archive | tail -25
+          APPDIR="$RUNNER_TEMP/VANTDev.xcarchive/Products/Applications/App.app"
+          for EXT in VantQuick VantFocusMonitor VantFocusEscudo VantFocusAcao; do test -d "$APPDIR/PlugIns/$EXT.appex" || { echo "::error::$EXT not embedded"; exit 1; }; done
+          # entitlements stamped with a local ad-hoc signature, inner code first (same as ios-build.yml)
+          find "$APPDIR/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - {} \; 2>/dev/null || true
+          for EXT in VantQuick VantFocusMonitor VantFocusEscudo VantFocusAcao; do
+            codesign --force --sign - --entitlements "ios/App/$EXT/$EXT.entitlements" "$APPDIR/PlugIns/$EXT.appex"
+          done
+          codesign --force --sign - --entitlements ios/App/App/App.entitlements "$APPDIR"
+          { echo '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>'
+            echo "<key>method</key><string>debugging</string><key>teamID</key><string>$APPLE_TEAM_ID</string>"
+            echo '<key>signingStyle</key><string>manual</string><key>signingCertificate</key><string>Apple Development</string><key>provisioningProfiles</key><dict>'
+            while IFS='|' read -r ID NOME; do echo "<key>$ID</key><string>$NOME</string>"; done < "$RUNNER_TEMP/mapa.txt"
+            echo '</dict></dict></plist>'; } > "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/VANTDev.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" | tail -25
+          IPA=$(ls "$RUNNER_TEMP"/export/*.ipa); mv "$IPA" "$RUNNER_TEMP/export/VANT-Dev.ipa"
+          mkdir -p "$RUNNER_TEMP/ipa" && unzip -q "$RUNNER_TEMP/export/VANT-Dev.ipa" -d "$RUNNER_TEMP/ipa"
+          for ALVO in "$RUNNER_TEMP"/ipa/Payload/*.app "$RUNNER_TEMP"/ipa/Payload/*.app/PlugIns/*.appex; do
+            N=$(basename "$ALVO")
+            codesign -dvv "$ALVO" 2>&1 | grep -q '^Authority=Apple Development' || { echo "::error::$N is not signed with Apple Development."; exit 1; }
+            codesign -d --entitlements :- "$ALVO" 2>/dev/null > "$RUNNER_TEMP/e.plist"
+            grep -q 'group.app.vant.vendas.dev' "$RUNNER_TEMP/e.plist" || { echo "::error::$N lost the dev App Group."; exit 1; }
+            [ "$N" = VantQuick.appex ] || grep -q 'family-controls' "$RUNNER_TEMP/e.plist" || { echo "::error::$N lost Family Controls."; exit 1; }
+            echo "::notice::$N signed with Apple Development, App Group dev$([ "$N" = VantQuick.appex ] || echo ', Family Controls')."
+          done
+          plutil -extract CFBundleIdentifier raw "$RUNNER_TEMP"/ipa/Payload/App.app/Info.plist > "$RUNNER_TEMP/bundle.txt"
+          plutil -extract CFBundleVersion raw "$RUNNER_TEMP"/ipa/Payload/App.app/Info.plist > "$RUNNER_TEMP/versao.txt"
+          [ "$(cat "$RUNNER_TEMP/bundle.txt")" = app.vant.vendas.dev ] || { echo "::error::Unexpected bundle id $(cat "$RUNNER_TEMP/bundle.txt")"; exit 1; }
+
+      - name: Keep the .ipa (artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: VANT-Dev-ipa
+          path: ${{ runner.temp }}/export/VANT-Dev.ipa
+          retention-days: 14
+
+      - name: Safari install link (upload + check before relying on it)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || { echo "::warning::No SUPABASE_ACCESS_TOKEN: download the .ipa artifact instead."; exit 0; }
+          SR=$(curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$PROJETO_SUPABASE/api-keys?reveal=true" \
+            | node -e 'const k=JSON.parse(require("fs").readFileSync(0)).find(x=>x.name==="service_role"||x.type==="secret");process.stdout.write(k?k.api_key:"")')
+          [ -n "$SR" ] || { echo "::error::Could not read the storage key."; exit 1; }
+          echo "::add-mask::$SR"
+          BASE="https://$PROJETO_SUPABASE.supabase.co/storage/v1"
+          # the bucket, only for these test builds (public read, under a random folder per run)
+          curl -s -o /dev/null -X POST "$BASE/bucket" -H "apikey: $SR" -H "Authorization: Bearer $SR" -H "Content-Type: application/json" \
+            -d '{"id":"vant-dev","name":"vant-dev","public":true,"file_size_limit":314572800}' || true
+          PASTA=$(openssl rand -hex 16)
+          PUB="$BASE/object/public/vant-dev/$PASTA"
+          BUNDLE=$(cat "$RUNNER_TEMP/bundle.txt"); VERSAO=$(cat "$RUNNER_TEMP/versao.txt")
+          cat > "$RUNNER_TEMP/manifest.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>items</key><array><dict>
+            <key>assets</key><array><dict><key>kind</key><string>software-package</string><key>url</key><string>$PUB/VANT-Dev.ipa</string></dict></array>
+            <key>metadata</key><dict><key>bundle-identifier</key><string>$BUNDLE</string><key>bundle-version</key><string>$VERSAO</string>
+              <key>kind</key><string>software</string><key>title</key><string>VANT Dev</string></dict>
+          </dict></array></dict></plist>
+          PLIST
+          plutil -lint "$RUNNER_TEMP/manifest.plist"
+          LINK="itms-services://?action=download-manifest&url=$PUB/manifest.plist"
+          printf '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>VANT Dev</title><body style="background:#0b0b0c;color:#f4f1ea;font-family:-apple-system;text-align:center;padding:48px 24px"><h1>VANT Dev</h1><p>Build %s · só no iPhone cadastrado</p><p><a href="%s" style="display:inline-block;background:#F5B800;color:#141005;padding:16px 28px;border-radius:14px;font-weight:800;text-decoration:none">Instalar</a></p></body>' "$VERSAO" "$LINK" > "$RUNNER_TEMP/instalar.html"
+          sobe() { curl -sf -X POST "$BASE/object/vant-dev/$PASTA/$1" -H "apikey: $SR" -H "Authorization: Bearer $SR" -H "Content-Type: $2" -H "x-upsert: true" --data-binary "@$3" > /dev/null; }
+          sobe VANT-Dev.ipa application/octet-stream "$RUNNER_TEMP/export/VANT-Dev.ipa"
+          sobe manifest.plist application/xml "$RUNNER_TEMP/manifest.plist"
+          sobe instalar.html text/html "$RUNNER_TEMP/instalar.html"
+          # check before relying on it: HTTPS 200, content types, manifest matches the app, .ipa size
+          for f in manifest.plist VANT-Dev.ipa instalar.html; do
+            H=$(curl -sI "$PUB/$f"); echo "$H" | head -1 | grep -q ' 200' || { echo "::error::$f is not reachable over HTTPS."; exit 1; }
+            echo "$f -> $(echo "$H" | grep -i '^content-type' | tr -d '\r')"
+          done
+          curl -sI "$PUB/manifest.plist" | grep -qiE '^content-type: (application|text)/xml' || { echo "::error::The manifest is not served as XML: Safari would refuse it."; exit 1; }
+          curl -sf "$PUB/manifest.plist" | grep -q "<string>$BUNDLE</string>" || { echo "::error::The manifest served differs from the app."; exit 1; }
+          [ "$(curl -sI "$PUB/VANT-Dev.ipa" | grep -i '^content-length' | tr -dc 0-9)" = "$(stat -f%z "$RUNNER_TEMP/export/VANT-Dev.ipa")" ] \
+            || { echo "::error::The .ipa served is not the one built."; exit 1; }
+          if curl -sI "$PUB/instalar.html" | grep -qi '^content-type: text/html'; then
+            echo "::notice::Open on the iPhone in SAFARI: $PUB/instalar.html"
+          else
+            echo "::warning::The page is not served as HTML; use the direct link instead."
+          fi
+          echo "::notice::Direct install link (tap it in Safari): $LINK"
+
+      - name: Clean up signing
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/vant-dev.keychain-db" ] && security delete-keychain "$RUNNER_TEMP/vant-dev.keychain-db" || true
+          rm -rf "$RUNNER_TEMP/dev" "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"

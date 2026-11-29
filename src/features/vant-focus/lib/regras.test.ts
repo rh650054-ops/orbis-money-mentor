@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decidir, esperaDoPedido, liberadoAte, pronto, resumoEscolha } from "./regras";
-import { abrirPedido } from "./sessao";
+import { abrirPedido, gravarSessao, jornada, lerSessao } from "./sessao";
 
 const ok = { disponivel: true, autorizacao: "aprovado" as const, apps: 3, categorias: 0, sites: 0, ativo: false };
 const sit = (o: Partial<Parameters<typeof decidir>[0]>) => decidir({ fase: "running", carregando: false, estado: ok, ligado: true, emergencia: false, ...o });
@@ -43,5 +43,18 @@ describe("VANT Focus rules (Rick, 29/11 17:05)", () => {
     expect(liberadoAte({ ...ok, liberadoAte: 2000 }, 1000)?.getTime()).toBe(2000);
     expect(liberadoAte({ ...ok, liberadoAte: 500 }, 1000)).toBeNull();
     expect(resumoEscolha({ ...ok, apps: 1, categorias: 2 })).toBe("1 app · 2 categorias");
+  });
+});
+
+describe("the unlock count lasts the whole journey (Rick, 19:20)", () => {
+  it("same account + DEFCON day = same count, lunch pause and a reopened app included; next day starts again", () => {
+    localStorage.clear();
+    const k = jornada("u1", "2026-11-29", "2026-11-29");
+    gravarSessao(k, abrirPedido(lerSessao(k), 0));             // 1st request before lunch
+    expect(jornada("u1", null, "2026-11-29")).toBe(k);          // session not synced yet: same journey
+    expect(abrirPedido({ ...lerSessao(k), esperaAte: null }, 0).pedidos).toBe(2);  // after lunch: 2nd → 1 min
+    expect(esperaDoPedido(2)).toBe(60);
+    expect(lerSessao(jornada("u1", "2026-11-30", "2026-11-30")).pedidos).toBe(0);
+    expect(jornada("u1", "2026-11-29", "2026-11-30")).toBe(k);  // past midnight in the same DEFCON: still that day
   });
 });

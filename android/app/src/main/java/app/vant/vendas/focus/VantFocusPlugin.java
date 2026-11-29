@@ -53,6 +53,8 @@ public class VantFocusPlugin extends Plugin {
         r.put("ativo", FocoArmazem.ativo(c));
         if (FocoArmazem.liberadoAte(c) > 0) r.put("liberadoAte", FocoArmazem.liberadoAte(c));
         if (FocoArmazem.pedidoAcesso(c) > 0) r.put("pedidoAcesso", FocoArmazem.pedidoAcesso(c));
+        r.put("pedidoUmApp", FocoArmazem.pedidoPacote(c) != null);
+        r.put("liberadoUmApp", FocoArmazem.liberadoAte(c) > 0 && FocoArmazem.liberadoPacote(c) != null);
         return r;
     }
 
@@ -115,13 +117,17 @@ public class VantFocusPlugin extends Plugin {
         int minutos = call.getInt("minutos", 0);
         if (minutos < 1 || minutos > 60) { call.reject("minutos_invalidos"); return; }
         if (!FocoArmazem.ativo(c)) { call.reject("sem_sessao"); return; }
+        boolean soApp = call.getBoolean("soApp", true);
+        FocoArmazem.liberadoPacote(c, soApp ? FocoArmazem.pedidoPacote(c) : null);
         FocoArmazem.liberadoAte(c, System.currentTimeMillis() + minutos * 60_000L);
         FocoArmazem.pedidoAcesso(c, 0L);
+        FocoArmazem.pedidoPacote(c, null);
         call.resolve(retrato());  // the service keeps running and blocks again when the time is up
     }
 
     @PluginMethod public void rebloquear(PluginCall call) {
         FocoArmazem.liberadoAte(getContext(), 0L);
+        FocoArmazem.liberadoPacote(getContext(), null);
         call.resolve(retrato());
     }
 
@@ -130,6 +136,8 @@ public class VantFocusPlugin extends Plugin {
         FocoArmazem.ativo(c, false);
         FocoArmazem.liberadoAte(c, 0L);
         FocoArmazem.pedidoAcesso(c, 0L);
+        FocoArmazem.pedidoPacote(c, null);
+        FocoArmazem.liberadoPacote(c, null);
         c.stopService(new Intent(c, FocoServico.class));
         call.resolve(retrato());
     }

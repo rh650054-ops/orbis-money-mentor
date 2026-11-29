@@ -29,12 +29,27 @@ public final class FocoArmazem {
     public static long pedidoAcesso(Context c) { return p(c).getLong("pedidoAcesso", 0L); }
     public static void pedidoAcesso(Context c, long v) { p(c).edit().putLong("pedidoAcesso", v).apply(); }
 
+    /** the app whose block screen got "Pedir acesso" / the only app freed by the running access */
+    public static String pedidoPacote(Context c) { return p(c).getString("pedidoPacote", null); }
+    public static void pedidoPacote(Context c, String v) { p(c).edit().putString("pedidoPacote", v).apply(); }
+    public static String liberadoPacote(Context c) { return p(c).getString("liberadoPacote", null); }
+    public static void liberadoPacote(Context c, String v) { p(c).edit().putString("liberadoPacote", v).apply(); }
+
+    /** true when THIS chosen app must be covered now (an access for one app frees only that one) */
+    public static boolean deveBloquear(Context c, long agora, String pacote) {
+        if (!deveBloquear(c, agora)) {
+            String um = liberadoPacote(c);
+            return ativo(c) && liberadoAte(c) > 0 && um != null && !um.equals(pacote);
+        }
+        return true;
+    }
+
     /** true when the chosen apps must be blocked now; an access that ended is closed here */
     public static boolean deveBloquear(Context c, long agora) {
         long desde = p(c).getLong("ativoDesde", 0L);
         if (ativo(c) && desde > 0 && agora - desde > DURACAO_MAXIMA_MS) { ativo(c, false); liberadoAte(c, 0L); }
         long ate = liberadoAte(c);
-        if (ate > 0 && ate <= agora) liberadoAte(c, 0L);
+        if (ate > 0 && ate <= agora) { liberadoAte(c, 0L); liberadoPacote(c, null); }
         return ativo(c) && liberadoAte(c) == 0L;
     }
 }
