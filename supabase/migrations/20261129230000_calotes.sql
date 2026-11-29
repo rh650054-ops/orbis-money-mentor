@@ -27,7 +27,7 @@ create table if not exists public.calote_baixas (
   valor numeric not null check (valor > 0),
   data date not null,
   cliente text,
-  criado_em timestamptz not null default now(),
+  criado_em timestamptz not null default clock_timestamp(),  -- the exact moment: two answers in one transaction keep their order
   desfeito_em timestamptz
 );
 create index if not exists calote_baixas_user on public.calote_baixas (user_id, dia_origem);
