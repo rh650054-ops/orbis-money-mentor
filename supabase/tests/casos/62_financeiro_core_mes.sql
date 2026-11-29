@@ -33,15 +33,18 @@ insert into public.extrato_lancamentos (user_id, data, descricao, descricao_norm
   (pg_temp.u('a'), t.dia(0), 'PIX', 'pix', 1250, 'entrada', 'pix_recebido', 'corre'),
   (pg_temp.u('a'), t.dia(0), 'MINHA CONTA', 'minha conta', -400, 'saida', 'transferencia_propria', 'corre');
 update public.extrato_lancamentos set movimento = 'entre_contas' where user_id = pg_temp.u('a') and categoria = 'transferencia_propria';
-select t.verdade('A1 bank + products gives the same faturamento, CMV and profit as without bank',
+-- E5: the bank counts from the day it was connected
+select t.conexao(pg_temp.u('a'), 'Nubank', now() - interval '30 days') is not null as ok \gset
+select t.verdade('A1 bank + products gives the same faturamento and CMV as without bank; the profit differs only by the R$ 30 of work fuel (E5)',
   (pg_temp.f('a') ->> 'faturamento') = (pg_temp.f('b') ->> 'faturamento') and (pg_temp.f('a') ->> 'cmv') = (pg_temp.f('b') ->> 'cmv')
-  and (pg_temp.f('a') ->> 'lucro_operacional') = (pg_temp.f('b') ->> 'lucro_operacional'));
+  and (pg_temp.f('a') ->> 'lucro_operacional')::numeric = (pg_temp.f('b') ->> 'lucro_operacional')::numeric - 30);
 select t.verdade('A2 a bank entry is never a sale (R$ 1.250 of Pix received does not change the faturamento)', (pg_temp.f('a') ->> 'faturamento')::numeric = 1200);
-select t.igual('A3 the supplier payment is shown as a purchase, outside the profit', (pg_temp.f('a') -> 'compras' ->> 'banco')::numeric, 500);
-select t.verdade('A4 work fuel in the bank is shown apart and not added (it may also be typed by hand)',
-  (pg_temp.f('a') ->> 'despesas_banco_nao_somadas')::numeric = 30 and (pg_temp.f('a') ->> 'despesas_operacionais')::numeric = 0);
+select t.verdade('A3 the supplier payment and the registered purchase are ONE purchase of R$ 500, outside the profit (E5)',
+  (pg_temp.f('a') -> 'compras' ->> 'total')::numeric = 500 and (pg_temp.f('a') -> 'compras' ->> 'juntadas')::int = 1);
+select t.verdade('A4 work fuel in the bank (classified "corre") is now an operating expense (E5)',
+  (pg_temp.f('a') ->> 'despesas_operacionais')::numeric = 30 and (pg_temp.f('a') -> 'despesas' ->> 'transporte')::numeric = 30);
 select t.verdade('A5 a transfer between own accounts is neither a purchase nor an expense',
-  (pg_temp.f('a') -> 'compras' ->> 'banco')::numeric = 500 and (pg_temp.f('a') ->> 'despesas_banco_nao_somadas')::numeric = 30);
+  (pg_temp.f('a') -> 'compras' ->> 'total')::numeric = 500 and (pg_temp.f('a') ->> 'despesas_operacionais')::numeric = 30);
 
 -- C (bank, no products): 10 sales of R$ 15, bank shows R$ 80 of merchandise.
 insert into public.defcon_sales (user_id, amount, method) select pg_temp.u('c'), 15, 'dinheiro' from generate_series(1, 10);

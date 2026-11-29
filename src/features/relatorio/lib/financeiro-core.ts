@@ -20,7 +20,8 @@ export function comFinanceiroCore(rel: Relatorio, atual: FinanceiroMes | null | 
 
 /** What the report says when part of the cost is unknown (never shown as a measured result). */
 export function avisoApuracao(f: FinanceiroMes | null | undefined): string | null {
-  if (!f || f.status === "completo" || f.status === "sem_vendas") return null;
+  if (!f || f.status === "sem_vendas") return null;
+  if (f.status === "completo") return f.despesas_pendentes.n > 0 ? `não apurado: ${f.despesas_pendentes.n} ${f.despesas_pendentes.n === 1 ? "gasto" : "gastos"} do banco para conferir` : null;
   const valor = f.faturamento_sem_custo.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
   return `não apurado: ${valor} vendidos sem custo`;
 }

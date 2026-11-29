@@ -30,6 +30,8 @@ function Selo({ texto }: { texto: string }) {
 export function leitura(f: FinanceiroMes) {
   if (f.status === "sem_custos") return { selo: "Incompleto", nota: "O custo das suas vendas é desconhecido, então o lucro ainda não pode ser calculado." };
   if (f.status === "incompleto") return { selo: "Não apurado", nota: `${reais(f.faturamento_sem_custo)} em vendas sem custo. O lucro real é menor que este teto.` };
+  // E5: an expense still to confirm may lower the profit, so it is never shown as measured
+  if (f.despesas_pendentes.n > 0) return { selo: "A conferir", nota: `${f.despesas_pendentes.n === 1 ? "1 gasto" : `${f.despesas_pendentes.n} gastos`} do banco esperando você confirmar. O lucro pode ser menor.` };
   return { selo: null, nota: "depois do custo dos produtos vendidos e das despesas" };
 }
 
@@ -37,7 +39,7 @@ export function MeuNegocioCore({ f, hoje }: { f: FinanceiroMes; hoje: HojeProps 
   const navigate = useNavigate();
   const { selo, nota } = leitura(f);
   const semCusto = f.status === "sem_custos";
-  const parcial = f.status === "incompleto"; // 29/11 (Rick): never shown as a profit actually measured
+  const parcial = f.status === "incompleto" || (f.status === "completo" && f.despesas_pendentes.n > 0); // 29/11 (Rick): never shown as a profit actually measured
   const prejuizo = !semCusto && f.lucro_operacional < 0;
   const media = f.dias_com_venda > 0 ? f.lucro_operacional / f.dias_com_venda : 0;
   const convite = f.produtos.ativos === 0 ? "Cadastrar meus produtos e o custo"

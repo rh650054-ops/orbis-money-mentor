@@ -24,6 +24,9 @@ export const financeiroMesSchema = z.object({
   estoque: n,
   produtos: z.object({ ativos: n, com_custo: n }),
   divergencia: z.object({ dias: n, total_dias_salvos: n }),
-  compras: z.object({ banco: n, manuais: n }).catch({ banco: 0, manuais: 0 }),
+  // E5: purchases deduplicated across Mercado, typed and bank (total = each purchase once)
+  compras: z.object({ banco: n, manuais: n, total: n.optional() }).catch({ banco: 0, manuais: 0 }),
+  // E5: bank expenses waiting for the seller (not counted until confirmed) and typed totals that do not match the bank
+  despesas_pendentes: z.object({ n: n, a_confirmar: n }).catch({ n: 0, a_confirmar: 0 }),
 });
 export type FinanceiroMes = z.infer<typeof financeiroMesSchema>;
