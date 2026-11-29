@@ -3,6 +3,7 @@ export { MeuNegocio } from "./components/meu-negocio";
 // 29/11: VANT Financial Core, released account by account (financeiro_mes)
 export { MeuNegocioCore } from "./components/meu-negocio-core";
 export { useFinanceiroMes, financasResumoKeys, type FinanceiroMes } from "./api/use-financeiro-mes";
+export { custosCore, type CustosCore, type LinhaCusto } from "./lib/custos-core";
 export { useFinanceiroPeriodo } from "./api/use-financeiro-periodo";
 // 29/11 (E5/E7/E8): one card for bank expenses to answer and money not received yet; cash in its own card
 export { ParaResolverResumo } from "./components/para-resolver-resumo";

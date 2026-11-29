@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+// the feature barrel also exports its data hooks; this pure function needs no client
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+vi.mock("@/shared/api", () => ({ supabase: {}, createQueryKeys: (f: string) => ({ all: [f] }) }));
 import { dinheiroCore } from "./dinheiro-core";
 import { financeiroMesSchema } from "@/features/financas-resumo/api/financeiro-mes-schema";
 
@@ -14,9 +17,9 @@ const nov = financeiroMesSchema.parse({
 });
 
 describe("Relatório · money card from the Financial Core (E8)", () => {
-  it("keeps the approved order", () => {
+  it("keeps the approved order (an older server: only the expense groups with a value)", () => {
     expect(dinheiroCore(nov, 0).linhas.map((l) => l.chave)).toEqual(
-      ["vendeu", "caiu", "receber", "calotes", "custos", "cmv", "transporte", "alimentacao", "outros", "margem", "compras", "caixa"]);
+      ["vendeu", "caiu", "receber", "calotes", "custos", "cmv", "transporte", "margem", "compras", "caixa"]);
   });
 
   it("only shows the Core's numbers: costs = frozen CMV + estimated + expenses; vendeu − costs = the estimate", () => {
@@ -58,5 +61,16 @@ describe("Relatório · categories and the same profit as the Resumo (Rick, 16:5
     expect(dinheiroCore(nov, 0).lucro.valor).toBe(nov.resultados!.estimado.valor);
     const calc = { ...nov, resultados: { ...nov.resultados!, apurado: 6000 } };
     expect(dinheiroCore(calc, 0).lucro.valor).toBe(6000);
+  });
+});
+
+describe("Resumo and Relatório use the same costs (Rick, 29/11/2026 17:27)", () => {
+  it("the report's Custos e despesas is the Resumo's single figure, with the same lines", async () => {
+    const { custosCore } = await import("@/features/financas-resumo");
+    const d = dinheiroCore(nov, 0);
+    const cc = custosCore(nov);
+    expect(d.linhas.find((l) => l.chave === "custos")?.valor).toBe(cc.total);
+    expect(d.linhas.filter((l) => l.sub).map((l) => [l.chave, l.valor])).toEqual(cc.linhas.map((l) => [l.chave, l.valor]));
+    expect(d.linhas.find((l) => l.chave === "compras")?.origem).toMatch(/em estoque/);
   });
 });

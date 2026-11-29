@@ -2,12 +2,14 @@
    look (same card, labels and number sizes). Profit first, with its seal (Calculado / Estimado /
    Incompleto) and always on one line; then revenue, costs and expenses; stock; one way into the
    details ("Entender meu lucro"). Nothing to classify here. */
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Cartao, COR, haptic } from "@/components/financas/planejar/ui";
 import type { FinanceiroMes } from "../api/financeiro-mes-schema";
 import { reais } from "./pecas";
 import { manchete } from "./meu-negocio-manchete";
+import { custosCore } from "../lib/custos-core";
 
 export interface HojeProps { vendidoHoje: number; fiadoHoje: number }
 
@@ -35,8 +37,9 @@ export function MeuNegocioCore({ f }: { f: FinanceiroMes; hoje?: HojeProps }) {
   const navigate = useNavigate();
   const m = manchete(f, leitura(f));
   const corSelo = m.selo ? SELO[m.selo] ?? COR.ouro : COR.verde;
-  // Same cost as the report: each sale's cost + the estimated cost of sales without one, so profit = revenue − costs − expenses.
-  const custos = f.cmv + (f.resultados?.estimado.cmv_estimado ?? 0);
+  // 17:27: costs and expenses are ONE figure (the report's), its categories one tap away
+  const cc = custosCore(f);
+  const [aberto, setAberto] = useState(false);
   return (
     <Cartao>
       <div className="flex items-center justify-between gap-2">
@@ -48,11 +51,26 @@ export function MeuNegocioCore({ f }: { f: FinanceiroMes; hoje?: HojeProps }) {
       </div>
       <p className="mt-1.5 font-black tabular-nums leading-none tracking-tight whitespace-nowrap text-[30px]" style={{ color: m.cor }}>{m.texto}</p>
       <p className="text-[12.5px] mt-1.5 truncate" style={{ color: COR.mute }}>{m.nota}</p>
-      <div className="grid grid-cols-3 gap-3 mt-4 pt-3 border-t" style={{ borderColor: "rgba(255,255,255,.06)" }}>
+      <div className="grid grid-cols-2 gap-3 mt-4 pt-3 border-t" style={{ borderColor: "rgba(255,255,255,.06)" }}>
         <Numero rotulo="FATURAMENTO" valor={inteiro(f.faturamento)} cor={COR.texto} />
-        <Numero rotulo="CUSTOS" valor={inteiro(custos)} cor={custos > 0 ? COR.coral : COR.texto} />
-        <Numero rotulo="DESPESAS" valor={inteiro(f.despesas_operacionais)} cor={f.despesas_operacionais > 0 ? COR.coral : COR.texto} />
+        <button type="button" aria-expanded={aberto} onClick={() => { haptic(); setAberto((v) => !v); }}
+          className="min-w-0 text-left rounded-[10px] -m-1 p-1 active:bg-white/[.05]">
+          <p className="text-[11px] font-black tracking-[.1em] flex items-center gap-1 whitespace-nowrap" style={{ color: COR.mute }}>
+            CUSTOS E DESPESAS <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${aberto ? "rotate-180" : ""}`} strokeWidth={2.6} />
+          </p>
+          <p className="text-[17px] font-extrabold tabular-nums leading-tight whitespace-nowrap" style={{ color: cc.total > 0 ? COR.coral : COR.texto }}>{inteiro(cc.total)}</p>
+        </button>
       </div>
+      {aberto && (
+        <ul className="mt-2.5 space-y-1.5" aria-label="Custos e despesas por categoria">
+          {cc.linhas.map((l) => (
+            <li key={l.chave} className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 truncate text-[13px]" style={{ color: COR.sub }}>{l.titulo}</span>
+              <span className="text-[13.5px] font-bold tabular-nums whitespace-nowrap" style={{ color: COR.coral }}>{inteiro(l.valor)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="flex items-center justify-between gap-2 mt-3 pt-1 border-t" style={{ borderColor: "rgba(255,255,255,.06)" }}>
         <span className="text-[12.5px] pt-2 whitespace-nowrap" style={{ color: COR.mute }}>
           Estoque <b className="font-bold tabular-nums" style={{ color: COR.sub }}>{inteiro(f.estoque)}</b>

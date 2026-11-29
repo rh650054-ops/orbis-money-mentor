@@ -27,7 +27,9 @@ describe("Meu negócio · compact (Rick, 29/11/2026 16:18)", () => {
     expect(screen.getByText("Lucro do mês")).toBeTruthy();
     expect(screen.getByText("Calculado")).toBeTruthy();
     expect(sp(screen.getByText(/^R\$ 855$/).textContent)).toBe("R$ 855");
-    for (const r of ["FATURAMENTO", "CUSTOS", "DESPESAS"]) expect(screen.getByText(r)).toBeTruthy(); // Raio-X labels
+    expect(screen.getByText("FATURAMENTO")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /CUSTOS E DESPESAS/ })).toBeTruthy(); // one figure (17:27)
+    expect(screen.queryByText("DESPESAS")).toBeNull();
     expect(sp(screen.getByText(/^Estoque/).textContent)).toBe("Estoque R$ 1.000");
     expect(screen.getByRole("button", { name: "Entender meu lucro" }).className).toMatch(/whitespace-nowrap/);
     expect(screen.getByRole("button", { name: "Entender meu lucro" })).toBeTruthy();
@@ -47,8 +49,20 @@ describe("Meu negócio · compact (Rick, 29/11/2026 16:18)", () => {
     expect(v.className).toMatch(/whitespace-nowrap/);
     expect(screen.queryByText(/ a R\$ /)).toBeNull();
     expect(sp(screen.getByText(/vendidos sem custo/).textContent)).toBe("R$ 1.165 vendidos sem custo · pode ser até R$ 367 menor");
-    // costs include the estimated cost (300 + 344), the same figure the report shows, so the card adds up
-    expect(screen.getByText(/^R\$ 644$/)).toBeTruthy();
+    // costs + expenses include the estimated cost, the same figure the report shows, so the card adds up
+    expect(sp(screen.getByRole("button", { name: /CUSTOS E DESPESAS/ }).textContent)).toMatch(/R\$ 689$/);  // 300 + 344 + 45,20
+  });
+
+  it("one tap on CUSTOS E DESPESAS opens the breakdown by category; another tap closes it", () => {
+    ver({ despesas_categorias: [{ slug: "combustivel", rotulo: "Combustível", valor: 24 }, { slug: "onibus", rotulo: "Ônibus / passagem", valor: 21.2 }] });
+    const b = screen.getByRole("button", { name: /CUSTOS E DESPESAS/ });
+    expect(sp(b.textContent)).toMatch(/R\$ 345$/);  // 300 + 45,20
+    expect(screen.queryByText("Combustível")).toBeNull();
+    fireEvent.click(b);
+    expect(b.getAttribute("aria-expanded")).toBe("true");
+    for (const t of ["Custo dos vendidos", "Combustível", "Ônibus / passagem"]) expect(screen.getByText(t)).toBeTruthy();
+    fireEvent.click(b);
+    expect(screen.queryByText("Combustível")).toBeNull();
   });
 
   it("no base to estimate: Incompleto and no number", () => {
