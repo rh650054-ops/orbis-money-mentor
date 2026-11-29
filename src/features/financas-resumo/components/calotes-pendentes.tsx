@@ -20,7 +20,7 @@ function Item({ d, feito, ocupado, onBaixar, onDesfazer }: { d: CaloteDia; feito
           <p className="text-[12px] mt-0.5" style={{ color: COR.mute }}>
             {d.recebido > 0 ? `de ${reais(d.original)}, já recebeu ${reais(d.recebido)}` : "não caiu no fechamento do dia"}
           </p>
-          {d.banco_depois > 0 && <p className="text-[12px] mt-0.5 font-semibold" style={{ color: COR.verde }}>O banco mostra {reais(d.banco_depois)} que caiu depois</p>}
+          {d.banco_depois > 0 && <p className="text-[12px] mt-0.5 font-semibold" style={{ color: COR.verde }}>Entrou {reais(d.banco_depois)} de Pix depois do DEFCON. Confira se é deste dia.</p>}
         </div>
         <p className="text-[16px] font-black tabular-nums shrink-0" style={{ color: "#F2B43A" }}>{reais(d.pendente)}</p>
       </div>
@@ -32,7 +32,7 @@ function Item({ d, feito, ocupado, onBaixar, onDesfazer }: { d: CaloteDia; feito
       ) : (
         <div className="flex gap-2 mt-2.5">
           <button type="button" onClick={() => onBaixar("recebido", peloBanco || d.pendente)} disabled={ocupado} className="flex-1 min-h-11 rounded-xl text-[13.5px] font-extrabold active:opacity-70 disabled:opacity-50"
-            style={{ background: COR.ouro, color: "#1A1200" }}>{peloBanco ? `Recebi ${reais(peloBanco)} (banco)` : "Recebi"}</button>
+            style={{ background: COR.ouro, color: "#1A1200" }}>{peloBanco ? `Recebi ${reais(peloBanco)}` : "Recebi"}</button>
           <button type="button" onClick={() => onBaixar("perda", d.pendente)} disabled={ocupado} className="flex-1 min-h-11 rounded-xl text-[13.5px] font-extrabold active:opacity-70 disabled:opacity-50"
             style={{ background: "rgba(255,255,255,.06)", color: COR.texto, border: `1px solid ${COR.borda}` }}>Não vai pagar</button>
         </div>
@@ -47,7 +47,10 @@ export function CalotesPendentes({ dias, ocupado = false, onBaixar, onDesfazer }
   const [feitos, setFeitos] = useState<{ d: CaloteDia; t: Baixa; id: string }[]>([]);
   const [todos, setTodos] = useState(false);
   const [erro, setErro] = useState(false);
-  const abertos = dias.filter((d) => !feitos.some((f) => f.d.dia === d.dia));
+  // the most relevant first (this month, then the larger amounts); older ones stay behind "Ver mais"
+  const mes = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
+  const relevancia = (d: CaloteDia) => (d.dia.startsWith(mes) ? 1e9 : 0) + d.pendente;
+  const abertos = dias.filter((d) => !feitos.some((f) => f.d.dia === d.dia)).sort((a, b) => relevancia(b) - relevancia(a));
   if (abertos.length === 0 && feitos.length === 0) return null;
   const lista = [...feitos.map((f) => ({ d: f.d, f })), ...abertos.map((d) => ({ d, f: undefined as (typeof feitos)[number] | undefined }))];
   const mostrar = todos ? lista : lista.slice(0, VISIVEIS + feitos.length);

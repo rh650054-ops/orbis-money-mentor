@@ -59,6 +59,16 @@ describe("Resumo · gastos para conferir (E5, 29/11/2026)", () => {
     expect(screen.getAllByRole("button", { name: "Trabalho" })).toHaveLength(5);
   });
 
+  it("the most relevant first: this month, then the larger amounts (old ones behind Ver mais)", () => {
+    const mes = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
+    const velho = { ...uber, banco_id: "v", dia: "2020-01-05", valor: 500, nome: "VELHO" };
+    const pequeno = { ...uber, banco_id: "p", dia: `${mes}-01`, valor: 5, nome: "PEQUENO" };
+    const grande = { ...uber, banco_id: "g", dia: `${mes}-02`, valor: 50, nome: "GRANDE" };
+    ver([velho, pequeno, grande]);
+    const nomes = screen.getAllByText(/^(VELHO|PEQUENO|GRANDE)$/).map((e) => e.textContent);
+    expect(nomes).toEqual(["GRANDE", "PEQUENO", "VELHO"]);
+  });
+
   it("looks at this month and the previous one", () => {
     expect(inicioMesAnterior("2026-11-01")).toBe("2026-10-01");
     expect(inicioMesAnterior("2027-01-01")).toBe("2026-12-01");

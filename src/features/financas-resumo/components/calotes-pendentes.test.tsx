@@ -37,15 +37,15 @@ describe("Resumo · A receber (E7, 29/11/2026)", () => {
 
   it("says when the bank shows money that came in after the day", () => {
     render(<CalotesPendentes dias={[{ ...d, banco_depois: 20 }]} onBaixar={vi.fn()} onDesfazer={vi.fn()} />);
-    expect(sp(screen.getByText(/O banco mostra/).textContent ?? "")).toBe("O banco mostra R$ 20 que caiu depois");
+    expect(sp(screen.getByText(/de Pix depois do DEFCON/).textContent ?? "")).toBe("Entrou R$ 20 de Pix depois do DEFCON. Confira se é deste dia.");
   });
 
   it("one tap settles exactly what the bank shows; never more than is pending", async () => {
     const onBaixar = vi.fn().mockResolvedValue("id-2");
     render(<CalotesPendentes dias={[{ ...d, banco_depois: 20 }, { ...parte, banco_depois: 99 }]} onBaixar={onBaixar} onDesfazer={vi.fn()} />);
-    const botoes = screen.getAllByRole("button", { name: /Recebi .* \(banco\)/ });
-    expect(sp(botoes[0]?.textContent ?? "")).toBe("Recebi R$ 20 (banco)");
-    expect(sp(botoes[1]?.textContent ?? "")).toBe("Recebi R$ 30 (banco)");
+    const botoes = screen.getAllByRole("button", { name: /^Recebi R\$/ });
+    expect(sp(botoes[0]?.textContent ?? "")).toBe("Recebi R$ 20");
+    expect(sp(botoes[1]?.textContent ?? "")).toBe("Recebi R$ 30");
     fireEvent.click(botoes[0]!);
     await waitFor(() => expect(onBaixar).toHaveBeenCalledWith({ ...d, banco_depois: 20 }, "recebido", 20));
   });
