@@ -34,6 +34,16 @@ describe("Relatório · VANT Financial Core (29/11/2026)", () => {
     expect(avisoApuracao({ ...core, status: "sem_custos", faturamento_sem_custo: 900 })).toMatch(/não apurado/);
   });
 
+  it("E5: a bank expense still to confirm keeps the result as not measured", () => {
+    expect(avisoApuracao({ ...core, despesas_pendentes: { n: 2, a_confirmar: 30 } })).toBe("não apurado: 2 gastos do banco para conferir");
+    expect(avisoApuracao({ ...core, despesas_pendentes: { n: 1, a_confirmar: 9 } })).toBe("não apurado: 1 gasto do banco para conferir");
+  });
+
+  it("E5: an older server without the new fields still parses (no pending, purchases as before)", () => {
+    expect(core.despesas_pendentes).toEqual({ n: 0, a_confirmar: 0 });
+    expect(core.compras.total).toBeUndefined();
+  });
+
   it("'Vendeu' follows the core; what does not match is 'não conciliado', never forced into a side", () => {
     const r = comFinanceiroCore(exemploRelatorio, core, null);
     const res = derivar(r, [], periodoExemplo, "semana passada", null, core.faturamento);

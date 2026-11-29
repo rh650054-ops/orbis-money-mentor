@@ -54,7 +54,7 @@ import { DicaDoOrbis, type DicaContexto } from "@/components/financas/DicaDoOrbi
 import { useFinancasHome } from "@/components/financas/FinancasHome";
 import { BancosAba, DinheiroDisponivel, PrimeiroBanco, useSaldoDisponivel } from "@/features/financas-bancos";
 import { AbasNav, abaValida, ParaResolver, ConviteBanco, type AbaFinancas } from "@/components/financas/FinancasAbas";
-import { PrioridadeHoje, MeuNegocio, MeuNegocioCore, useFinanceiroMes, FolegoFinanceiro, FluxoDeCaixa, EsqueletoResumo, SecaoResumo, mesDoResumo } from "@/features/financas-resumo";
+import { PrioridadeHoje, MeuNegocio, MeuNegocioCore, DespesasPendentesResumo, useFinanceiroMes, FolegoFinanceiro, FluxoDeCaixa, EsqueletoResumo, SecaoResumo, mesDoResumo } from "@/features/financas-resumo";
 import { RaioXAba } from "@/features/raiox";
 import { ToastAction } from "@/shared/ui/toast";
 import { MesBlindadoCard } from "@/components/financas/planejar/MesBlindadoCard";
@@ -2286,7 +2286,10 @@ export default function Finances() {
 
           <SecaoResumo titulo="Meu negócio" lado={mesDoResumo()} />
           {coreQ.data ? (
-            <MeuNegocioCore f={coreQ.data} hoje={{ vendidoHoje: summary.grossToday, fiadoHoje: summary.debtToday }} />
+            <>
+              <MeuNegocioCore f={coreQ.data} hoje={{ vendidoHoje: summary.grossToday, fiadoHoje: summary.debtToday }} />
+              <DespesasPendentesResumo liberado />
+            </>
           ) : (
           <MeuNegocio
             carregando={isLoadingData || coreQ.isLoading}

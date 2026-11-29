@@ -14,6 +14,14 @@ const ver = (f: Partial<FinanceiroMes>) =>
   render(<MemoryRouter><MeuNegocioCore f={{ ...base, ...f }} hoje={{ vendidoHoje: 80, fiadoHoje: 0 }} /></MemoryRouter>);
 
 describe("Meu negócio · VANT Financial Core (29/11/2026)", () => {
+  it("E5: an expense of the bank waiting for a yes: profit shown as a ceiling, 'A conferir'", () => {
+    ver({ despesas_pendentes: { n: 2, a_confirmar: 30 } });
+    expect(screen.getByText("Lucro ainda não apurado")).toBeTruthy();
+    expect(screen.getByText("até R$ 900")).toBeTruthy();
+    expect(screen.getByText("A conferir")).toBeTruthy();
+    expect(leitura({ ...base, despesas_pendentes: { n: 1, a_confirmar: 9 } }).nota).toMatch(/^1 gasto do banco esperando/);
+  });
+
   it("Rick's example: faturamento 1.200, CMV 300, lucro 900, margem 75%, estoque 200", () => {
     ver({});
     expect(screen.getByText("Lucro operacional")).toBeTruthy();

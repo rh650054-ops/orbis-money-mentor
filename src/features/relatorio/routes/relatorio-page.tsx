@@ -116,7 +116,7 @@ function RelatorioConteudo() {
               <BlocoHoraAHora r={resumo} />
               <BlocoTempo r={resumo} />
               <BlocoRecebeu r={resumo} />
-              <BlocoGastos r={resumo} peloBanco={!core && !!gastosAt.data} core={core ? { compras: core.compras.banco + core.compras.manuais, aviso: avisoApuracao(core) } : null} />
+              <BlocoGastos r={resumo} peloBanco={!core && !!gastosAt.data} core={core ? { compras: core.compras.total ?? core.compras.banco + core.compras.manuais, aviso: avisoApuracao(core) } : null} />
               <BlocoCalote r={resumo} />
               <BlocoVantViu r={resumo} />
               {user && <Acoes r={resumo} userId={user.id} />}
