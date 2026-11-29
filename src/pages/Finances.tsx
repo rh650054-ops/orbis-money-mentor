@@ -54,7 +54,7 @@ import { DicaDoOrbis, type DicaContexto } from "@/components/financas/DicaDoOrbi
 import { useFinancasHome } from "@/components/financas/FinancasHome";
 import { BancosAba, DinheiroDisponivel, PrimeiroBanco, useSaldoDisponivel } from "@/features/financas-bancos";
 import { AbasNav, abaValida, ParaResolver, ConviteBanco, type AbaFinancas } from "@/components/financas/FinancasAbas";
-import { PrioridadeHoje, MeuNegocio, FolegoFinanceiro, FluxoDeCaixa, EsqueletoResumo, SecaoResumo, mesDoResumo } from "@/features/financas-resumo";
+import { PrioridadeHoje, MeuNegocio, MeuNegocioCore, ResultadoCaixa, useFinanceiroMes, FolegoFinanceiro, FluxoDeCaixa, EsqueletoResumo, SecaoResumo, mesDoResumo } from "@/features/financas-resumo";
 import { RaioXAba } from "@/features/raiox";
 import { ToastAction } from "@/shared/ui/toast";
 import { MesBlindadoCard } from "@/components/financas/planejar/MesBlindadoCard";
@@ -172,6 +172,8 @@ export default function Finances() {
   const saldoC = useSaldoDisponivel(casa, user?.id);
   // 25/10 (Rick): Essencial vê a aba Bancos com cadeado e tem limite de contas/objetivos
   const acessoQ = useAcessoQuery(user?.id);
+  // 29/11: VANT Financial Core (null = account not released: keeps the old card)
+  const coreQ = useFinanceiroMes(user?.id);
   const essencialTravado = travaPro(acessoQ);
   // 28/11: a Pro account with no bank yet sees the Bancos tab with its empty state (known access only)
   const proSemBanco = !comBanco && acessoQ.data?.recursosPro === true;
@@ -2283,8 +2285,14 @@ export default function Finances() {
           )}
 
           <SecaoResumo titulo="Meu negócio" lado={mesDoResumo()} />
+          {coreQ.data ? (
+            <>
+              <MeuNegocioCore f={coreQ.data} hoje={{ vendidoHoje: summary.grossToday, fiadoHoje: summary.debtToday }} />
+              <ResultadoCaixa f={coreQ.data} />
+            </>
+          ) : (
           <MeuNegocio
-            carregando={isLoadingData}
+            carregando={isLoadingData || coreQ.isLoading}
             faturamento={Number(summary.totalProfit) || 0}
             lucro={summary.monthlyNetProfit}
             vendidoHoje={summary.grossToday}
@@ -2292,6 +2300,7 @@ export default function Finances() {
             mediaDiaria={summary.mediaDiariaLiquida}
             fiadoHoje={summary.debtToday}
           />
+          )}
 
           {comBanco && casa && <FolegoFinanceiro h={casa} parcial={!!saldoC?.conferido && saldoC.parcial} onPlanejar={() => irAba("planejar")} />}
           {comBanco && casa && (
