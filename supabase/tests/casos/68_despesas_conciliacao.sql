@@ -41,6 +41,8 @@ select t.igual('B1 typed + bank of the same ride = R$ 9 (not 18)', pg_temp.total
 select t.verdade('B2 shown as one expense from two sources', (pg_temp.dia(8) ->> 'juntados')::int = 1
   and (select count(*) from jsonb_array_elements(pg_temp.dia(8) -> 'itens')) = 1);
 select t.igual('B3 the Financial Core takes it once', (public.financeiro_periodo_de(pg_temp.id('rui'), t.dia(8), t.dia(8)) ->> 'despesas_operacionais')::numeric, 9);
+select t.verdade('B4 same group, value and time are NOT proof: it is a possible duplicate the seller confirms',
+  (select count(*) = 1 and bool_and(p ->> 'tipo' = 'duplicidade' and p -> 'manual' ->> 'nome' = 'Transporte') from jsonb_array_elements(pg_temp.dia(8) -> 'pendencias') p));
 
 -- 3. Uber only typed (no bank match is never read as cash: it just counts as typed)
 select pg_temp.digitar(7, '14:00', 9);
@@ -62,10 +64,13 @@ select t.igual('D3 same value but 9 h apart: two expenses (R$ 18), never matched
 
 -- 5. personal expenses
 select pg_temp.saida(4, '14:00', 9, 'transporte_app') is not null as ok \gset
-select t.igual('E1 Uber on a day without DEFCON is personal: R$ 0', pg_temp.total(4), 0);
+select t.verdade('E1 Uber on a day without DEFCON is NOT made personal: it waits for the seller (not counted yet)',
+  pg_temp.total(4) = 0 and (pg_temp.dia(4) ->> 'pessoal')::numeric = 0
+  and (select bool_and(p ->> 'tipo' = 'natureza') and count(*) = 1 from jsonb_array_elements(pg_temp.dia(4) -> 'pendencias') p));
 select pg_temp.saida(6, '22:30', 30, 'restaurante', 'pessoal', 'PIZZARIA') as b_pizza \gset
 select t.verdade('E2 dinner after the street hours waits for a yes and is not counted',
-  pg_temp.total(6) = 18 and (pg_temp.dia(6) ->> 'pendentes')::int = 1 and (pg_temp.dia(6) ->> 'a_confirmar')::numeric = 30);
+  pg_temp.total(6) = 18 and (pg_temp.dia(6) ->> 'a_confirmar')::numeric = 30
+  and (select count(*) from jsonb_array_elements(pg_temp.dia(6) -> 'pendencias') p where p ->> 'tipo' = 'natureza') = 1);
 select t.logar(pg_temp.id('rui'));
 select public.despesa_decidir(:'b_pizza', 'trabalho');
 reset role;
@@ -76,6 +81,11 @@ select public.despesa_decidir((select id from public.extrato_lancamentos where u
 reset role;
 select t.verdade('E4 undo puts it back to waiting; a ride marked personal leaves the business',
   pg_temp.total(6) = 18 and pg_temp.total(9) = 0 and (pg_temp.dia(9) ->> 'pessoal')::numeric = 9);
+
+select t.logar(pg_temp.id('rui'));
+select public.despesa_decidir((select id from public.extrato_lancamentos where user_id = pg_temp.id('rui') and data = t.dia(4)), 'trabalho');
+reset role;
+select t.igual('E5 the seller says the no-DEFCON Uber was work (buying stock): counted', pg_temp.total(4), 9);
 
 -- 6. the bank arrives late: same result whatever the order; the seller can say they differ
 select pg_temp.digitar(2, null, 9);  -- typed on another day: no time
@@ -90,6 +100,27 @@ select t.logar(pg_temp.id('rui'));
 select public.despesa_desfazer(:'b8') as ok \gset
 reset role;
 select t.igual('F4 undo: back to R$ 9', pg_temp.total(8), 9);
+select t.logar(pg_temp.id('rui'));
+select public.despesa_decidir(:'b8', 'mesma', (pg_temp.dia(8) -> 'pendencias' -> 0 -> 'manual' ->> 'ref'));
+reset role;
+select t.verdade('F5 "Mesmo gasto": R$ 9 and nothing left to answer', pg_temp.total(8) = 9 and (pg_temp.dia(8) ->> 'pendentes')::int = 0);
+select t.logar(pg_temp.id('rui'));
+select public.despesa_decidir(:'b8', 'pessoal');
+reset role;
+select t.verdade('F6 marked personal afterwards: it is no longer tied to the typed one (typed R$ 9 stays, bank out)',
+  pg_temp.total(8) = 9 and (pg_temp.dia(8) ->> 'pessoal')::numeric = 9
+  and (select par is null and manual_ref is null from public.despesa_decisoes where banco_id = :'b8'));
+select t.logar(pg_temp.id('rui'));
+select public.despesa_desfazer(:'b8', 'natureza') as ok \gset
+reset role;
+select t.verdade('F7 undo: back to a possible duplicate', (pg_temp.dia(8) ->> 'pendentes')::int = 1
+  and not exists (select 1 from public.despesa_decisoes where banco_id = :'b8'));
+
+-- name evidence: the typed "Uber" and the bank UBER, single candidate -> joined for sure
+insert into public.personal_expenses (user_id, name, category, amount, type, date, created_at) values (pg_temp.id('rui'), 'Uber', 'Transporte', 7, 'variable', t.dia(3), t.hora(3, '12:00'));
+select pg_temp.saida(3, '12:10', 7, 'transporte_app') is not null as ok \gset
+select t.verdade('F8 typed "Uber" + bank UBER, only candidate: joined without asking (R$ 18 + R$ 7)',
+  pg_temp.total(3) = 25 and (pg_temp.dia(3) ->> 'pendentes')::int = 0);
 
 -- 7. a typed day total with no time against several bank rides
 update public.daily_sales set transport_cost = 18 where user_id = pg_temp.id('rui') and date = t.dia(1);
@@ -113,8 +144,23 @@ select pg_temp.saida(0, '10:00', 30, 'mercadoria', 'corre', 'DISTRIBUIDORA') is 
 select pg_temp.saida(0, '19:00', 120, 'mercado', 'pessoal', 'SUPERMERCADO') is not null as ok \gset
 insert into public.personal_expenses (user_id, name, category, amount, type, date, created_at) values (pg_temp.id('rui'), 'Mercadoria', 'Mercadoria', 20, 'variable', t.dia(0), t.hora(0, '12:00'));
 select pg_temp.saida(0, '12:01', 20, 'mercadoria', 'corre', 'EMBALAGENS') is not null as ok \gset
-select t.verdade('H1 Mercado purchase + its bank outflow once; unregistered merchandise in the bank counts; a personal grocery run does not',
-  (select (c ->> 'total')::numeric = 100 and (c ->> 'juntadas')::int = 2 from public.compras_conciliadas_de(pg_temp.id('rui'), t.dia(0), t.dia(0)) c));
+select public.compras_conciliadas_de(pg_temp.id('rui'), t.dia(0), t.dia(0)) as cc \gset
+select t.verdade('H1 Mercado + bank and quick cost + bank: each counted once and shown as possible duplicates; a personal grocery run is not counted',
+  (:'cc'::jsonb ->> 'total')::numeric = 100 and (:'cc'::jsonb ->> 'pendentes')::int = 2 and (:'cc'::jsonb ->> 'juntadas')::int = 0);
+select t.verdade('H2 bank merchandise with nothing registered is professional cash out (R$ 30), never stock: no product changed',
+  (:'cc'::jsonb ->> 'banco_sem_registro')::numeric = 30
+  and not exists (select 1 from public.products where user_id = pg_temp.id('rui')));
+update public.mercado_compras set banco_transacao_id = (select pluggy_tx_id from public.extrato_lancamentos where user_id = pg_temp.id('rui') and comerciante = 'ATACADAO')
+ where user_id = pg_temp.id('rui');
+select t.verdade('H3 "É essa" in the Mercado joins it for sure (one pending less)',
+  (select (c ->> 'juntadas')::int = 1 and (c ->> 'pendentes')::int = 1 and (c ->> 'total')::numeric = 100
+     from public.compras_conciliadas_de(pg_temp.id('rui'), t.dia(0), t.dia(0)) c));
+select t.logar(pg_temp.id('rui'));
+select public.despesas_conciliadas(t.dia(0), t.dia(0)) as card \gset
+reset role;
+select t.verdade('H4 the Resumo card gets the purchase duplicates with the expense ones',
+  (select count(*) = 1 and bool_and(p ->> 'grupo' = 'compra') from jsonb_array_elements(:'card'::jsonb -> 'pendencias') p)
+  and not (:'card'::jsonb ? 'itens'));
 
 -- 9. Rick's example: 200 for R$ 200, 100 sold -> CMV 100, stock 100, cash out 200, profit never takes both
 insert into public.products (user_id, name, cost, sale_price, stock_quantity) values (pg_temp.id('rui'), 'Bala', 0, 3, 0);
