@@ -71,7 +71,10 @@ export function DespesasPendentes({ pendencias, ocupado = false, onDecidir, onDe
   const [feitos, setFeitos] = useState<{ p: Pendencia; d: Decisao }[]>([]);
   const [todos, setTodos] = useState(false);
   const [erro, setErro] = useState(false);
-  const abertas = pendencias.filter((p) => !feitos.some((f) => f.p.banco_id === p.banco_id));
+  // 29/11 (Rick): the most relevant first (this month, then the larger amounts); older ones stay behind "Ver mais"
+  const mes = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
+  const relevancia = (p: Pendencia) => (p.dia.startsWith(mes) ? 1e9 : 0) + p.valor;
+  const abertas = pendencias.filter((p) => !feitos.some((f) => f.p.banco_id === p.banco_id)).sort((a, b) => relevancia(b) - relevancia(a));
   if (abertas.length === 0 && feitos.length === 0) return null;
   const lista = [...feitos.map((f) => ({ p: f.p, d: f.d as Decisao | undefined })), ...abertas.map((p) => ({ p, d: undefined as Decisao | undefined }))];
   const mostrar = todos ? lista : lista.slice(0, VISIVEIS + feitos.length);
