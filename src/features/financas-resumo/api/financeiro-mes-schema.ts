@@ -28,5 +28,12 @@ export const financeiroMesSchema = z.object({
   compras: z.object({ banco: n, manuais: n, total: n.optional() }).catch({ banco: 0, manuais: 0 }),
   // E5: bank expenses waiting for the seller (not counted until confirmed) and typed totals that do not match the bank
   despesas_pendentes: z.object({ n: n, a_confirmar: n }).catch({ n: 0, a_confirmar: 0 }),
+  // E6: measured profit (null when anything is missing), estimate and cash result; absent on an older server
+  resultados: z.object({
+    apurado: n.nullable(),
+    estimado: z.object({ valor: n.nullable(), minimo: n.nullable(), cmv_estimado: n.nullable() }),
+    falta: z.array(z.object({ tipo: z.string(), valor: n, n: n.optional().catch(0).default(0), como: z.string().optional() })),
+    caixa: z.object({ recebido: n, despesas: n, compras: n, valor: n, pendente: n, status: z.string() }),
+  }).nullable().optional().catch(null),
 });
 export type FinanceiroMes = z.infer<typeof financeiroMesSchema>;
