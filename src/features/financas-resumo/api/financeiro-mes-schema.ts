@@ -25,7 +25,9 @@ export const financeiroMesSchema = z.object({
   produtos: z.object({ ativos: n, com_custo: n }),
   divergencia: z.object({ dias: n, total_dias_salvos: n }),
   // E5: purchases deduplicated across Mercado, typed and bank (total = each purchase once)
-  compras: z.object({ banco: n, manuais: n, total: n.optional() }).catch({ banco: 0, manuais: 0 }),
+  compras: z.object({ banco: n, manuais: n, total: n.optional(), registradas: n.optional() }).catch({ banco: 0, manuais: 0 }),
+  // E7: confirmed losses and reversals of the period (absent on an older server)
+  calotes: z.object({ perdas: n, recuperado: n }).nullable().optional().catch(null),
   // E5: bank expenses waiting for the seller (not counted until confirmed) and typed totals that do not match the bank
   despesas_pendentes: z.object({ n: n, a_confirmar: n }).catch({ n: 0, a_confirmar: 0 }),
   // E6: measured profit (null when anything is missing), estimate and cash result; absent on an older server

@@ -116,3 +116,9 @@ export function Esqueleto({ rotulo, linhas = 2 }: { rotulo: string; linhas?: num
     </section>
   );
 }
+
+/** E8: a list shown inside another card (no frame, no title of its own), or as its own card. */
+export function Moldura({ embutido, rotulo, tom = "normal", titulo, children }: { embutido: boolean; rotulo: string; tom?: Tom; titulo: ReactNode; children: ReactNode }) {
+  if (embutido) return <div>{children}</div>;
+  return <Cartao rotulo={rotulo} tom={tom}>{titulo}{children}</Cartao>;
+}

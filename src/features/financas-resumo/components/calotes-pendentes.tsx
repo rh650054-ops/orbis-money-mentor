@@ -3,7 +3,7 @@
    a loss, taken from the profit once. Both can be undone. */
 import { useState } from "react";
 import type { Baixa, CaloteDia } from "../api/calotes-schema";
-import { Cartao, COR, reais, Titulo } from "./pecas";
+import { COR, Moldura, reais, Titulo } from "./pecas";
 
 const FEITO: Record<Baixa, string> = { recebido: "Recebido hoje", perda: "Marcado como calote" };
 const VISIVEIS = 3;
@@ -41,8 +41,8 @@ function Item({ d, feito, ocupado, onBaixar, onDesfazer }: { d: CaloteDia; feito
   );
 }
 
-export function CalotesPendentes({ dias, ocupado = false, onBaixar, onDesfazer }: {
-  dias: CaloteDia[]; ocupado?: boolean; onBaixar: (d: CaloteDia, t: Baixa, valor: number) => Promise<string>; onDesfazer: (id: string) => Promise<unknown>;
+export function CalotesPendentes({ dias, ocupado = false, embutido = false, onBaixar, onDesfazer }: {
+  dias: CaloteDia[]; ocupado?: boolean; embutido?: boolean; onBaixar: (d: CaloteDia, t: Baixa, valor: number) => Promise<string>; onDesfazer: (id: string) => Promise<unknown>;
 }) {
   const [feitos, setFeitos] = useState<{ d: CaloteDia; t: Baixa; id: string }[]>([]);
   const [todos, setTodos] = useState(false);
@@ -57,9 +57,8 @@ export function CalotesPendentes({ dias, ocupado = false, onBaixar, onDesfazer }
   const total = abertos.reduce((s, d) => s + d.pendente, 0);
   const tentar = async (fn: () => Promise<void>) => { setErro(false); try { await fn(); } catch { setErro(true); } };
   return (
-    <Cartao rotulo="A receber" tom="normal">
-      <Titulo cor="#F2B43A">{abertos.length ? `A receber · ${reais(total)}` : "Tudo resolvido"}</Titulo>
-      {abertos.length > 0 && <p className="text-[12.5px] mt-1.5 mb-1" style={{ color: COR.mute }}>Vendido e ainda não recebido. Só vira prejuízo se você marcar que não vai pagar.</p>}
+    <Moldura embutido={embutido} rotulo="A receber" titulo={<Titulo cor="#F2B43A">{abertos.length ? `A receber · ${reais(total)}` : "Tudo resolvido"}</Titulo>}>
+      {abertos.length > 0 && !embutido && <p className="text-[12.5px] mt-1.5 mb-1" style={{ color: COR.mute }}>Vendido e ainda não recebido. Só vira prejuízo se você marcar que não vai pagar.</p>}
       {erro && <p className="text-[12.5px] mt-1.5" style={{ color: COR.vermelho }}>Não consegui salvar. Tenta de novo.</p>}
       <ul className="mt-1">
         {mostrar.map(({ d, f }) => (
@@ -70,9 +69,9 @@ export function CalotesPendentes({ dias, ocupado = false, onBaixar, onDesfazer }
       </ul>
       {!todos && lista.length > mostrar.length && (
         <button type="button" onClick={() => setTodos(true)} className="min-h-11 text-[13.5px] font-extrabold text-left" style={{ color: COR.ouro }}>
-          Ver mais {lista.length - mostrar.length}
+          Ver mais {lista.length - mostrar.length}{embutido ? " · pode deixar pra depois" : ""}
         </button>
       )}
-    </Cartao>
+    </Moldura>
   );
 }

@@ -20,9 +20,10 @@ describe("Resumo · gastos para conferir (E5, 29/11/2026)", () => {
   it("shows name, value, date and time, with Trabalho / Pessoal", () => {
     ver([uber]);
     expect(screen.getByText("1 gasto do banco para conferir")).toBeTruthy();
-    expect(screen.getByText("UBER DO BRASIL")).toBeTruthy();
+    expect(screen.getByText("Transporte por app")).toBeTruthy(); // E8: the category first
+    expect(screen.getByText(/^UBER DO BRASIL · /)).toBeTruthy();
     expect(screen.getByText("R$ 9")).toBeTruthy();
-    expect(screen.getByText("28/11 · 22:30")).toBeTruthy();
+    expect(screen.getByText("UBER DO BRASIL · 28/11 · 22:30")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Trabalho" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Pessoal" })).toBeTruthy();
   });
@@ -65,7 +66,7 @@ describe("Resumo · gastos para conferir (E5, 29/11/2026)", () => {
     const pequeno = { ...uber, banco_id: "p", dia: `${mes}-01`, valor: 5, nome: "PEQUENO" };
     const grande = { ...uber, banco_id: "g", dia: `${mes}-02`, valor: 50, nome: "GRANDE" };
     ver([velho, pequeno, grande]);
-    const nomes = screen.getAllByText(/^(VELHO|PEQUENO|GRANDE)$/).map((e) => e.textContent);
+    const nomes = screen.getAllByText(/^(VELHO|PEQUENO|GRANDE) · /).map((e) => (e.textContent ?? "").split(" ·")[0]);
     expect(nomes).toEqual(["GRANDE", "PEQUENO", "VELHO"]);
   });
 

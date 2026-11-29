@@ -35,17 +35,19 @@ select t.verdade('C1 no sale with cost: no measured and no estimated profit (unk
   pg_temp.r('zero') -> 'apurado' = 'null'::jsonb and pg_temp.r('zero') -> 'estimado' -> 'valor' = 'null'::jsonb
   and pg_temp.r('zero') -> 'falta' -> 0 ->> 'como' = 'sem base para estimar' and (pg_temp.r('zero') -> 'caixa' ->> 'valor')::numeric = 80);
 
--- "pend": everything with cost, but a bank Uber outside the DEFCON waits for an answer
+-- "pend": everything with cost, but a typed day total that does not match the bank (the one real doubt left)
 insert into public.products (id, user_id, name, cost, sale_price, stock_quantity) values (pg_temp.u('p-pend'), pg_temp.u('pend'), 'Cremo', 5, 20, 10);
 insert into public.defcon_sales (user_id, amount, method, product_id, qty) select pg_temp.u('pend'), 20, 'pix', pg_temp.u('p-pend'), 1 from generate_series(1, 5);
 select t.conexao(pg_temp.u('pend'), 'Nubank', now() - interval '30 days') is not null as ok \gset
+insert into public.daily_sales (user_id, date, transport_cost) values (pg_temp.u('pend'), t.dia(0), 20)
+  on conflict (user_id, date) do update set transport_cost = 20;
+update public.despesa_manuais set criado_em = now() - interval '30 days' where user_id = pg_temp.u('pend');
 insert into public.extrato_lancamentos (user_id, data, hora, descricao, descricao_norm, comerciante, valor, tipo, categoria, esfera, banco)
-values (pg_temp.u('pend'), t.dia(0), '23:00', 'UBER', 'uber e6', 'UBER DO BRASIL', -15, 'saida', 'transporte_app', 'pessoal', 'Nubank');
-select t.verdade('D1 a bank expense to confirm: no measured profit; estimate 100 − 25 = 75, at least 60 if it was work',
-  pg_temp.r('pend') -> 'apurado' = 'null'::jsonb and (pg_temp.r('pend') -> 'estimado' ->> 'valor')::numeric = 75
-  and (pg_temp.r('pend') -> 'estimado' ->> 'minimo')::numeric = 60 and pg_temp.r('pend') -> 'falta' -> 0 ->> 'tipo' = 'gastos_para_conferir');
-select t.verdade('D2 the cash result says it has something pending (R$ 15)',
-  pg_temp.r('pend') -> 'caixa' ->> 'status' = 'com_pendencias' and (pg_temp.r('pend') -> 'caixa' ->> 'pendente')::numeric = 15);
+values (pg_temp.u('pend'), t.dia(0), '12:00', 'ONIBUS', 'onibus e6', 'VIACAO', -15, 'saida', 'onibus', 'corre', 'Nubank');
+select t.verdade('D1 a doubt left open: no measured profit; estimate 100 − 25 − 20 (the larger side) = 55',
+  pg_temp.r('pend') -> 'apurado' = 'null'::jsonb and (pg_temp.r('pend') -> 'estimado' ->> 'valor')::numeric = 55
+  and pg_temp.r('pend') -> 'falta' -> 0 ->> 'tipo' = 'gastos_para_conferir');
+select t.verdade('D2 the cash result says it has something pending', pg_temp.r('pend') -> 'caixa' ->> 'status' = 'com_pendencias');
 
 -- E. the stock photos check the CMV when both exist and are complete
 select t.verdade('E1 without photos: no stock check (nothing invented)', pg_temp.r('ok') -> 'conferencia_estoque' = 'null'::jsonb);

@@ -1,75 +1,61 @@
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { MeuNegocioCore, leitura } from "./meu-negocio-core";
 import { financeiroMesSchema, type FinanceiroMes } from "../api/financeiro-mes-schema";
 
+const sp = (s: string | null | undefined) => (s ?? "").replace(/\u00a0/g, " ");
+const caixa = { recebido: 1200, despesas: 0, compras: 0, valor: 1200, pendente: 0, status: "completo" };
 const base: FinanceiroMes = financeiroMesSchema.parse({
-  mes: "2026-11-01", status: "completo", faturamento: 1200, a_receber: 0, cmv: 300, faturamento_sem_custo: 0,
-  sem_custo: { sem_produto: 0, produto_sem_custo: 0 }, despesas_operacionais: 0, despesas_banco_nao_somadas: 0,
-  lucro_bruto: 900, lucro_operacional: 900, margem: 75, margem_vendas_com_custo: 75, dias_com_venda: 3, estoque: 200,
-  produtos: { ativos: 1, com_custo: 1 }, divergencia: { dias: 0, total_dias_salvos: 1200 },
+  mes: "2026-11-01", status: "completo", faturamento: 1200, a_receber: 125, cmv: 300, faturamento_sem_custo: 0,
+  sem_custo: { sem_produto: 0, produto_sem_custo: 0 }, despesas_operacionais: 45.2, despesas_banco_nao_somadas: 0,
+  lucro_bruto: 900, lucro_operacional: 854.8, margem: 71, margem_vendas_com_custo: 71, dias_com_venda: 3, estoque: 1000.36,
+  produtos: { ativos: 1, com_custo: 1 }, divergencia: { dias: 2, total_dias_salvos: 1100 },
+  resultados: { apurado: 854.8, estimado: { valor: 854.8, minimo: 854.8, cmv_estimado: 0 }, falta: [], caixa },
 });
-const ver = (f: Partial<FinanceiroMes>) =>
-  render(<MemoryRouter><MeuNegocioCore f={{ ...base, ...f }} hoje={{ vendidoHoje: 80, fiadoHoje: 0 }} /></MemoryRouter>);
+const ver = (f: Partial<FinanceiroMes>) => render(
+  <MemoryRouter initialEntries={["/financas"]}>
+    <Routes>
+      <Route path="/financas" element={<MeuNegocioCore f={{ ...base, ...f }} />} />
+      <Route path="/insights" element={<p>detalhes</p>} />
+    </Routes>
+  </MemoryRouter>);
 
-describe("Meu negócio · VANT Financial Core (29/11/2026)", () => {
-  it("E5: an expense of the bank waiting for a yes: profit shown as a ceiling, 'A conferir'", () => {
-    ver({ despesas_pendentes: { n: 2, a_confirmar: 30 } });
-    expect(screen.getByText("Lucro ainda não apurado")).toBeTruthy();
-    expect(screen.getByText("até R$ 900")).toBeTruthy();
-    expect(screen.getByText("A conferir")).toBeTruthy();
-    expect(leitura({ ...base, despesas_pendentes: { n: 1, a_confirmar: 9 } }).nota).toMatch(/^1 gasto do banco esperando/);
-  });
-
-  it("Rick's example: faturamento 1.200, CMV 300, lucro 900, margem 75%, estoque 200", () => {
+describe("Meu negócio · compact (Rick, 29/11/2026 16:18)", () => {
+  it("shows only: profit with its seal, revenue, costs identified, operating expenses, stock and one button", () => {
     ver({});
-    expect(screen.getByText("Lucro operacional")).toBeTruthy();
-    expect(screen.getByText("R$ 900")).toBeTruthy();
-    expect(screen.getByText("R$ 1.200")).toBeTruthy();
-    expect(screen.getAllByText("R$ 300")).toHaveLength(2); // CMV and the daily average (900 / 3)
-    expect(screen.getAllByText("75%").length).toBeGreaterThan(0);
-    expect(screen.getByText("Capital em estoque")).toBeTruthy();
-    expect(screen.getByText("R$ 200")).toBeTruthy();
-    expect(screen.queryByText("Estimado")).toBeNull();
-    expect(screen.queryByText(/Informar o custo/)).toBeNull();
+    expect(screen.getByText("Lucro do mês")).toBeTruthy();
+    expect(screen.getByText("Calculado")).toBeTruthy();
+    expect(sp(screen.getByText(/^R\$ 855$/).textContent)).toBe("R$ 855");
+    for (const r of ["Faturamento", "Custos identificados", "Despesas operacionais", "Capital em estoque"]) expect(screen.getByText(r)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Entender meu lucro" })).toBeTruthy();
   });
 
-  it("no cost known: no profit, no 100% margin, and an invitation to give the costs", () => {
-    ver({ status: "sem_custos", cmv: 0, lucro_operacional: 1200, margem: null, margem_vendas_com_custo: null, faturamento_sem_custo: 1200, produtos: { ativos: 0, com_custo: 0 } });
+  it("nothing technical or repeated: no saved-day divergence, no receivables, no daily average, no margin, no cash here", () => {
+    ver({});
+    for (const t of [/Dias salvos/, /diferem das vendas/, /A receber/, /Média diária/, /Margem/, /Resultado de caixa/, /Vendido hoje/]) expect(screen.queryByText(t)).toBeNull();
+  });
+
+  it("an estimate is said as Estimado, ONE value on one line (never a range that takes the screen)", () => {
+    ver({ status: "incompleto", resultados: { apurado: null, estimado: { valor: 5708.51, minimo: 5341.56, cmv_estimado: 344 },
+      falta: [{ tipo: "vendas_sem_custo", valor: 1165, n: 0 }, { tipo: "gastos_para_conferir", valor: 366.95, n: 2 }], caixa } });
+    expect(screen.getByText("Estimado")).toBeTruthy();
+    const v = screen.getByText(/^R\$ 5\.709$/);
+    expect(v.className).toMatch(/whitespace-nowrap/);
+    expect(screen.queryByText(/ a R\$ /)).toBeNull();
+    expect(sp(screen.getByText(/vendidos sem custo/).textContent)).toBe("R$ 1.165 vendidos sem custo · pode ser até R$ 367 menor");
+  });
+
+  it("no base to estimate: Incompleto and no number", () => {
+    ver({ status: "sem_custos", cmv: 0, resultados: { apurado: null, estimado: { valor: null, minimo: null, cmv_estimado: null }, falta: [{ tipo: "vendas_sem_custo", valor: 1200, n: 0 }], caixa } });
     expect(screen.getByText("Incompleto")).toBeTruthy();
-    expect(screen.getAllByText("—")).toHaveLength(2); // profit and margin, never R$ 1.200 / 100%
-    expect(screen.queryByText("100%")).toBeNull();
-    expect(screen.queryByRole("img", { name: /Margem/ })).toBeNull();
-    expect(screen.getByText("Cadastrar meus produtos e o custo")).toBeTruthy();
-    expect(screen.queryByText("Média diária")).toBeNull();
+    expect(screen.getByText("—")).toBeTruthy();
   });
 
-  it("part of the cost unknown: never shown as a measured profit, only as a ceiling", () => {
-    ver({ status: "incompleto", margem: null, margem_vendas_com_custo: 60, faturamento_sem_custo: 20, sem_custo: { sem_produto: 0, produto_sem_custo: 20 } });
-    expect(screen.getByText("Lucro ainda não apurado")).toBeTruthy();
-    expect(screen.queryByText("Lucro operacional")).toBeNull();
-    expect(screen.getByText("até R$ 900")).toBeTruthy();
-    expect(screen.getByText("Não apurado")).toBeTruthy();
-    expect(screen.queryByText("Média diária")).toBeNull();
-    expect(screen.getByText(/R\$ 20 em vendas sem custo/)).toBeTruthy();
-    expect(screen.getByText("60%*")).toBeTruthy();
-    expect(screen.getByText(/só das vendas com custo conhecido/)).toBeTruthy();
-    expect(screen.getByText("Informar o custo dos produtos")).toBeTruthy();
-  });
-
-  it("products have a cost but the sales do not name them (André, Mohamed): tell to pick the product", () => {
-    ver({ status: "sem_custos", cmv: 0, margem: null, margem_vendas_com_custo: null, faturamento_sem_custo: 900, sem_custo: { sem_produto: 900, produto_sem_custo: 0 } });
-    expect(screen.getByText(/R\$ 900 vendidos sem escolher o produto/)).toBeTruthy();
-    expect(screen.queryByText("Informar o custo dos produtos")).toBeNull();
-  });
-
-  it("a loss is a loss; receivables and the saved-day difference are shown", () => {
-    ver({ lucro_operacional: -50, margem: 0, a_receber: 125, divergencia: { dias: 2, total_dias_salvos: 1100 } });
-    expect(screen.getByText("Prejuízo operacional")).toBeTruthy();
-    expect(screen.getByText("− R$ 50")).toBeTruthy();
-    expect(screen.getByText("R$ 125")).toBeTruthy();
-    expect(screen.getByText(/diferem das vendas do DEFCON em 2 dias/)).toBeTruthy();
+  it("'Entender meu lucro' opens the details", () => {
+    ver({});
+    fireEvent.click(screen.getByRole("button", { name: "Entender meu lucro" }));
+    expect(screen.getByText("detalhes")).toBeTruthy();
   });
 
   it("the server answer is validated: an unknown status is refused", () => {
