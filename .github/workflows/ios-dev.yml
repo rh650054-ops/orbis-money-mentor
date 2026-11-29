@@ -33,8 +33,17 @@ name: iOS dev (teste no aparelho)
 on:
   workflow_dispatch:
     inputs:
+      modo:
+        description: "diagnostico = only READS what Apple has (changes nothing) · preparar = registers the iPhone and creates the missing dev identifiers · build = builds and publishes the install link"
+        type: choice
+        options: [diagnostico, preparar, build]
+        default: diagnostico
+      udid:
+        description: "preparar: UDID of the iPhone to register (empty = none)"
+        required: false
+        default: ""
       ref:
-        description: "Branch to build"
+        description: "build: branch to build"
         required: true
         default: "feat/vant-focus-base"
 
@@ -47,7 +56,88 @@ env:
   PROJETO_SUPABASE: qbcsjsdwjjpybvzbxszi
 
 jobs:
+  # READ ONLY: devices, certificates, identifiers (with capabilities) and profiles. Changes nothing.
+  # "preparar" also registers the given iPhone and creates the missing DEV identifiers (never a
+  # production one) with App Groups / Family Controls switched on where Apple's API allows it.
+  apple:
+    if: inputs.modo != 'build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: What Apple has (and, in "preparar", what is missing)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          MODO: ${{ inputs.modo }}
+          UDID: ${{ inputs.udid }}
+        run: |
+          set -euo pipefail
+          echo "$ASC_KEY_P8_BASE64" | tr -d ' \r\n' | base64 --decode > "$RUNNER_TEMP/k.p8"
+          cat > "$RUNNER_TEMP/apple.mjs" <<'NODE'
+          import c from "crypto"; import fs from "fs";
+          const key = fs.readFileSync(process.argv[2]); const modo = process.env.MODO; const udid = (process.env.UDID || "").trim();
+          const b = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+          const jwt = () => { const now = Math.floor(Date.now() / 1000);
+            const d = b({ alg: "ES256", kid: process.env.ASC_KEY_ID.trim(), typ: "JWT" }) + "." + b({ iss: process.env.ASC_ISSUER_ID.trim(), iat: now, exp: now + 900, aud: "appstoreconnect-v1" });
+            return d + "." + c.sign("sha256", Buffer.from(d), { key, dsaEncoding: "ieee-p1363" }).toString("base64url"); };
+          const api = async (m, p, corpo) => { const r = await fetch("https://api.appstoreconnect.apple.com" + p, { method: m, headers: { Authorization: "Bearer " + jwt(), "Content-Type": "application/json" }, body: corpo ? JSON.stringify(corpo) : undefined });
+            const t = await r.text(); return { ok: r.ok, status: r.status, j: t ? JSON.parse(t) : {} }; };
+          const lista = async (p) => { const r = await api("GET", p); if (!r.ok) { console.log(`  (could not read ${p}: HTTP ${r.status})`); return []; } return r.j.data || []; };
+          const DEV = ["app.vant.vendas.dev", "app.vant.vendas.dev.quick", "app.vant.vendas.dev.focus.monitor", "app.vant.vendas.dev.focus.escudo", "app.vant.vendas.dev.focus.acao"];
+          const PROD = ["app.vant.vendas", "app.vant.vendas.quick", "app.vant.vendas.focus.monitor", "app.vant.vendas.focus.escudo", "app.vant.vendas.focus.acao"];
+
+          console.log("== Devices (iPhone) ==");
+          let devs = await lista("/v1/devices?filter[platform]=IOS&limit=200");
+          for (const d of devs) console.log(`  ${d.attributes.status}  ${d.attributes.name}  ${d.attributes.model ?? ""}  UDID …${(d.attributes.udid || "").slice(-6)}`);
+          if (!devs.length) console.log("  none");
+          if (modo === "preparar" && udid) {
+            if (devs.some((d) => (d.attributes.udid || "").toLowerCase() === udid.toLowerCase())) console.log("  this UDID is already registered");
+            else { const r = await api("POST", "/v1/devices", { data: { type: "devices", attributes: { name: "iPhone do Rick (VANT Dev)", udid, platform: "IOS" } } });
+              console.log(r.ok ? "  REGISTERED: iPhone do Rick (VANT Dev)" : `  could not register the UDID: HTTP ${r.status} ${JSON.stringify(r.j.errors?.[0]?.detail ?? "")}`); }
+          }
+
+          console.log("== Certificates (type, name, expiry) — nothing is changed ==");
+          for (const x of await lista("/v1/certificates?limit=200")) console.log(`  ${x.attributes.certificateType}  ${x.attributes.name}  until ${String(x.attributes.expirationDate).slice(0, 10)}  id ${x.id}`);
+
+          console.log("== Identifiers ==");
+          const ids = await lista("/v1/bundleIds?filter[platform]=IOS&limit=200&include=bundleIdCapabilities");
+          for (const want of [...PROD, ...DEV]) {
+            const x = ids.find((i) => i.attributes.identifier === want);
+            if (!x) { console.log(`  MISSING  ${want}`); continue; }
+            const caps = await lista(`/v1/bundleIds/${x.id}/bundleIdCapabilities`);
+            console.log(`  ok  ${want}  [${caps.map((k) => k.attributes.capabilityType).join(", ")}]`);
+          }
+          for (const x of ids.filter((i) => i.attributes.identifier.startsWith("app.vant") && ![...PROD, ...DEV].includes(i.attributes.identifier)))
+            console.log(`  other  ${x.attributes.identifier}`);
+
+          console.log("== Profiles (name, type, state) ==");
+          for (const x of await lista("/v1/profiles?limit=200")) console.log(`  ${x.attributes.profileType}  ${x.attributes.name}  ${x.attributes.profileState}  until ${String(x.attributes.expirationDate).slice(0, 10)}`);
+
+          if (modo === "preparar") {
+            console.log("== Preparing the DEV identifiers (never a production one) ==");
+            for (const want of DEV) {
+              let x = ids.find((i) => i.attributes.identifier === want);
+              if (!x) {
+                const r = await api("POST", "/v1/bundleIds", { data: { type: "bundleIds", attributes: { identifier: want, name: "VANT Dev " + (want.split(".").slice(3).join(" ") || "app"), platform: "IOS" } } });
+                if (!r.ok) { console.log(`  could not create ${want}: HTTP ${r.status} ${JSON.stringify(r.j.errors?.[0]?.detail ?? "")}`); continue; }
+                x = r.j.data; console.log(`  CREATED ${want}`);
+              }
+              const tem = (await lista(`/v1/bundleIds/${x.id}/bundleIdCapabilities`)).map((k) => k.attributes.capabilityType);
+              for (const cap of ["APP_GROUPS", ...(want.endsWith(".quick") ? [] : ["FAMILY_CONTROLS"])]) {
+                if (tem.includes(cap)) { console.log(`  ${want}: ${cap} already on`); continue; }
+                const r = await api("POST", "/v1/bundleIdCapabilities", { data: { type: "bundleIdCapabilities", attributes: { capabilityType: cap }, relationships: { bundleId: { data: { type: "bundleIds", id: x.id } } } } });
+                console.log(r.ok ? `  ${want}: ${cap} switched on` : `  ${want}: ${cap} NOT possible through the API (HTTP ${r.status}) -> portal`);
+              }
+            }
+            console.log("App Group group.app.vant.vendas.dev: Apple's API cannot create or assign App Groups -> portal (Identifiers > App Groups, then Configure on each dev identifier).");
+          }
+          NODE
+          node "$RUNNER_TEMP/apple.mjs" "$RUNNER_TEMP/k.p8"
+          rm -f "$RUNNER_TEMP/k.p8"
+
   dev:
+    if: inputs.modo == 'build'
     runs-on: macos-15
     timeout-minutes: 60
     defaults:
