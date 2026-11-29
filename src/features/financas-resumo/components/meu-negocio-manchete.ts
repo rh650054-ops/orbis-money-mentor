@@ -28,14 +28,17 @@ export function manchete(f: FinanceiroMes, leituraAntiga: { selo: string | null;
       cor: semCusto ? COR.mute : parcial ? COR.sub : corDe(f.lucro_operacional), ...leituraAntiga,
     };
   }
+  // 29/11 16:18 (Rick): one value on one line, never a range that takes the screen; the seal says what it is
   if (r.apurado != null) {
-    return { titulo: r.apurado < 0 ? "Prejuízo operacional" : "Lucro operacional", texto: valor(r.apurado), cor: corDe(r.apurado),
-      selo: null, nota: "apurado: custo de cada venda e todas as despesas conhecidos" };
+    return { titulo: r.apurado < 0 ? "Prejuízo do mês" : "Lucro do mês", texto: valor(Math.round(r.apurado)), cor: corDe(r.apurado),
+      selo: "Calculado", nota: "com o custo de cada venda e todas as despesas" };
   }
   const e = r.estimado;
   if (e.valor != null) {
-    const faixa = e.minimo != null && e.minimo < e.valor ? `${valor(e.minimo)} a ${valor(e.valor)}` : valor(e.valor);
-    return { titulo: "Lucro estimado", texto: faixa, cor: COR.sub, selo: "Estimado", nota: `Ainda falta: ${falta(f)}.` };
+    const menos = e.minimo != null && e.minimo < e.valor ? Math.round(e.valor - e.minimo) : 0;
+    const semCusto = (r.falta ?? []).find((x) => x.tipo === "vendas_sem_custo");
+    const nota = [semCusto ? `${reais(semCusto.valor)} vendidos sem custo` : null, menos ? `pode ser até ${reais(menos)} menor` : null].filter(Boolean).join(" · ");
+    return { titulo: "Lucro do mês", texto: valor(Math.round(e.valor)), cor: COR.texto, selo: "Estimado", nota: nota || "falta confirmar um gasto" };
   }
-  return { titulo: "Lucro ainda não apurado", texto: "—", cor: COR.mute, selo: "Incompleto", nota: `Sem base para estimar: ${falta(f)}.` };
+  return { titulo: "Lucro do mês", texto: "—", cor: COR.mute, selo: "Incompleto", nota: "informe o custo dos produtos para calcular" };
 }

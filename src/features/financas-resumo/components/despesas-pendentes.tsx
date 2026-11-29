@@ -4,7 +4,7 @@
    (it lives in Finanças) and never a new tab. */
 import { useState } from "react";
 import type { Decisao, Pendencia } from "../api/despesas-pendencias-schema";
-import { Cartao, COR, hora, reais, Titulo } from "./pecas";
+import { COR, hora, Moldura, reais, Titulo } from "./pecas";
 
 const ROTULO: Record<Decisao, string> = { trabalho: "Trabalho", pessoal: "Pessoal", mesma: "Mesmo gasto", diferentes: "Gastos diferentes" };
 const FEITO: Record<Decisao, string> = { trabalho: "Marcado como trabalho", pessoal: "Marcado como pessoal", mesma: "Contado uma vez só", diferentes: "Contados separados" };
@@ -31,6 +31,10 @@ function Botao({ children, onClick, ouro, disabled }: { children: string; onClic
   );
 }
 
+// E8: the category first (the bank's name, like "TECNOLOGIA LTDA" for a ride app, says little), the bank's name below
+const GRUPO: Record<string, string> = { transporte: "Transporte", alimentacao: "Alimentação", outros: "Outro gasto", compra: "Compra de mercadoria" };
+const titulo = (p: Pendencia) => (p.grupo === "transporte" && /uber|99|tecnologia|ride|pop/i.test(p.nome) ? "Transporte por app" : GRUPO[p.grupo] ?? p.nome);
+
 function Item({ p, feito, ocupado, onDecidir, onDesfazer }: { p: Pendencia; feito?: Decisao; ocupado: boolean; onDecidir: (d: Decisao) => void; onDesfazer: () => void }) {
   const duplicidade = p.tipo === "duplicidade" && p.manual;
   const [a, b]: [Decisao, Decisao] = duplicidade ? ["mesma", "diferentes"] : ["trabalho", "pessoal"];
@@ -38,8 +42,8 @@ function Item({ p, feito, ocupado, onDecidir, onDesfazer }: { p: Pendencia; feit
     <li className="py-3" style={{ borderTop: `1px solid ${COR.linha}` }}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[14px] font-bold truncate" style={{ color: COR.texto }}>{p.nome}</p>
-          <p className="text-[12px] mt-0.5" style={{ color: COR.mute }}>{quandoFoi(p.dia, p.quando)}</p>
+          <p className="text-[14px] font-bold truncate" style={{ color: COR.texto }}>{titulo(p)}</p>
+          <p className="text-[12px] mt-0.5 truncate" style={{ color: COR.mute }}>{p.nome} · {quandoFoi(p.dia, p.quando)}</p>
         </div>
         <p className="text-[16px] font-black tabular-nums shrink-0" style={{ color: COR.texto }}>{reais(p.valor)}</p>
       </div>
@@ -63,8 +67,8 @@ function Item({ p, feito, ocupado, onDecidir, onDesfazer }: { p: Pendencia; feit
   );
 }
 
-export function DespesasPendentes({ pendencias, ocupado = false, onDecidir, onDesfazer }: {
-  pendencias: Pendencia[]; ocupado?: boolean;
+export function DespesasPendentes({ pendencias, ocupado = false, embutido = false, onDecidir, onDesfazer }: {
+  pendencias: Pendencia[]; ocupado?: boolean; embutido?: boolean;
   onDecidir: (p: Pendencia, d: Decisao) => Promise<unknown>; onDesfazer: (p: Pendencia, d: Decisao) => Promise<unknown>;
 }) {
   // answered in this visit: stays on the card with "Desfazer" until the page is left
@@ -85,9 +89,9 @@ export function DespesasPendentes({ pendencias, ocupado = false, onDecidir, onDe
   const decidir = (p: Pendencia, d: Decisao) => tentar(() => onDecidir(p, d), () => setFeitos((f) => [{ p, d }, ...f]));
   const desfazer = (p: Pendencia, d: Decisao) => tentar(() => onDesfazer(p, d), () => setFeitos((f) => f.filter((x) => x.p.banco_id !== p.banco_id)));
   return (
-    <Cartao rotulo="Gastos para conferir" tom={abertas.length ? "ouro" : "normal"}>
-      <Titulo cor={COR.ouro}>{abertas.length ? `${abertas.length} ${abertas.length === 1 ? "gasto" : "gastos"} do banco para conferir` : "Tudo conferido"}</Titulo>
-      {abertas.length > 0 && <p className="text-[12.5px] mt-1.5 mb-1" style={{ color: COR.mute }}>Até você responder, o lucro desses dias fica como não apurado.</p>}
+    <Moldura embutido={embutido} rotulo="Gastos para conferir" tom={abertas.length ? "ouro" : "normal"}
+      titulo={<Titulo cor={COR.ouro}>{abertas.length ? `${abertas.length} ${abertas.length === 1 ? "gasto" : "gastos"} do banco para conferir` : "Tudo conferido"}</Titulo>}>
+      {abertas.length > 0 && !embutido && <p className="text-[12.5px] mt-1.5 mb-1" style={{ color: COR.mute }}>Até você responder, o lucro desses dias fica como não apurado.</p>}
       {erro && <p className="text-[12.5px] mt-1.5" style={{ color: COR.vermelho }}>Não consegui salvar. Tenta de novo.</p>}
       <ul className="mt-1">
         {mostrar.map(({ p, d }) => (
@@ -96,9 +100,9 @@ export function DespesasPendentes({ pendencias, ocupado = false, onDecidir, onDe
       </ul>
       {!todos && lista.length > mostrar.length && (
         <button type="button" onClick={() => setTodos(true)} className="min-h-11 text-[13.5px] font-extrabold text-left" style={{ color: COR.ouro }}>
-          Ver mais {lista.length - mostrar.length}
+          Ver mais {lista.length - mostrar.length}{embutido ? " · pode deixar pra depois" : ""}
         </button>
       )}
-    </Cartao>
+    </Moldura>
   );
 }

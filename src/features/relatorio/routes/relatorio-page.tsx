@@ -10,7 +10,7 @@ import { FechamentoDoDia } from "@/components/relatorio/FechamentoDoDia";
 import { useCaloteBancoQuery, useGastosBancoQuery, useRelatorioQuery, relatorioKeys } from "../api/use-relatorio-query";
 import { comGastosBanco } from "../lib/gastos-banco";
 import { avisoApuracao, comFinanceiroCore } from "../lib/financeiro-core";
-import { useFinanceiroPeriodo } from "@/features/financas-resumo";
+import { ParaResolverResumo, useFinanceiroPeriodo } from "@/features/financas-resumo";
 import { derivar, diaComBanco } from "../lib/derivar";
 import { hojeBR, periodoDoPreset, rotuloAnterior } from "../lib/periodo";
 import type { Periodo } from "../types";
@@ -22,6 +22,7 @@ import { BlocoRecebeu } from "../components/bloco-recebeu";
 import { BlocoTempo } from "../components/bloco-tempo";
 import { BlocoVantViu } from "../components/bloco-vant-viu";
 import { CardDinheiro } from "../components/card-dinheiro";
+import { CardDinheiroCore } from "../components/card-dinheiro-core";
 import { CardVendas } from "../components/card-vendas";
 import { GraficoDias } from "../components/grafico-dias";
 import { FiltroPeriodo } from "../components/filtro-periodo";
@@ -38,7 +39,8 @@ import { RelatorioSkeleton } from "../components/relatorio-skeleton";
 function RelatorioConteudo() {
   const { user } = useAuth();
   const qc = useQueryClient();
-  const [periodo, setPeriodo] = useState<Periodo>(() => periodoDoPreset("semana", hojeBR()));
+  // "Entender meu lucro" (Resumo) opens the month
+  const [periodo, setPeriodo] = useState<Periodo>(() => periodoDoPreset(new URLSearchParams(window.location.search).get("periodo") === "mes" ? "mes" : "semana", hojeBR()));
   useMarcarPasso("relatorio");
 
   const rel = useRelatorioQuery(periodo.de, periodo.ate);
@@ -98,7 +100,10 @@ function RelatorioConteudo() {
               onChanged={() => { void qc.invalidateQueries({ queryKey: relatorioKeys.all }); void qc.invalidateQueries({ queryKey: ["relatorio", "banco-conferencia"] }); }}
             />
           )}
-          <CardDinheiro r={resumo} core={core ? { aviso: avisoApuracao(core) } : null} />
+          {/* E8: an account on the Financial Core gets the money card in the approved order */}
+          {core && !resumo.semDados ? <CardDinheiroCore r={resumo} f={core} /> : <CardDinheiro r={resumo} core={core ? { aviso: avisoApuracao(core) } : null} />}
+          {/* 29/11 16:18 (Rick): the few real doubts and what is to receive live in the details, not in the Resumo */}
+          {core && <ParaResolverResumo liberado />}
           {!resumo.umDia && !resumo.semDados && (
             <GraficoDias r={resumo} onAbrirDia={(dia) => { setPeriodo(periodoDoPreset("custom", hoje, { de: dia, ate: dia })); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
           )}

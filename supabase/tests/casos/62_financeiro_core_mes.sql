@@ -102,6 +102,9 @@ select t.logar(pg_temp.u('fora'));
 select t.verdade('H2 an account not released gets nothing (the app keeps the old card)', public.financeiro_mes() is null);
 select t.verdade('H3 the app cannot read another account', t.erro('select public.financeiro_mes_de(''' || pg_temp.u('b') || ''', current_date)', 'authenticated', pg_temp.u('fora')) like '42501|%');
 select t.verdade('H4 the app cannot release itself', t.linhas_como('authenticated', pg_temp.u('fora'), 'select * from public.financeiro_core_contas') = -1);
-select t.verdade('H5 both functions are read only (STABLE: Postgres refuses any write inside them)',
-  (select bool_and(provolatile = 's') from pg_proc where proname in ('financeiro_mes', 'financeiro_mes_de')));
+select t.verdade('H5 the calculation is read only (STABLE); the screen call only refreshes the bank-receipt cache (29/11 17:27)',
+  (select bool_and(provolatile = 's') from pg_proc where proname in ('financeiro_mes_de', 'financeiro_periodo_de', 'calotes_periodo_de', 'calotes_banco_auto_de'))
+  and (select provolatile = 'v' from pg_proc where proname = 'financeiro_mes')
+  and position('calotes_banco_atualizar' in (select prosrc from pg_proc where proname = 'financeiro_mes')) > 0
+  and (select string_agg(prosrc, '') from pg_proc where proname = 'calotes_banco_atualizar') !~* 'update public\.(daily_sales|calote_baixas|ranking)');
 reset role;
