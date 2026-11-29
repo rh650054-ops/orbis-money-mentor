@@ -35,6 +35,8 @@ export function MeuNegocioCore({ f }: { f: FinanceiroMes; hoje?: HojeProps }) {
   const navigate = useNavigate();
   const m = manchete(f, leitura(f));
   const corSelo = m.selo ? SELO[m.selo] ?? COR.ouro : COR.verde;
+  // Same cost as the report: each sale's cost + the estimated cost of sales without one, so profit = revenue − costs − expenses.
+  const custos = f.cmv + (f.resultados?.estimado.cmv_estimado ?? 0);
   return (
     <Cartao>
       <div className="flex items-center justify-between gap-2">
@@ -48,15 +50,15 @@ export function MeuNegocioCore({ f }: { f: FinanceiroMes; hoje?: HojeProps }) {
       <p className="text-[12.5px] mt-1.5 truncate" style={{ color: COR.mute }}>{m.nota}</p>
       <div className="grid grid-cols-3 gap-3 mt-4 pt-3 border-t" style={{ borderColor: "rgba(255,255,255,.06)" }}>
         <Numero rotulo="FATURAMENTO" valor={inteiro(f.faturamento)} cor={COR.texto} />
-        <Numero rotulo="CUSTOS" valor={inteiro(f.cmv)} cor={f.cmv > 0 ? COR.coral : COR.texto} />
+        <Numero rotulo="CUSTOS" valor={inteiro(custos)} cor={custos > 0 ? COR.coral : COR.texto} />
         <Numero rotulo="DESPESAS" valor={inteiro(f.despesas_operacionais)} cor={f.despesas_operacionais > 0 ? COR.coral : COR.texto} />
       </div>
       <div className="flex items-center justify-between gap-2 mt-3 pt-1 border-t" style={{ borderColor: "rgba(255,255,255,.06)" }}>
-        <span className="text-[12.5px] pt-2" style={{ color: COR.mute }}>
-          Capital em estoque <b className="font-bold tabular-nums" style={{ color: COR.sub }}>{inteiro(f.estoque)}</b>
+        <span className="text-[12.5px] pt-2 whitespace-nowrap" style={{ color: COR.mute }}>
+          Estoque <b className="font-bold tabular-nums" style={{ color: COR.sub }}>{inteiro(f.estoque)}</b>
         </span>
         <button type="button" onClick={() => { haptic(); navigate("/insights?periodo=mes"); }}
-          className="group min-h-11 px-2 -mr-2 rounded-[12px] inline-flex items-center gap-0.5 text-[14px] font-extrabold active:bg-white/[.05]"
+          className="group min-h-11 px-2 -mr-2 rounded-[12px] inline-flex items-center gap-0.5 text-[14px] font-extrabold whitespace-nowrap shrink-0 active:bg-white/[.05]"
           style={{ color: COR.ouro }}>
           Entender meu lucro <ChevronRight className="w-4 h-4 transition-transform duration-100 group-active:translate-x-0.5" strokeWidth={2.6} />
         </button>

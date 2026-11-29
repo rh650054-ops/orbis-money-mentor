@@ -28,7 +28,8 @@ describe("Meu negócio · compact (Rick, 29/11/2026 16:18)", () => {
     expect(screen.getByText("Calculado")).toBeTruthy();
     expect(sp(screen.getByText(/^R\$ 855$/).textContent)).toBe("R$ 855");
     for (const r of ["FATURAMENTO", "CUSTOS", "DESPESAS"]) expect(screen.getByText(r)).toBeTruthy(); // Raio-X labels
-    expect(sp(screen.getByText(/Capital em estoque/).textContent)).toBe("Capital em estoque R$ 1.000");
+    expect(sp(screen.getByText(/^Estoque/).textContent)).toBe("Estoque R$ 1.000");
+    expect(screen.getByRole("button", { name: "Entender meu lucro" }).className).toMatch(/whitespace-nowrap/);
     expect(screen.getByRole("button", { name: "Entender meu lucro" })).toBeTruthy();
     expect(screen.getByText(/^R\$ 855$/).className).toMatch(/whitespace-nowrap/); // never cut, never wraps
   });
@@ -46,6 +47,8 @@ describe("Meu negócio · compact (Rick, 29/11/2026 16:18)", () => {
     expect(v.className).toMatch(/whitespace-nowrap/);
     expect(screen.queryByText(/ a R\$ /)).toBeNull();
     expect(sp(screen.getByText(/vendidos sem custo/).textContent)).toBe("R$ 1.165 vendidos sem custo · pode ser até R$ 367 menor");
+    // costs include the estimated cost (300 + 344), the same figure the report shows, so the card adds up
+    expect(screen.getByText(/^R\$ 644$/)).toBeTruthy();
   });
 
   it("no base to estimate: Incompleto and no number", () => {
