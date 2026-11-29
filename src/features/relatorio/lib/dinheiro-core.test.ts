@@ -43,3 +43,20 @@ describe("Relatório · money card from the Financial Core (E8)", () => {
     expect(nada.linhas.find((l) => l.chave === "margem")?.valor).toBeNull();
   });
 });
+
+describe("Relatório · categories and the same profit as the Resumo (Rick, 16:55)", () => {
+  it("expenses listed by the Raio-X's categories, adding up to the expenses counted", () => {
+    const d = dinheiroCore({ ...nov, despesas_operacionais: 45.2,
+      despesas_categorias: [{ slug: "combustivel", rotulo: "Combustível", valor: 24 }, { slug: "onibus", rotulo: "Ônibus / passagem", valor: 21.2 }] }, 0);
+    const cats = d.linhas.filter((l) => l.chave.startsWith("cat:"));
+    expect(cats.map((c) => c.titulo)).toEqual(["Combustível", "Ônibus / passagem"]);
+    expect(cats.reduce((s, c) => s + (c.valor ?? 0), 0)).toBeCloseTo(45.2, 2);
+    expect(d.linhas.find((l) => l.chave === "transporte")).toBeUndefined();
+  });
+
+  it("the Relatório's profit is the Core's profit, the same number the Resumo shows for the same period", () => {
+    expect(dinheiroCore(nov, 0).lucro.valor).toBe(nov.resultados!.estimado.valor);
+    const calc = { ...nov, resultados: { ...nov.resultados!, apurado: 6000 } };
+    expect(dinheiroCore(calc, 0).lucro.valor).toBe(6000);
+  });
+});

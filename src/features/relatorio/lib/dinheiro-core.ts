@@ -37,9 +37,14 @@ export function dinheiroCore(f: FinanceiroMes, caiuSemCore: number): DinheiroCor
       { chave: "calotes", titulo: "Calotes confirmados", origem: recuperado > 0 ? `você marcou "não vai pagar" · R$ ${recuperado.toLocaleString("pt-BR")} recuperado depois` : `você marcou "não vai pagar"`, valor: perdas },
       { chave: "custos", titulo: "Custos e despesas", origem: "soma das linhas abaixo", valor: custos },
       { chave: "cmv", titulo: "Custo dos vendidos", origem: cmvEst > 0 ? `custo de cada venda + R$ ${Math.round(cmvEst).toLocaleString("pt-BR")} estimado` : "custo de cada venda", valor: custoVendidos, sub: true },
-      { chave: "transporte", titulo: "Transporte", origem: "anotado + banco, cada gasto uma vez", valor: f.despesas.transporte, sub: true },
-      { chave: "alimentacao", titulo: "Alimentação", origem: "anotado + banco, cada gasto uma vez", valor: f.despesas.alimentacao, sub: true },
-      { chave: "outros", titulo: "Outras despesas operacionais", origem: "anotado + banco, cada gasto uma vez", valor: f.despesas.outros, sub: true },
+      // expenses by the Raio-X's own categories; an older server falls back to the three groups
+      ...(f.despesas_categorias.length
+        ? f.despesas_categorias.map((c) => ({ chave: `cat:${c.slug}`, titulo: c.rotulo, origem: c.slug.startsWith("anotado_") ? "anotado por você" : "Raio-X · do corre", valor: c.valor, sub: true }))
+        : [
+            { chave: "transporte", titulo: "Transporte", origem: "anotado + banco, cada gasto uma vez", valor: f.despesas.transporte, sub: true },
+            { chave: "alimentacao", titulo: "Alimentação", origem: "anotado + banco, cada gasto uma vez", valor: f.despesas.alimentacao, sub: true },
+            { chave: "outros", titulo: "Outras despesas operacionais", origem: "anotado + banco, cada gasto uma vez", valor: f.despesas.outros, sub: true },
+          ]),
       margem,
       { chave: "compras", titulo: "Compras de mercadoria", origem: "viram estoque · não saem do lucro", valor: compras },
       { chave: "caixa", titulo: "Resultado de caixa", origem: "entrou − saiu · não é lucro", valor: r?.caixa.valor ?? null },

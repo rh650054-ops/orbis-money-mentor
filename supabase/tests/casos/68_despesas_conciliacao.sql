@@ -63,6 +63,15 @@ select pg_temp.digitar(3, '08:00', 9);
 select pg_temp.saida(3, '17:00', 9, 'transporte_app', 'corre') is not null as ok \gset
 select t.igual('D3 same value but 9 h apart: two expenses (R$ 18), never joined by value alone', pg_temp.total(3), 18);
 
+-- 4b. Rick (16:55): the automatic join never eliminates two different expenses of the same value
+select pg_temp.digitar(3, '10:00', 12);
+select pg_temp.saida(3, '12:30', 12, 'onibus', 'corre', 'VIACAO X') is not null as ok \gset
+select t.igual('D4 typed R$ 12 at 10:00 (cash) + bank bus R$ 12 at 12:30: two expenses (R$ 18 + R$ 24 that day)', pg_temp.total(3), 42);
+select t.verdade('D5 the categories are the Raio-X ones (a typed one joined to a bank ride takes the bank category)',
+  (select bool_or(c ->> 'rotulo' = 'Transporte por app') and bool_or(c ->> 'rotulo' = 'Ônibus / passagem') and bool_or(c ->> 'rotulo' = 'Transporte anotado')
+     from jsonb_array_elements(pg_temp.dia(3) -> 'por_categoria') c)
+  and (select sum((c ->> 'valor')::numeric) from jsonb_array_elements(pg_temp.dia(3) -> 'por_categoria') c) = pg_temp.total(3));
+
 -- 5. personal expenses
 select pg_temp.saida(4, '14:00', 30, 'restaurante', 'pessoal', 'PIZZARIA') as b_pizza \gset
 select t.verdade('E1 a dinner the Raio-X calls personal is not a business expense and nothing is asked',

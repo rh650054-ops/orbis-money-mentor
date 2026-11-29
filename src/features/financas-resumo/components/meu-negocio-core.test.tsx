@@ -22,13 +22,15 @@ const ver = (f: Partial<FinanceiroMes>) => render(
   </MemoryRouter>);
 
 describe("Meu negócio · compact (Rick, 29/11/2026 16:18)", () => {
-  it("shows only: profit with its seal, revenue, costs identified, operating expenses, stock and one button", () => {
+  it("shows only: profit with its seal, revenue, costs, expenses, stock and one button (Raio-X look)", () => {
     ver({});
     expect(screen.getByText("Lucro do mês")).toBeTruthy();
     expect(screen.getByText("Calculado")).toBeTruthy();
     expect(sp(screen.getByText(/^R\$ 855$/).textContent)).toBe("R$ 855");
-    for (const r of ["Faturamento", "Custos identificados", "Despesas operacionais", "Capital em estoque"]) expect(screen.getByText(r)).toBeTruthy();
+    for (const r of ["FATURAMENTO", "CUSTOS", "DESPESAS"]) expect(screen.getByText(r)).toBeTruthy(); // Raio-X labels
+    expect(sp(screen.getByText(/Capital em estoque/).textContent)).toBe("Capital em estoque R$ 1.000");
     expect(screen.getByRole("button", { name: "Entender meu lucro" })).toBeTruthy();
+    expect(screen.getByText(/^R\$ 855$/).className).toMatch(/whitespace-nowrap/); // never cut, never wraps
   });
 
   it("nothing technical or repeated: no saved-day divergence, no receivables, no daily average, no margin, no cash here", () => {

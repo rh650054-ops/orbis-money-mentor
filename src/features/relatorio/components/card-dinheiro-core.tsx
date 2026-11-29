@@ -19,7 +19,7 @@ function valorDe(l: LinhaCore) {
   if (l.faixa) return `${l.faixa[0]}% a ${l.faixa[1]}%`;
   if (l.valor == null) return "—";
   if (l.chave === "margem") return `${l.valor}%`;
-  return ["custos", "cmv", "transporte", "alimentacao", "outros", "calotes"].includes(l.chave) && l.valor > 0 ? `− ${brl(l.valor)}` : brl(l.valor);
+  return (["custos", "cmv", "transporte", "alimentacao", "outros", "calotes"].includes(l.chave) || l.chave.startsWith("cat:")) && l.valor > 0 ? `− ${brl(l.valor)}` : brl(l.valor);
 }
 
 function SubLinha({ l }: { l: LinhaCore }) {

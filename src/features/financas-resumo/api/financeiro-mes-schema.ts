@@ -26,6 +26,8 @@ export const financeiroMesSchema = z.object({
   divergencia: z.object({ dias: n, total_dias_salvos: n }),
   // E5: purchases deduplicated across Mercado, typed and bank (total = each purchase once)
   compras: z.object({ banco: n, manuais: n, total: n.optional(), registradas: n.optional() }).catch({ banco: 0, manuais: 0 }),
+  // the expenses counted, by the Raio-X's own categories (absent on an older server)
+  despesas_categorias: z.array(z.object({ slug: z.string(), rotulo: z.string(), valor: n })).catch([]).default([]),
   // E7: confirmed losses and reversals of the period (absent on an older server)
   calotes: z.object({ perdas: n, recuperado: n }).nullable().optional().catch(null),
   // E5: bank expenses waiting for the seller (not counted until confirmed) and typed totals that do not match the bank

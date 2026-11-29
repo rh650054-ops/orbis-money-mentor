@@ -1,24 +1,27 @@
-/* 4 · Meu negócio from the VANT Financial Core (29/11/2026).
-   Rick, 29/11 16:18: compact. Profit (calculated or estimated, said by the seal), revenue, costs
-   identified, operating expenses, stock, and one button to understand the profit. Everything else
-   (pending items, what is to receive, origins) lives in the details, not in the Resumo. */
+/* 4 · Meu negócio from the VANT Financial Core (Rick, 29/11/2026 16:55): compact, in the Raio-X
+   look (same card, labels and number sizes). Profit first, with its seal (Calculado / Estimado /
+   Incompleto) and always on one line; then revenue, costs and expenses; stock; one way into the
+   details ("Entender meu lucro"). Nothing to classify here. */
+import { ChevronRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { Cartao, COR, haptic } from "@/components/financas/planejar/ui";
 import type { FinanceiroMes } from "../api/financeiro-mes-schema";
-import { Atalho, Cartao, COR, reais } from "./pecas";
+import { reais } from "./pecas";
 import { manchete } from "./meu-negocio-manchete";
 
 export interface HojeProps { vendidoHoje: number; fiadoHoje: number }
 
-export function Linha({ rotulo, valor, cor = COR.texto }: { rotulo: string; valor: string; cor?: string }) {
+const inteiro = (v: number) => reais(Math.round(v));
+const SELO: Record<string, string> = { Calculado: COR.verde, Estimado: COR.ouro, Incompleto: COR.mute };
+
+function Numero({ rotulo, valor, cor }: { rotulo: string; valor: string; cor: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-2.5" style={{ borderTop: `1px solid ${COR.linha}` }}>
-      <p className="text-[14px] font-semibold" style={{ color: COR.sub }}>{rotulo}</p>
-      <p className="text-[15px] font-black tabular-nums shrink-0" style={{ color: cor }}>{valor}</p>
+    <div className="min-w-0">
+      <p className="text-[11px] font-black tracking-[.14em]" style={{ color: COR.mute }}>{rotulo}</p>
+      <p className="text-[17px] font-extrabold tabular-nums leading-tight whitespace-nowrap" style={{ color: cor }}>{valor}</p>
     </div>
   );
 }
-
-const SELO: Record<string, string> = { Calculado: COR.verde, Estimado: COR.ouro, Incompleto: COR.mute };
 
 /** What the heading says when the server has no "resultados" (older server). Exported for the tests. */
 export function leitura(f: FinanceiroMes) {
@@ -28,30 +31,36 @@ export function leitura(f: FinanceiroMes) {
   return { selo: null, nota: "com o custo de cada venda e todas as despesas" };
 }
 
-const menos = (v: number) => (v > 0 ? `− ${reais(Math.round(v))}` : reais(0));
-
 export function MeuNegocioCore({ f }: { f: FinanceiroMes; hoje?: HojeProps }) {
   const navigate = useNavigate();
   const m = manchete(f, leitura(f));
-  const cor = m.selo ? SELO[m.selo] ?? COR.ouro : COR.verde;
+  const corSelo = m.selo ? SELO[m.selo] ?? COR.ouro : COR.verde;
   return (
-    <Cartao rotulo="Meu negócio">
-      <div className="flex items-center gap-2">
-        <p className="text-[11.5px] font-black uppercase tracking-[.14em]" style={{ color: COR.sub }}>{m.titulo}</p>
+    <Cartao>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-black tracking-[.14em] uppercase" style={{ color: COR.mute }}>{m.titulo}</p>
         {m.selo && (
-          <span className="text-[10.5px] font-black uppercase tracking-[.12em] rounded-full px-2 py-0.5"
-            style={{ color: cor, border: `1px solid ${cor}` }}>{m.selo}</span>
+          <span className="text-[10.5px] font-black uppercase tracking-[.12em] rounded-full px-2 py-0.5 shrink-0"
+            style={{ color: corSelo, background: `${corSelo}1f` }}>{m.selo}</span>
         )}
       </div>
-      <p className="text-[30px] font-black tabular-nums leading-none tracking-tight mt-2.5 whitespace-nowrap" style={{ color: m.cor }}>{m.texto}</p>
-      <p className="text-[12.5px] mt-1.5" style={{ color: COR.mute }}>{m.nota}</p>
-      <div className="mt-3">
-        <Linha rotulo="Faturamento" valor={reais(Math.round(f.faturamento))} />
-        <Linha rotulo="Custos identificados" valor={menos(f.cmv)} cor={f.cmv > 0 ? COR.vermelho : COR.texto} />
-        <Linha rotulo="Despesas operacionais" valor={menos(f.despesas_operacionais)} cor={f.despesas_operacionais > 0 ? COR.vermelho : COR.texto} />
-        <Linha rotulo="Capital em estoque" valor={reais(Math.round(f.estoque))} />
+      <p className="mt-1.5 font-black tabular-nums leading-none tracking-tight whitespace-nowrap text-[30px]" style={{ color: m.cor }}>{m.texto}</p>
+      <p className="text-[12.5px] mt-1.5 truncate" style={{ color: COR.mute }}>{m.nota}</p>
+      <div className="grid grid-cols-3 gap-3 mt-4 pt-3 border-t" style={{ borderColor: "rgba(255,255,255,.06)" }}>
+        <Numero rotulo="FATURAMENTO" valor={inteiro(f.faturamento)} cor={COR.texto} />
+        <Numero rotulo="CUSTOS" valor={inteiro(f.cmv)} cor={f.cmv > 0 ? COR.coral : COR.texto} />
+        <Numero rotulo="DESPESAS" valor={inteiro(f.despesas_operacionais)} cor={f.despesas_operacionais > 0 ? COR.coral : COR.texto} />
       </div>
-      <Atalho onClick={() => navigate("/insights?periodo=mes")}>Entender meu lucro</Atalho>
+      <div className="flex items-center justify-between gap-2 mt-3 pt-1 border-t" style={{ borderColor: "rgba(255,255,255,.06)" }}>
+        <span className="text-[12.5px] pt-2" style={{ color: COR.mute }}>
+          Capital em estoque <b className="font-bold tabular-nums" style={{ color: COR.sub }}>{inteiro(f.estoque)}</b>
+        </span>
+        <button type="button" onClick={() => { haptic(); navigate("/insights?periodo=mes"); }}
+          className="group min-h-11 px-2 -mr-2 rounded-[12px] inline-flex items-center gap-0.5 text-[14px] font-extrabold active:bg-white/[.05]"
+          style={{ color: COR.ouro }}>
+          Entender meu lucro <ChevronRight className="w-4 h-4 transition-transform duration-100 group-active:translate-x-0.5" strokeWidth={2.6} />
+        </button>
+      </div>
     </Cartao>
   );
 }
