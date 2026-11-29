@@ -4,6 +4,7 @@
 import { useNavigate } from "react-router-dom";
 import type { FinanceiroMes } from "../api/financeiro-mes-schema";
 import { AnelMargem, Atalho, Cartao, COR, Divisor, reais, Titulo, Valor } from "./pecas";
+import { manchete } from "./meu-negocio-manchete";
 
 export interface HojeProps { vendidoHoje: number; fiadoHoje: number }
 
@@ -37,10 +38,8 @@ export function leitura(f: FinanceiroMes) {
 
 export function MeuNegocioCore({ f, hoje }: { f: FinanceiroMes; hoje: HojeProps }) {
   const navigate = useNavigate();
-  const { selo, nota } = leitura(f);
-  const semCusto = f.status === "sem_custos";
-  const parcial = f.status === "incompleto" || (f.status === "completo" && f.despesas_pendentes.n > 0); // 29/11 (Rick): never shown as a profit actually measured
-  const prejuizo = !semCusto && f.lucro_operacional < 0;
+  const m = manchete(f, leitura(f)); // E6: measured, estimated or unknown, never mixed
+  const caixa = f.resultados?.caixa;
   const media = f.dias_com_venda > 0 ? f.lucro_operacional / f.dias_com_venda : 0;
   const convite = f.produtos.ativos === 0 ? "Cadastrar meus produtos e o custo"
     : f.produtos.com_custo < f.produtos.ativos || f.sem_custo.produto_sem_custo > 0 ? "Informar o custo dos produtos" : null;
@@ -51,13 +50,10 @@ export function MeuNegocioCore({ f, hoje }: { f: FinanceiroMes; hoje: HojeProps 
     <Cartao rotulo="Meu negócio">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <Titulo>{parcial ? "Lucro ainda não apurado" : prejuizo ? "Prejuízo operacional" : "Lucro operacional"}</Titulo>
-          <p className="text-[30px] font-black tabular-nums leading-none tracking-tight mt-2.5 truncate"
-            style={{ color: semCusto ? COR.mute : parcial ? COR.sub : prejuizo ? COR.vermelho : f.lucro_operacional > 0 ? COR.verde : COR.texto }}>
-            {semCusto ? "—" : parcial ? `até ${reais(f.lucro_operacional)}` : prejuizo ? `− ${reais(Math.abs(f.lucro_operacional))}` : reais(f.lucro_operacional)}
-          </p>
-          {selo && <Selo texto={selo} />}
-          <p className="text-[12.5px] mt-2" style={{ color: COR.mute }}>{nota}</p>
+          <Titulo>{m.titulo}</Titulo>
+          <p className="text-[30px] font-black tabular-nums leading-none tracking-tight mt-2.5 truncate" style={{ color: m.cor }}>{m.texto}</p>
+          {m.selo && <Selo texto={m.selo} />}
+          <p className="text-[12.5px] mt-2" style={{ color: COR.mute }}>{m.nota}</p>
         </div>
         {f.margem != null && <AnelMargem pct={f.margem} cor={f.margem >= 50 ? COR.verde : COR.ouro} />}
       </div>
@@ -75,9 +71,14 @@ export function MeuNegocioCore({ f, hoje }: { f: FinanceiroMes; hoje: HojeProps 
       {convite && <Atalho onClick={() => navigate(f.produtos.ativos === 0 ? "/products/novo" : "/products")}>{convite}</Atalho>}
       <div className="mt-4 -mb-3">
         <Linha rotulo="Capital em estoque" valor={reais(f.estoque)} sub="produtos e insumos pelo custo" />
+        {caixa && (
+          <Linha rotulo="Resultado de caixa" valor={`${caixa.valor < 0 ? "− " : ""}${reais(Math.abs(caixa.valor))}`}
+            sub={`recebido ${reais(caixa.recebido)} − despesas ${reais(caixa.despesas)} − compras ${reais(caixa.compras)}${caixa.pendente > 0 ? ` · ${reais(caixa.pendente)} a conferir` : ""}`}
+            cor={caixa.valor < 0 ? COR.vermelho : COR.texto} />
+        )}
         <Linha rotulo="A receber" valor={reais(f.a_receber)} sub="vendido que ainda não caiu" cor={f.a_receber > 0 ? "#F2B43A" : COR.texto} />
         <Linha rotulo="Vendido hoje" valor={reais(hoje.vendidoHoje)} />
-        {f.status === "completo" && <Linha rotulo="Média diária" valor={reais(media)} sub="de lucro operacional por dia com venda" />}
+        {(f.resultados ? f.resultados.apurado != null : f.status === "completo") && <Linha rotulo="Média diária" valor={reais(media)} sub="de lucro operacional por dia com venda" />}
         {hoje.fiadoHoje > 0 && <Linha rotulo="Fiado hoje" valor={reais(hoje.fiadoHoje)} cor="#F2B43A" sub="entra no caixa quando cair" />}
         {f.divergencia.dias > 0 && (
           <Linha rotulo="Dias salvos" valor={reais(f.divergencia.total_dias_salvos)}
