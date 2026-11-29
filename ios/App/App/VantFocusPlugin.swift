@@ -2,6 +2,7 @@ import Capacitor
 import Foundation
 import SwiftUI
 import UIKit
+import UserNotifications
 import FamilyControls
 
 /// VANT Focus bridge (iPhone, base of 29/11/2026). Primitives only: what the seller sees and when the
@@ -61,6 +62,8 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
         guard #available(iOS 16.0, *) else { call.resolve(["disponivel": false]); return }
         Task { @MainActor in
             do { try await AuthorizationCenter.shared.requestAuthorization(for: .individual) } catch { /* denied or cancelled: the status says it */ }
+            // the shield's "ask for access" button reaches the seller through a notification
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
             call.resolve(Self.retrato())
         }
     }

@@ -17,7 +17,10 @@ public final class FocoArmazem {
     public static void salvarPacotes(Context c, Set<String> s) { p(c).edit().putStringSet("pacotes", new HashSet<>(s)).apply(); }
 
     public static boolean ativo(Context c) { return p(c).getBoolean("ativo", false); }
-    public static void ativo(Context c, boolean v) { p(c).edit().putBoolean("ativo", v).apply(); }
+    public static void ativo(Context c, boolean v) { p(c).edit().putBoolean("ativo", v).putLong("ativoDesde", v ? System.currentTimeMillis() : 0L).apply(); }
+
+    /** a session never blocks longer than this, even if the app never said the DEFCON ended */
+    public static final long DURACAO_MAXIMA_MS = 16L * 60 * 60 * 1000;
 
     /** end of the temporary access in ms, 0 = none */
     public static long liberadoAte(Context c) { return p(c).getLong("liberadoAte", 0L); }
@@ -28,6 +31,8 @@ public final class FocoArmazem {
 
     /** true when the chosen apps must be blocked now; an access that ended is closed here */
     public static boolean deveBloquear(Context c, long agora) {
+        long desde = p(c).getLong("ativoDesde", 0L);
+        if (ativo(c) && desde > 0 && agora - desde > DURACAO_MAXIMA_MS) { ativo(c, false); liberadoAte(c, 0L); }
         long ate = liberadoAte(c);
         if (ate > 0 && ate <= agora) liberadoAte(c, 0L);
         return ativo(c) && liberadoAte(c) == 0L;

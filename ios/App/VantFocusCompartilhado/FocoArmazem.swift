@@ -22,6 +22,7 @@ public enum FocoArmazem {
     private enum Chave {
         static let selecao = "focus.selecao"
         static let ativo = "focus.ativo"
+        static let ativoDesde = "focus.ativoDesde"
         static let liberadoAte = "focus.liberadoAte"
         static let pedidoAcesso = "focus.pedidoAcesso"
         static let eventos = "focus.eventos"
@@ -44,8 +45,15 @@ public enum FocoArmazem {
 
     public static var ativo: Bool {
         get { padroes?.bool(forKey: Chave.ativo) ?? false }
-        set { padroes?.set(newValue, forKey: Chave.ativo) }
+        set {
+            padroes?.set(newValue, forKey: Chave.ativo)
+            if newValue { padroes?.set(Date(), forKey: Chave.ativoDesde) } else { padroes?.removeObject(forKey: Chave.ativoDesde) }
+        }
     }
+
+    /// A session never blocks for more than this, even if the app never told it the DEFCON ended
+    /// (phone off, app deleted from memory): the seller is never locked out of his phone.
+    public static let duracaoMaxima: TimeInterval = 16 * 60 * 60
 
     public static var liberadoAte: Date? {
         get { padroes?.object(forKey: Chave.liberadoAte) as? Date }
@@ -60,6 +68,10 @@ public enum FocoArmazem {
 
     /// The rule above. Idempotent: any part of the app or any extension may call it at any time.
     public static func reavaliar(agora: Date = Date()) {
+        if ativo, let desde = padroes?.object(forKey: Chave.ativoDesde) as? Date, agora != .distantFuture,
+           agora.timeIntervalSince(desde) > duracaoMaxima {
+            ativo = false; liberadoAte = nil; registrar("expirou")
+        }
         if let ate = liberadoAte, ate <= agora { liberadoAte = nil; registrar("rebloqueio") }
         if ativo && liberadoAte == nil { aplicarEscudo() } else { loja.clearAllSettings() }
     }

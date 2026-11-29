@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { limparModelo } from "./modelo-cobranca";
 import { emitMissionEvent } from "@/shared/lib/missionEvents";
@@ -58,6 +59,8 @@ interface DefconRunningProps {
   x1Live?: X1LiveState;
   /** ticket médio dele (meta do dia): mostra a meta da hora em quantidade de vendas */
   ticket?: number | null;
+  /** VANT Focus pill (29/11/2026), under the mission */
+  foco?: ReactNode;
 }
 
 export function DefconRunning({
@@ -84,6 +87,7 @@ export function DefconRunning({
   sessionSales = [],
   onDeleteSale,
   onboardingMode,
+  foco,
   onTreinoCusto,
   quickSaleValue,
   x1Live,
@@ -635,6 +639,7 @@ export function DefconRunning({
             <DefconX1Live x1={x1Live} />
           </div>
         )}
+        {foco && <div className="mt-2 flex justify-center">{foco}</div>}
       </div>
 
       {/* Main content */}

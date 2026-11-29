@@ -1,0 +1,28 @@
+/* VANT Focus follows the DEFCON (like VANT Quick mirrors it): the chosen apps are blocked while a
+   session is on (blocks and pauses) and released when it ends, unless the seller switched the blocker
+   off or used the emergency exit in this session. Off in the practice run. Never blocks the DEFCON. */
+import { useEffect, useRef } from "react";
+import { useAcaoFoco, useEstadoFoco } from "../api/use-foco";
+import { decidir } from "../lib/regras";
+import { focoLigado, lerSessao } from "../lib/sessao";
+
+export interface DefconParaFoco { loading: boolean; phase: string; sessionId?: string | null }
+
+export function useFocoDefcon(conta: string | null, d: DefconParaFoco) {
+  const estado = useEstadoFoco();
+  const acao = useAcaoFoco();
+  const enviando = useRef(false);
+  const ultima = useRef<{ fazer: string; t: number } | null>(null);
+  const fazer = decidir({
+    fase: d.phase, carregando: !conta || d.loading || estado.isLoading,
+    estado: estado.data, ligado: focoLigado(conta), emergencia: lerSessao(d.sessionId).emergencia,
+  });
+  useEffect(() => {
+    if (!fazer || enviando.current) return;
+    // a native refusal leaves the state as it was: try the same thing again only after 30 s
+    if (ultima.current?.fazer === fazer && Date.now() - ultima.current.t < 30_000) return;
+    ultima.current = { fazer, t: Date.now() };
+    enviando.current = true;
+    acao.mutate(fazer === "iniciar" ? { tipo: "iniciar" } : { tipo: "encerrar", motivo: "fim" }, { onSettled: () => { enviando.current = false; } });
+  }, [fazer, acao]);
+}
