@@ -23,7 +23,15 @@ select public.estoque_fotografar(t.dia(0)) >= 2 as ok \gset
 select t.verdade('B1 idempotent: running again the same day refreshes that day (one row, new value 40)',
   (select count(*) = 1 and max(valor_produtos) = 40 from public.estoque_fotos where user_id = pg_temp.u('a') and dia = t.dia(0)));
 select t.igual('B2 no past day is invented', (select count(*) from public.estoque_fotos where dia < t.dia(0))::numeric, 0);
-select t.verdade('C1 each account reads only its own photos', t.linhas_como('authenticated', pg_temp.u('b'), 'select * from public.estoque_fotos') = 1);
+select public.estoque_fotografar() >= 1 as ok \gset
+select t.verdade('B3 by default the photo is of YESTERDAY (taken at 04:40, after vendors working past midnight)',
+  exists (select 1 from public.estoque_fotos where dia = t.dia(1)));
+insert into public.compras_mercadoria (user_id, item_tipo, product_id, quantidade, total_pago, lancar_custo_dia)
+select pg_temp.u('b'), 'produto', id, 5, 10, false from public.products where user_id = pg_temp.u('b') limit 1;
+select public.estoque_fotografar() >= 1 as ok \gset
+select t.verdade('B4 something of the next day before the photo: marked parcial and counted',
+  (select qualidade = 'parcial' and movimentos_dia_seguinte >= 1 from public.estoque_fotos where user_id = pg_temp.u('b') and dia = t.dia(1)));
+select t.verdade('C1 each account reads only its own photos', t.linhas_como('authenticated', pg_temp.u('b'), 'select * from public.estoque_fotos') = (select count(*) from public.estoque_fotos where user_id = pg_temp.u('b')) and (select count(*) from public.estoque_fotos where user_id <> pg_temp.u('b')) > 0);
 select t.verdade('C2 the app cannot take photos', t.erro('select public.estoque_fotografar()', 'authenticated', pg_temp.u('a')) like '42501|%');
 delete from auth.users where id = pg_temp.u('b');
 select t.igual('C3 deleting the account deletes its photos', (select count(*) from public.estoque_fotos where user_id = pg_temp.u('b'))::numeric, 0);
