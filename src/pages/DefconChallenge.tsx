@@ -1,4 +1,5 @@
 import { useVantQuickDefcon } from "@/features/vant-quick";
+import { FocoAoVivo, FocoLinhaInicio, jornadaFoco, useFocoDefcon } from "@/features/vant-focus";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getBrazilDate } from "@/shared/lib/date-utils";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -41,6 +42,8 @@ export default function DefconChallenge() {
   // VANT Quick (iPhone): widget taps run through THIS instance's own sale/approach code; the session
   // is mirrored to the widget and the Live Activity. Off in the practice run.
   useVantQuickDefcon(treino ? null : user?.id ?? null, realDefcon);
+  // VANT Focus (29/11/2026): the chosen apps are blocked while the DEFCON runs. Off in the practice run.
+  useFocoDefcon(treino ? null : user?.id ?? null, realDefcon);
   const onbDefcon = useDefconOnboarding(user?.id);
   const defcon: any = treino ? onbDefcon : realDefcon;
   // Treino guiado: quando o tour termina (ou o usuário ENCERRA no treino), mostra o
@@ -252,6 +255,7 @@ export default function DefconChallenge() {
           onExit={handleExit}
           onboardingMode={treino}
           primeiroDia={primeiroDia && !treino}
+          extra={treino ? undefined : <FocoLinhaInicio conta={user.id} />}
         />
       );
 
@@ -285,6 +289,7 @@ export default function DefconChallenge() {
           quickSaleValue={defcon.quickSaleValue}
           x1Live={treino ? undefined : x1Live}
           ticket={metaDoDia?.ticket ?? null}
+          foco={treino ? undefined : <FocoAoVivo sessao={jornadaFoco(user.id, defcon.sessionDate, getBrazilDate())} />}
         />
       );
 
