@@ -152,7 +152,6 @@
 			children = (
 				A7C0DE00000000000000000E /* VantQuick.appex */,
 				504EC3041FED79650016851F /* App.app */,
-				F0C05E000000000000000103 /* VantFocusPlugin.swift */,
 				F0C05E00000000000000010A /* VantFocusMonitor.appex */,
 				F0C05E00000000000000011B /* VantFocusEscudo.appex */,
 				F0C05E00000000000000012B /* VantFocusAcao.appex */,
@@ -176,6 +175,7 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				F0C05E000000000000000103 /* VantFocusPlugin.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -409,11 +409,6 @@
 				4A1C0DE12E9A000100A1B2C3 /* PrivacyInfo.xcprivacy in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
-				F0C05E000000000000000104 /* VantFocusPlugin.swift in Sources */,
-				F0C05E000000000000000105 /* FocoArmazem.swift in Sources */,
-				F0C05E000000000000000114 /* VantFocusMonitor.appex in Embed Foundation Extensions */,
-				F0C05E000000000000000124 /* VantFocusEscudo.appex in Embed Foundation Extensions */,
-				F0C05E000000000000000135 /* VantFocusAcao.appex in Embed Foundation Extensions */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -461,6 +456,8 @@
 				A7C0DE00000000000000000F /* VantQuickPlugin.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
+				F0C05E000000000000000104 /* VantFocusPlugin.swift in Sources */,
+				F0C05E000000000000000105 /* FocoArmazem.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -536,6 +533,9 @@
 			dstSubfolderSpec = 13;
 			files = (
 				A7C0DE00000000000000001C /* VantQuick.appex in Embed Foundation Extensions */,
+				F0C05E000000000000000114 /* VantFocusMonitor.appex in Embed Foundation Extensions */,
+				F0C05E000000000000000124 /* VantFocusEscudo.appex in Embed Foundation Extensions */,
+				F0C05E000000000000000135 /* VantFocusAcao.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
