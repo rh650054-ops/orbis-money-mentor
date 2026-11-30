@@ -25,6 +25,12 @@ export const fechamentoCustosSchema = z.object({
   custo_manual: nn,
   gasto_mercadoria: nn,
   total: n,
+  // 30/11 (revisão): one method per day, whether every sale has a known cost, and the day's seal
+  vendas_produto_sem_custo: n.optional().default(0),
+  metodo: z.enum(["quantidade", "custo_manual", "gasto_mercadoria"]).nullable().optional().transform((v) => v ?? null),
+  todos_informados: z.boolean().optional().default(false),
+  coberto: z.boolean().optional().default(false),
+  selo: z.enum(["calculado", "estimado", "incompleto"]).optional().default("incompleto"),
 });
 
 export type ItemCusto = z.infer<typeof itemCustoSchema>;

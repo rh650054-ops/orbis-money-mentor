@@ -25,6 +25,12 @@
 --     "incompleto" (never 100% margin); a period estimated only by the purchases of merchandise of a
 --     seller without automatic cost is "estimado". The E6 layer no longer estimates the missing
 --     cost by the margin of other sales (unknown stays unknown).
+--     Review of 30/11 15:05 (Rick, PR #420): a day is covered only when EVERY Carga item is answered
+--     (or, without a Carga, the seller says those were all the products) and every completed unit has a
+--     known cost; one method per day (quantities, manual cost or merchandise), never two; merchandise
+--     is refused as an estimate on a day with automatic cost; a cost from the recipe forecast, without
+--     production control, makes the result "estimado" (product_sales_log.custo_tipo).
+--  Emptying the gate turns all of this off for the account and keeps every row it wrote.
 --  7. vant_sobrar_mes (Missão Lucro): released accounts show the core result of the month; an
 --     incomplete month shows no profit (null) instead of a 100% margin.
 --  8. The profile trigger that released every new sign-up (20261129280000) is dropped, as the
@@ -214,8 +220,11 @@ revoke all on function public.compra_impacto(timestamptz) from public, anon;
 grant execute on function public.compra_impacto(timestamptz) to authenticated;
 
 -- ------------------------------------------------------------------ 4) the cost a sale freezes
--- the cost that applies to a product NOW: the finished stock's cost when the product has a real
--- stock history (production or purchase), else its planned cost
+-- the cost that applies to a product NOW and where it comes from:
+--   estoque  the finished stock's cost, when the product has a real stock history (production or purchase)
+--   receita  the planned cost of the recipe, without production control: an ESTIMATE
+--   revenda  the price paid for a ready product
+--   manual   the cost the seller typed
 create or replace function public.custo_aplicavel(p_produto uuid) returns numeric
 language sql stable security definer set search_path to 'public' as $$
   select case when coalesce(p.controla_estoque, true) and coalesce(p.custo_estoque, 0) > 0
@@ -223,7 +232,18 @@ language sql stable security definer set search_path to 'public' as $$
               then p.custo_estoque else p.cost end
     from public.products p where p.id = p_produto
 $$;
-revoke all on function public.custo_aplicavel(uuid) from public, anon, authenticated;
+create or replace function public.custo_aplicavel_tipo(p_produto uuid) returns text
+language sql stable security definer set search_path to 'public' as $$
+  select case when coalesce(p.controla_estoque, true) and coalesce(p.custo_estoque, 0) > 0
+                   and coalesce(p.custo_estoque_origem, 'inicial_estimado') <> 'inicial_estimado' then 'estoque'
+              when p.custo_origem in ('receita', 'revenda', 'manual') then p.custo_origem
+              when exists (select 1 from public.product_recipes r where r.product_id = p.id) then 'receita'
+              else 'manual' end
+    from public.products p where p.id = p_produto
+$$;
+revoke all on function public.custo_aplicavel(uuid), public.custo_aplicavel_tipo(uuid) from public, anon, authenticated;
+
+alter table public.product_sales_log add column if not exists custo_tipo text;
 
 create or replace function public.custo_da_venda_pelo_estoque() returns trigger
 language plpgsql security definer set search_path to 'public' as $$
@@ -232,18 +252,25 @@ begin
   if not public.financeiro_core_liberada(new.user_id) then return new; end if;
   v := public.custo_aplicavel(new.product_id);
   if coalesce(v, 0) > 0 then new.unit_cost := v; end if;
+  new.custo_tipo := public.custo_aplicavel_tipo(new.product_id);
   return new;
 end $$;
 revoke all on function public.custo_da_venda_pelo_estoque() from public, anon, authenticated;
 
 -- ------------------------------------------------------------------ 5) the DEFCON close
+-- One way to complete the missing cost per day, never two at once (no overlap):
+--   cmv_produto       quantities: "Quantas sobraram?" (Carga do dia) or "Quantas vendeu?" (+ 'cobertura')
+--   custo_manual      the cost of what was sold without a known cost
+--   gasto_mercadoria  the merchandise bought, as an estimate
+-- Choosing one method removes the rows of the other two for that day (the seller's explicit choice,
+-- on the same screen); the cost the sales registered by product is never touched.
 create table if not exists public.fechamento_custos (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null,
   dia date not null,
-  tipo text not null check (tipo in ('cmv_produto', 'custo_manual', 'gasto_mercadoria')),
+  tipo text not null check (tipo in ('cmv_produto', 'custo_manual', 'gasto_mercadoria', 'cobertura')),
   product_id uuid,
-  chave text not null,                -- product id, or '-' for the day's manual lines
+  chave text not null,                -- product id, or '-' for the day's lines
   levou numeric,                      -- Carga do dia, when there is one
   sobraram numeric,
   perdas numeric not null default 0,  -- lost or given away: not sold, not in the CMV
@@ -251,6 +278,7 @@ create table if not exists public.fechamento_custos (
   vendidas_com_produto numeric,       -- already in the CMV by the sale itself
   quantidade numeric not null default 0, -- the complement: vendidas - vendidas_com_produto
   unit_cost numeric,                  -- frozen when first saved
+  custo_tipo text,                    -- estoque | receita | revenda | manual, frozen with the cost
   valor numeric not null default 0,
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now(),
@@ -276,15 +304,64 @@ language sql stable security definer set search_path to 'public' as $$
 $$;
 revoke all on function public.fechamento_vendas_do_dia(uuid, date) from public, anon, authenticated;
 
+-- how one day stands: what was sold without a known cost, and whether the close covers it.
+-- Covered = every Carga item answered (or, without a Carga, the seller said those were all the
+-- products), at least one unit completed, every completed unit with a known cost; or a manual
+-- cost; or (estimate) the merchandise bought. A product sold by product with no cost is only
+-- covered by a manual cost.
+create or replace function public.fechamento_cobertura_dia(p_user uuid, p_dia date)
+returns table (sem_valor numeric, sem_prod numeric, coberto boolean, estimado boolean, metodo text, gasto numeric,
+               receita boolean, cmv_fechamento numeric, manual numeric)
+language plpgsql stable security definer set search_path to 'public' as $$
+declare v_n_carga int; v_n_conf int; v_q numeric; v_desc boolean; v_rec boolean; v_todos boolean;
+begin
+  select coalesce(sum(v.amount) filter (where v.product_id is null), 0),
+         coalesce(sum(v.amount) filter (where v.product_id is not null and not exists (
+           select 1 from public.product_sales_log l where l.defcon_sale_id = v.sale_id and coalesce(l.unit_cost, 0) > 0)), 0),
+         coalesce(bool_or(exists (select 1 from public.product_sales_log l where l.defcon_sale_id = v.sale_id and l.custo_tipo = 'receita')), false)
+    into sem_valor, sem_prod, receita
+    from public.fechamento_vendas_do_dia(p_user, p_dia) v;
+  select count(*) into v_n_carga from public.defcon_daily_loadout d
+   where d.user_id = p_user and d.date = p_dia and coalesce(d.qty_initial, 0) > 0;
+  select count(*) filter (where f.levou is not null), coalesce(sum(f.quantidade), 0),
+         coalesce(bool_or(f.quantidade > 0 and coalesce(f.unit_cost, 0) <= 0), false),
+         coalesce(bool_or(f.quantidade > 0 and f.custo_tipo = 'receita'), false),
+         coalesce(round(sum(f.valor), 2), 0)
+    into v_n_conf, v_q, v_desc, v_rec, cmv_fechamento
+    from public.fechamento_custos f where f.user_id = p_user and f.dia = p_dia and f.tipo = 'cmv_produto';
+  v_todos := exists (select 1 from public.fechamento_custos f where f.user_id = p_user and f.dia = p_dia and f.tipo = 'cobertura');
+  select f.valor into manual from public.fechamento_custos f where f.user_id = p_user and f.dia = p_dia and f.tipo = 'custo_manual';
+  select f.valor into gasto from public.fechamento_custos f where f.user_id = p_user and f.dia = p_dia and f.tipo = 'gasto_mercadoria';
+  metodo := case when manual is not null then 'custo_manual' when gasto is not null then 'gasto_mercadoria'
+                 when v_q > 0 or v_n_conf > 0 or v_todos then 'quantidade' end;
+  receita := receita or v_rec;
+  estimado := false;
+  if sem_valor = 0 and sem_prod = 0 then
+    coberto := true;
+  elsif manual is not null then
+    coberto := true;
+  elsif sem_prod = 0 and v_q > 0 and not v_desc
+        and ((v_n_carga > 0 and v_n_conf >= v_n_carga) or (v_n_carga = 0 and v_todos)) then
+    coberto := true;
+  elsif gasto is not null then
+    coberto := true; estimado := true;
+  else
+    coberto := false;
+  end if;
+  return next;
+end $$;
+revoke all on function public.fechamento_cobertura_dia(uuid, date) from public, anon, authenticated;
+
 create or replace function public.fechamento_custos_estado(p_user uuid, p_dia date) returns jsonb
 language plpgsql stable security definer set search_path to 'public' as $$
-declare v_itens jsonb; v_sem_qtd int; v_sem_valor numeric; v_cmv numeric; v_manual numeric; v_gasto numeric; v_fech numeric;
+declare v_itens jsonb; v_sem_qtd int; v_sem_valor numeric; v_cmv numeric; c record;
 begin
   select count(*) filter (where v.product_id is null), coalesce(round(sum(v.amount) filter (where v.product_id is null), 2), 0)
     into v_sem_qtd, v_sem_valor from public.fechamento_vendas_do_dia(p_user, p_dia) v;
   select coalesce(round(sum(l.unit_cost * l.quantity), 2), 0) into v_cmv
     from public.product_sales_log l where l.defcon_sale_id in (select sale_id from public.fechamento_vendas_do_dia(p_user, p_dia))
      and coalesce(l.unit_cost, 0) > 0;
+  select * into c from public.fechamento_cobertura_dia(p_user, p_dia);
   -- one line per product of the Carga do dia, plus the products already confirmed without a Carga
   with com as (
     select l.product_id, sum(l.quantity) as q from public.product_sales_log l
@@ -296,31 +373,33 @@ begin
   ids as (select product_id from carga union select product_id from conf
           union select p.id from public.products p where p.user_id = p_user and coalesce(p.is_active, true) and not exists (select 1 from carga))
   select coalesce(jsonb_agg(jsonb_build_object(
-           'product_id', ids.product_id, 'nome', coalesce(c.product_name, p.name),
-           'levou', c.qty_initial, 'vendidas_com_produto', coalesce(com.q, 0),
+           'product_id', ids.product_id, 'nome', coalesce(c2.product_name, p.name),
+           'levou', c2.qty_initial, 'vendidas_com_produto', coalesce(com.q, 0),
            'custo_unitario', coalesce(conf.unit_cost, public.custo_aplicavel(ids.product_id)),
-           'origem_custo', case when public.custo_aplicavel(ids.product_id) is distinct from p.cost then 'estoque' else coalesce(p.custo_origem, 'manual') end,
+           'origem_custo', coalesce(conf.custo_tipo, public.custo_aplicavel_tipo(ids.product_id)),
            'confirmado', case when conf.id is not null then jsonb_build_object('sobraram', conf.sobraram, 'perdas', conf.perdas,
                               'vendidas', conf.vendidas, 'complemento', conf.quantidade, 'valor', conf.valor) end)
-           order by coalesce(c.product_name, p.name)), '[]'::jsonb)
+           order by coalesce(c2.product_name, p.name)), '[]'::jsonb)
     into v_itens
-    from ids left join carga c on c.product_id = ids.product_id left join com on com.product_id = ids.product_id
+    from ids left join carga c2 on c2.product_id = ids.product_id left join com on com.product_id = ids.product_id
     left join conf on conf.product_id = ids.product_id join public.products p on p.id = ids.product_id;
-  select coalesce(sum(valor) filter (where tipo = 'cmv_produto'), 0), sum(valor) filter (where tipo = 'custo_manual'),
-         sum(valor) filter (where tipo = 'gasto_mercadoria')
-    into v_fech, v_manual, v_gasto from public.fechamento_custos where user_id = p_user and dia = p_dia;
   return jsonb_build_object(
     'dia', p_dia,
     'cmv_vendas', v_cmv,
-    'cmv_fechamento', round(v_fech, 2),
+    'cmv_fechamento', c.cmv_fechamento,
     'vendas_sem_produto', jsonb_build_object('n', v_sem_qtd, 'valor', v_sem_valor),
-    -- everything sold today was registered by product: nothing to ask
-    'precisa_perguntar', v_sem_qtd > 0,
+    'vendas_produto_sem_custo', round(c.sem_prod, 2),
+    -- everything sold today has a cost: nothing to ask
+    'precisa_perguntar', (c.sem_valor > 0 or c.sem_prod > 0),
     'tem_carga', exists (select 1 from public.defcon_daily_loadout d where d.user_id = p_user and d.date = p_dia and coalesce(d.qty_initial, 0) > 0),
     'itens', v_itens,
-    'custo_manual', v_manual,
-    'gasto_mercadoria', v_gasto,
-    'total', round(v_cmv + v_fech + coalesce(v_manual, 0) + coalesce(v_gasto, 0), 2));
+    'metodo', c.metodo,
+    'todos_informados', exists (select 1 from public.fechamento_custos f where f.user_id = p_user and f.dia = p_dia and f.tipo = 'cobertura'),
+    'custo_manual', c.manual,
+    'gasto_mercadoria', c.gasto,
+    'coberto', c.coberto,
+    'selo', case when not c.coberto then 'incompleto' when c.estimado or c.receita then 'estimado' else 'calculado' end,
+    'total', round(v_cmv + c.cmv_fechamento + coalesce(c.manual, 0) + coalesce(c.gasto, 0), 2));
 end $$;
 revoke all on function public.fechamento_custos_estado(uuid, date) from public, anon, authenticated;
 
@@ -334,137 +413,137 @@ end $$;
 revoke all on function public.fechamento_custos_do_dia(date) from public, anon;
 grant execute on function public.fechamento_custos_do_dia(date) to authenticated;
 
+-- p_metodo: 'quantidade' | 'custo_manual' | 'gasto_mercadoria' (one per day; the others of that day are removed).
 -- p_itens: [{product_id, sobraram, perdas}] for a Carga item, or [{product_id, vendidas}] without one.
--- p_custo_manual / p_gasto_mercadoria: null keeps what is saved, 0 removes it.
-create or replace function public.fechamento_custos_salvar(p_dia date, p_itens jsonb default '[]'::jsonb,
-  p_custo_manual numeric default null, p_gasto_mercadoria numeric default null) returns jsonb
+-- p_todos: without a Carga, "esses foram todos os produtos que vendi hoje".
+-- p_valor: the manual cost or the merchandise bought (0 removes it).
+drop function if exists public.fechamento_custos_salvar(date, jsonb, numeric, numeric);
+create or replace function public.fechamento_custos_salvar(p_dia date, p_metodo text, p_itens jsonb default '[]'::jsonb,
+  p_todos boolean default false, p_valor numeric default null) returns jsonb
 language plpgsql security definer set search_path to 'public' as $$
 declare u uuid := auth.uid(); it jsonb; v_prod uuid; v_levou numeric; v_sobr numeric; v_perd numeric; v_vend numeric;
-        v_com numeric; v_q numeric; v_unit numeric;
+        v_com numeric; v_q numeric; v_unit numeric; v_tipo text;
 begin
   if u is null then raise exception 'sem_login'; end if;
   if not public.financeiro_core_liberada(u) then return null; end if;
   if p_dia is null or p_dia > (now() at time zone 'America/Sao_Paulo')::date + 1 then raise exception 'dia_invalido'; end if;
-  for it in select * from jsonb_array_elements(coalesce(p_itens, '[]'::jsonb)) loop
-    v_prod := (it ->> 'product_id')::uuid;
-    if not exists (select 1 from public.products p where p.id = v_prod and p.user_id = u) then raise exception 'produto_invalido'; end if;
-    select d.qty_initial into v_levou from public.defcon_daily_loadout d
-     where d.user_id = u and d.date = p_dia and d.product_id = v_prod and coalesce(d.qty_initial, 0) > 0;
-    v_perd := greatest(coalesce((it ->> 'perdas')::numeric, 0), 0);
-    if v_levou is not null then
-      v_sobr := greatest(coalesce((it ->> 'sobraram')::numeric, 0), 0);
-      if v_sobr + v_perd > v_levou then raise exception 'sobrou_mais_que_levou'; end if;
-      v_vend := v_levou - v_sobr - v_perd;
-    else
-      v_sobr := null;
-      v_vend := greatest(coalesce((it ->> 'vendidas')::numeric, 0), 0);
-    end if;
-    select coalesce(sum(l.quantity), 0) into v_com from public.product_sales_log l
-     where l.product_id = v_prod and l.defcon_sale_id in (select sale_id from public.fechamento_vendas_do_dia(u, p_dia));
-    v_q := greatest(v_vend - v_com, 0);   -- never the units the sales already costed
-    -- the unit cost is frozen the first time; saving again keeps it
-    select f.unit_cost into v_unit from public.fechamento_custos f
-     where f.user_id = u and f.dia = p_dia and f.tipo = 'cmv_produto' and f.chave = v_prod::text;
-    v_unit := coalesce(v_unit, public.custo_aplicavel(v_prod), 0);
-    insert into public.fechamento_custos (user_id, dia, tipo, product_id, chave, levou, sobraram, perdas, vendidas,
-                                          vendidas_com_produto, quantidade, unit_cost, valor)
-    values (u, p_dia, 'cmv_produto', v_prod, v_prod::text, v_levou, v_sobr, v_perd, v_vend, v_com, v_q, v_unit, round(v_q * v_unit, 2))
-    on conflict (user_id, dia, tipo, chave) do update
-       set levou = excluded.levou, sobraram = excluded.sobraram, perdas = excluded.perdas, vendidas = excluded.vendidas,
-           vendidas_com_produto = excluded.vendidas_com_produto, quantidade = excluded.quantidade,
-           valor = round(excluded.quantidade * public.fechamento_custos.unit_cost, 2), atualizado_em = now();
-  end loop;
-  if p_custo_manual is not null then
-    if p_custo_manual <= 0 then delete from public.fechamento_custos where user_id = u and dia = p_dia and tipo = 'custo_manual';
-    else
-      insert into public.fechamento_custos (user_id, dia, tipo, chave, valor) values (u, p_dia, 'custo_manual', '-', round(p_custo_manual, 2))
-      on conflict (user_id, dia, tipo, chave) do update set valor = excluded.valor, atualizado_em = now();
-    end if;
+  if p_metodo not in ('quantidade', 'custo_manual', 'gasto_mercadoria') then raise exception 'metodo_invalido'; end if;
+  -- the merchandise bought is an estimate only for a day with no automatic cost (it would count the
+  -- same goods the sales by product already costed)
+  if p_metodo = 'gasto_mercadoria' and coalesce(p_valor, 0) > 0 and exists (
+       select 1 from public.product_sales_log l
+        where l.defcon_sale_id in (select sale_id from public.fechamento_vendas_do_dia(u, p_dia)) and coalesce(l.unit_cost, 0) > 0) then
+    raise exception 'gasto_com_custo_automatico';
   end if;
-  if p_gasto_mercadoria is not null then
-    if p_gasto_mercadoria <= 0 then delete from public.fechamento_custos where user_id = u and dia = p_dia and tipo = 'gasto_mercadoria';
+  -- one method per day: the other two are removed (never added on top)
+  delete from public.fechamento_custos f where f.user_id = u and f.dia = p_dia
+     and case p_metodo when 'quantidade' then f.tipo in ('custo_manual', 'gasto_mercadoria')
+                       when 'custo_manual' then f.tipo in ('cmv_produto', 'cobertura', 'gasto_mercadoria')
+                       else f.tipo in ('cmv_produto', 'cobertura', 'custo_manual') end;
+  if p_metodo = 'quantidade' then
+    for it in select * from jsonb_array_elements(coalesce(p_itens, '[]'::jsonb)) loop
+      v_prod := (it ->> 'product_id')::uuid;
+      if not exists (select 1 from public.products p where p.id = v_prod and p.user_id = u) then raise exception 'produto_invalido'; end if;
+      select d.qty_initial into v_levou from public.defcon_daily_loadout d
+       where d.user_id = u and d.date = p_dia and d.product_id = v_prod and coalesce(d.qty_initial, 0) > 0;
+      v_perd := greatest(coalesce((it ->> 'perdas')::numeric, 0), 0);
+      if v_levou is not null then
+        v_sobr := greatest(coalesce((it ->> 'sobraram')::numeric, 0), 0);
+        if v_sobr + v_perd > v_levou then raise exception 'sobrou_mais_que_levou'; end if;
+        v_vend := v_levou - v_sobr - v_perd;
+      else
+        v_sobr := null;
+        v_vend := greatest(coalesce((it ->> 'vendidas')::numeric, 0), 0);
+      end if;
+      select coalesce(sum(l.quantity), 0) into v_com from public.product_sales_log l
+       where l.product_id = v_prod and l.defcon_sale_id in (select sale_id from public.fechamento_vendas_do_dia(u, p_dia));
+      v_q := greatest(v_vend - v_com, 0);   -- never the units the sales already costed
+      -- the unit cost and its origin are frozen the first time; saving again keeps them
+      select f.unit_cost, f.custo_tipo into v_unit, v_tipo from public.fechamento_custos f
+       where f.user_id = u and f.dia = p_dia and f.tipo = 'cmv_produto' and f.chave = v_prod::text;
+      if not found then
+        v_unit := coalesce(public.custo_aplicavel(v_prod), 0);
+        v_tipo := public.custo_aplicavel_tipo(v_prod);
+      end if;
+      insert into public.fechamento_custos (user_id, dia, tipo, product_id, chave, levou, sobraram, perdas, vendidas,
+                                            vendidas_com_produto, quantidade, unit_cost, custo_tipo, valor)
+      values (u, p_dia, 'cmv_produto', v_prod, v_prod::text, v_levou, v_sobr, v_perd, v_vend, v_com, v_q, v_unit, v_tipo, round(v_q * v_unit, 2))
+      on conflict (user_id, dia, tipo, chave) do update
+         set levou = excluded.levou, sobraram = excluded.sobraram, perdas = excluded.perdas, vendidas = excluded.vendidas,
+             vendidas_com_produto = excluded.vendidas_com_produto, quantidade = excluded.quantidade,
+             valor = round(excluded.quantidade * public.fechamento_custos.unit_cost, 2), atualizado_em = now();
+    end loop;
+    if coalesce(p_todos, false) then
+      insert into public.fechamento_custos (user_id, dia, tipo, chave) values (u, p_dia, 'cobertura', '-')
+      on conflict (user_id, dia, tipo, chave) do update set atualizado_em = now();
     else
-      insert into public.fechamento_custos (user_id, dia, tipo, chave, valor) values (u, p_dia, 'gasto_mercadoria', '-', round(p_gasto_mercadoria, 2))
+      delete from public.fechamento_custos f where f.user_id = u and f.dia = p_dia and f.tipo = 'cobertura';
+    end if;
+  else
+    if coalesce(p_valor, 0) <= 0 then
+      delete from public.fechamento_custos f where f.user_id = u and f.dia = p_dia and f.tipo = p_metodo;
+    else
+      insert into public.fechamento_custos (user_id, dia, tipo, chave, valor) values (u, p_dia, p_metodo, '-', round(p_valor, 2))
       on conflict (user_id, dia, tipo, chave) do update set valor = excluded.valor, atualizado_em = now();
     end if;
   end if;
   return public.fechamento_custos_estado(u, p_dia);
 end $$;
-revoke all on function public.fechamento_custos_salvar(date, jsonb, numeric, numeric) from public, anon;
-grant execute on function public.fechamento_custos_salvar(date, jsonb, numeric, numeric) to authenticated;
+revoke all on function public.fechamento_custos_salvar(date, text, jsonb, boolean, numeric) from public, anon;
+grant execute on function public.fechamento_custos_salvar(date, text, jsonb, boolean, numeric) to authenticated;
 
 -- ------------------------------------------------------------------ 6) the period result
 alter function public.financeiro_periodo_base_de(uuid, date, date) rename to financeiro_periodo_base_e5_de;
 revoke all on function public.financeiro_periodo_base_e5_de(uuid, date, date) from public, anon, authenticated;
 
+-- Each day of the period through fechamento_cobertura_dia: a day sold without a known cost is
+-- "incompleto"; a day whose cost is a recipe forecast (no production control) or the merchandise
+-- bought is "estimado". The merchandise typed in the old expenses ("Mercadoria") is an estimate only
+-- for a seller with no automatic cost in the period, and never on a day the close already has one.
 create or replace function public.financeiro_periodo_base_de(p_user uuid, p_de date, p_ate date) returns jsonb
 language plpgsql stable security definer set search_path to 'public' as $$
 declare
   f jsonb := public.financeiro_periodo_base_e5_de(p_user, p_de, p_ate);
   v_fat numeric := (f ->> 'faturamento')::numeric;
   v_cmv_vendas numeric := (f ->> 'cmv')::numeric;
-  r record; v_status text; v_cmv numeric; v_sem numeric; v_estim numeric := 0; v_lb numeric; v_lo numeric;
+  r record; v_status text; v_cmv numeric; v_sem numeric; v_estim numeric := 0; v_lb numeric; v_lo numeric; v_desc_valor numeric := 0;
 begin
-  with vs as (
-    select s.id, s.amount, s.product_id,
-           coalesce((select cs.date from public.challenge_sessions cs where cs.id = s.session_id),
-                    (s.created_at at time zone 'America/Sao_Paulo')::date) as dia
-      from public.defcon_sales s
-     where s.user_id = p_user and not coalesce(s.late, false) and coalesce(s.method, '') <> 'gorjeta'
-       and s.created_at >= (p_de - 1)::timestamp at time zone 'America/Sao_Paulo'
-       and s.created_at <  (p_ate + 2)::timestamp at time zone 'America/Sao_Paulo'),
-  vm as (select * from vs where dia between p_de and p_ate),
-  c as (select l.defcon_sale_id, sum(l.unit_cost * l.quantity) as cmv from public.product_sales_log l
-         where l.defcon_sale_id in (select id from vm) and coalesce(l.unit_cost, 0) > 0 group by 1),
-  dias as (select vm.dia, coalesce(sum(vm.amount) filter (where c.cmv is null), 0) as sem,
-                  coalesce(sum(vm.amount) filter (where c.cmv is null and vm.product_id is null), 0) as sem_prod
-             from vm left join c on c.defcon_sale_id = vm.id group by vm.dia),
-  fc as (select dia, coalesce(sum(valor) filter (where tipo = 'cmv_produto'), 0) as prod,
-                bool_or(tipo = 'cmv_produto') as confirmado,
-                coalesce(sum(valor) filter (where tipo = 'custo_manual'), 0) as manual,
-                bool_or(tipo = 'custo_manual') as tem_manual,
-                coalesce(sum(valor) filter (where tipo = 'gasto_mercadoria'), 0) as gasto
-           from public.fechamento_custos where user_id = p_user and dia between p_de and p_ate group by dia),
+  with dias as (
+    select d::date as dia from generate_series(p_de, p_ate, interval '1 day') d),
+  c as (select dias.dia, x.* from dias cross join lateral public.fechamento_cobertura_dia(p_user, dias.dia) x),
   pe as (select pe.date as dia, sum(pe.amount) as gasto from public.personal_expenses pe
           where pe.user_id = p_user and pe.date between p_de and p_ate and coalesce(pe.amount, 0) > 0
-            and lower(coalesce(pe.category, '')) like '%mercadoria%' group by 1),
-  j as (select coalesce(d.dia, fc.dia, pe.dia) as dia, coalesce(d.sem, 0) as sem, coalesce(d.sem_prod, 0) as sem_prod,
-               coalesce(fc.prod, 0) as prod, coalesce(fc.confirmado, false) as confirmado,
-               coalesce(fc.manual, 0) as manual, coalesce(fc.tem_manual, false) as tem_manual,
-               coalesce(fc.gasto, 0) as gasto_fech, coalesce(pe.gasto, 0) as gasto_pe
-          from dias d full join fc on fc.dia = d.dia full join pe on pe.dia = coalesce(d.dia, fc.dia))
-  select coalesce(sum(prod), 0) as prod, coalesce(sum(manual), 0) as manual,
-         -- a day is covered when nothing was sold without cost, or the close confirmed it
-         coalesce(sum(sem) filter (where not (sem = 0 or confirmado or tem_manual)), 0) as descoberto,
-         coalesce(sum(sem_prod) filter (where not (sem = 0 or confirmado or tem_manual)), 0) as descoberto_sem_produto,
-         coalesce(sum(sem) filter (where sem > 0 and (confirmado or tem_manual)), 0) as coberto_fech,
-         coalesce(sum(gasto_fech) filter (where sem > 0 and not (confirmado or tem_manual)), 0) as gasto_dia,
-         coalesce(sum(gasto_fech + gasto_pe), 0) as gasto_periodo,
-         count(*) filter (where sem > 0 and not (confirmado or tem_manual) and gasto_fech <= 0) as dias_descobertos_sem_gasto
-    into r from j;
+            and lower(coalesce(pe.category, '')) like '%mercadoria%' group by 1)
+  select coalesce(sum(c.cmv_fechamento), 0) as prod,
+         coalesce(sum(c.manual), 0) as manual,
+         coalesce(sum(c.gasto) filter (where c.estimado), 0) as gasto_dias,
+         coalesce(sum(c.sem_valor + c.sem_prod) filter (where not c.coberto), 0) as descoberto,
+         coalesce(sum(c.sem_valor) filter (where not c.coberto), 0) as descoberto_sem_produto,
+         -- merchandise of the period, the close's value winning on its own day (never both)
+         coalesce(sum(coalesce(c.gasto, pe.gasto, 0)), 0) as gasto_periodo,
+         bool_or(c.receita) as receita
+    into r
+    from c left join pe on pe.dia = c.dia;
 
   v_cmv := round(v_cmv_vendas + r.prod + r.manual, 2);
   v_sem := r.descoberto;
-  if v_sem > 0 then
-    if v_cmv = 0 and r.gasto_periodo > 0 then
-      -- a seller with no automatic cost at all: the merchandise bought in the period is the estimate
-      v_estim := r.gasto_periodo; v_sem := 0;
-    elsif r.gasto_dia > 0 and r.dias_descobertos_sem_gasto = 0 then
-      -- every uncovered day got its own "gasto com mercadoria" in the close
-      v_estim := r.gasto_dia; v_sem := 0;
-    end if;
+  v_estim := r.gasto_dias;
+  if v_sem > 0 and v_cmv = 0 and r.gasto_dias = 0 and r.gasto_periodo > 0 then
+    -- a seller with no automatic cost at all: the merchandise bought in the period is the estimate
+    v_estim := r.gasto_periodo; v_sem := 0;
   end if;
   v_cmv := round(v_cmv + v_estim, 2);
   v_status := case when v_fat <= 0 then 'sem_vendas'
                    when v_sem > 0 then 'incompleto'
-                   when v_estim > 0 then 'estimado'
+                   when v_estim > 0 or coalesce(r.receita, false) then 'estimado'
                    else 'completo' end;
   v_lb := round(v_fat - v_cmv, 2);
   v_lo := round((f ->> 'lucro_operacional')::numeric - (v_cmv - v_cmv_vendas), 2);
   return f || jsonb_build_object(
     'status', v_status,
     'cmv', v_cmv,
-    'custos_vendidos', jsonb_build_object('vendas', v_cmv_vendas, 'fechamento', r.prod, 'manual', r.manual, 'estimativa', v_estim),
+    'custos_vendidos', jsonb_build_object('vendas', v_cmv_vendas, 'fechamento', r.prod, 'manual', r.manual, 'estimativa', v_estim,
+                                          'previsto_pela_receita', coalesce(r.receita, false)),
     'faturamento_com_custo', round(v_fat - v_sem, 2),
     'faturamento_sem_custo', round(v_sem, 2),
     'sem_custo', case when v_sem > 0 then jsonb_build_object('sem_produto', round(r.descoberto_sem_produto, 2),

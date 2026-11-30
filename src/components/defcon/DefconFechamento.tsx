@@ -140,9 +140,13 @@ export function DefconFechamento({
   const navigate = useNavigate();
 
   const hoje = getBrazilDate();
-  const custosCore = useFechamentoCustos(userId ?? undefined, hoje).data ?? null;
+  const qCustos = useFechamentoCustos(userId ?? undefined, hoje);
+  const custosCore = qCustos.data ?? null;
   const salvarCustosCore = useSalvarFechamentoCustos();
-  const linhasVisiveis = custosCore ? linhas.filter((l) => l.origem !== "cmv") : linhas;
+  // the old "Mercadoria" line (it REPLACES the day cost) only when the server answered that this
+  // account is not released; while loading or after a failure it is neither shown nor saved
+  const fluxoAntigo = qCustos.isSuccess && !custosCore;
+  const linhasVisiveis = fluxoAntigo ? linhas : linhas.filter((l) => l.origem !== "cmv");
 
   /* ---- carga inicial: o que já foi registrado hoje ---- */
   useEffect(() => {
@@ -356,7 +360,7 @@ export function DefconFechamento({
     if (!userId) { setPasso("relatorio"); return; }
     setSalvandoCustos(true);
     try {
-      if (custosCore) await salvarCustosCore.mutateAsync(paraSalvar(custosCore, respCustos));
+      if (custosCore) { const a = paraSalvar(custosCore, respCustos); if (a) await salvarCustosCore.mutateAsync(a); }
       for (const l of linhasVisiveis) {
         let erro: unknown = null;
         if (l.origem === "cmv" && dsId) {
@@ -412,6 +416,12 @@ export function DefconFechamento({
         ) : (
           <>
           {custosCore && <CustoDasVendas e={custosCore} r={respCustos} onChange={setRespCustos} />}
+          {!custosCore && !fluxoAntigo && (
+            <div className="rounded-[16px] border mt-[18px] px-4 py-3.5 flex items-center justify-between gap-3" style={{ borderColor: "var(--orbis-line)", background: "var(--orbis-surf)" }}>
+              <small className="text-[12.5px]" style={{ color: "var(--orbis-fg-2)" }}>{qCustos.isError ? "Não consegui carregar o custo das vendas. Ele não é alterado agora." : "Carregando o custo das vendas…"}</small>
+              {qCustos.isError && <button type="button" onClick={() => void qCustos.refetch()} className="text-[12.5px] font-bold shrink-0" style={{ color: "var(--orbis-gold)" }}>Tentar de novo</button>}
+            </div>
+          )}
           <Bloco style={{ marginTop: custosCore ? 12 : 18 }}>
             {linhasVisiveis.map((l, idx) => (
               <div key={l.id} className="flex items-center gap-3 px-4 h-[64px]" style={idx ? { borderTop: "1px solid var(--orbis-line)" } : undefined}>
@@ -467,7 +477,7 @@ export function DefconFechamento({
           </div>
         )}
 
-        <button onClick={salvarCustos} disabled={salvandoCustos || !custosCarregados} className="orbis-cta w-full mt-5">
+        <button onClick={salvarCustos} disabled={salvandoCustos || !custosCarregados || qCustos.isLoading} className="orbis-cta w-full mt-5">
           {salvandoCustos ? <Loader2 className="w-5 h-5 animate-spin" /> : "VER MEU RELATÓRIO"}
         </button>
         <p className="text-[11.5px] text-center mt-2.5" style={{ color: "var(--orbis-fg-3)" }}>Deixou em R$ 0? Então não conta.</p>
