@@ -13,7 +13,7 @@ const brl2 = (n: number) => "R$ " + n.toFixed(2).replace(".", ",");
 
 /** Pocket money the month ends with, if he keeps the pace (the VENDER projection in units). */
 export function levaPraCasa(s: SobrarMes, fecha: number): number | null {
-  if (s.fonte_custo === "sem_custo" || s.ticket <= 0) return null;
+  if (s.fonte_custo === "sem_custo" || s.ticket <= 0 || s.lucro_mes == null) return null;
   const unidADiante = Math.max(0, fecha - s.vendas_mes) / s.ticket;
   return s.lucro_mes + unidADiante * s.lucro_unid;
 }
@@ -21,11 +21,13 @@ export function levaPraCasa(s: SobrarMes, fecha: number): number | null {
 export function SobrarLinha({ s, fecha, bate, onDefinirLucro, onProduto }: {
   s: SobrarMes; fecha: number; bate: boolean; onDefinirLucro: () => void; onProduto: () => void;
 }) {
-  const semCusto = s.fonte_custo === "sem_custo";
+  // 30/11: a month with sales of unknown cost shows no "limpos" (never a 100% margin)
+  const incompleto = s.lucro_status === "incompleto" || s.lucro_mes == null;
+  const semCusto = s.fonte_custo === "sem_custo" || incompleto;
   const un = nomeUnidade(s.produto_nome, 1);
   const leva = levaPraCasa(s, fecha);
   const missao = s.missao;
-  const pct = missao && missao.alvo > 0 ? Math.min(100, Math.round((missao.lucro / missao.alvo) * 100)) : null;
+  const pct = missao && missao.alvo > 0 && missao.lucro != null ? Math.min(100, Math.round((missao.lucro / missao.alvo) * 100)) : null;
   return (
     <div className="rounded-[14px] mt-3 px-3 py-2.5" style={{ background: "rgba(245,184,0,.06)", border: "1px solid rgba(245,184,0,.22)" }} aria-label="Sobrar">
       <div className="flex items-center justify-between gap-2">
@@ -39,14 +41,16 @@ export function SobrarLinha({ s, fecha, bate, onDefinirLucro, onProduto }: {
       {semCusto ? (
         <p className="text-[12.5px] mt-1.5 leading-snug" style={{ color: "var(--orbis-fg-2)" }}>
           <HelpCircle className="inline w-3.5 h-3.5 -mt-0.5 mr-1" style={{ color: OURO }} />
-          Vendeu <b className="text-foreground">{brl0(s.vendas_mes)}</b>. Quanto é seu? Me diz o que custa a {un} e eu te mostro.
+          Vendeu <b className="text-foreground">{brl0(s.vendas_mes)}</b>. {incompleto
+            ? <>Parte das vendas está sem custo: confirme no fechamento do dia e eu te mostro o que sobrou.</>
+            : <>Quanto é seu? Me diz o que custa a {un} e eu te mostro.</>}
         </p>
       ) : (
         <>
-          <p className="orbis-num text-[17px] font-extrabold leading-none mt-1.5"><span className="text-foreground">{brl0(s.lucro_mes)}</span><span className="text-[12px] font-bold" style={{ color: "var(--orbis-fg-3)" }}> limpos · {brl2(s.lucro_unid)} por {un}</span></p>
+          <p className="orbis-num text-[17px] font-extrabold leading-none mt-1.5"><span className="text-foreground">{brl0(s.lucro_mes ?? 0)}</span><span className="text-[12px] font-bold" style={{ color: "var(--orbis-fg-3)" }}> limpos · {brl2(s.lucro_unid)} por {un}</span></p>
           <p className="text-[11.5px] mt-1.5 leading-snug" style={{ color: "var(--orbis-fg-2)" }}>
             {missao
-              ? <>Missão: <b className="text-foreground">{brl0(missao.lucro)}</b> de {brl0(missao.alvo)} · dia {missao.dia}/{missao.dias}</>
+              ? <>Missão: <b className="text-foreground">{brl0(missao.lucro ?? 0)}</b> de {brl0(missao.alvo)} · dia {missao.dia}/{missao.dias}</>
               : leva !== null
                 ? <>No seu ritmo, {bate ? "bate a meta e leva" : "fecha o mês com"} <b style={{ color: OURO }}>≈ {brl0(leva)}</b> pra casa.</>
                 : null}
