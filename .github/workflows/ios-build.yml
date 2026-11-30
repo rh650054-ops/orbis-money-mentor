@@ -46,6 +46,10 @@ on:
         description: "Upload to TestFlight (false = only check the signing, nothing is uploaded)"
         type: boolean
         default: true
+      indica_homologacao:
+        description: "VANT Indica visible in the app (internal TestFlight homologation only; the server still limits it to the test accounts)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -82,7 +86,9 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
           VITE_COBRANCA_LOJA: ${{ vars.VITE_COBRANCA_LOJA_IOS || 'link' }}
+          VITE_INDICA_LOJA: ${{ inputs.indica_homologacao && 'homologacao' || '' }}
         run: |
+          [ -n "$VITE_INDICA_LOJA" ] && echo "::notice::VANT Indica ON in this build (homologation; server gate limits it to the test accounts)"
           test -n "$VITE_SUPABASE_URL" || { echo "Missing repo variable VITE_SUPABASE_URL"; exit 1; }
           case "$VITE_COBRANCA_LOJA" in fora|link|apple) ;; *) echo "VITE_COBRANCA_LOJA_IOS must be fora, link or apple"; exit 1;; esac
           echo "::notice::iPhone billing mode: $VITE_COBRANCA_LOJA"

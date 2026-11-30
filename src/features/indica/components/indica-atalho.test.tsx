@@ -26,4 +26,19 @@ describe("Perfil · VANT Indica", () => {
     const { container } = render(<MemoryRouter><IndicaAtalho /></MemoryRouter>);
     expect(container.textContent).toBe("");
   });
+  it("store apps, homologation build (VITE_INDICA_LOJA=homologacao): shown, server still gates", () => {
+    loja.v = true;
+    vi.stubEnv("VITE_INDICA_LOJA", "homologacao");
+    render(<MemoryRouter><IndicaAtalho /></MemoryRouter>);
+    expect(screen.getByText("VANT Indica")).toBeTruthy();
+    vi.unstubAllEnvs();
+  });
+  it("store apps, homologation build, account outside the homologation: hidden", () => {
+    loja.v = true; painel.data = null;
+    vi.stubEnv("VITE_INDICA_LOJA", "homologacao");
+    const { container } = render(<MemoryRouter><IndicaAtalho /></MemoryRouter>);
+    expect(container.textContent).toBe("");
+    painel.data = { participa: false };
+    vi.unstubAllEnvs();
+  });
 });
