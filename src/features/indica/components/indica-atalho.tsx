@@ -1,12 +1,15 @@
 import { useNavigate } from "react-router-dom";
 import { ChevronRight, Handshake } from "lucide-react";
 import { ehAppDaLoja } from "@/shared/lib/platform";
+import { useIndicaPainel } from "../api/use-indica";
 
 /** First line of the Profile tools: gold, handshake, "Ganhe indicando". */
 export function IndicaAtalho() {
   const navigate = useNavigate();
-  // web first: the store apps get it only after Rick validates App Store / Google Play compliance
-  if (ehAppDaLoja()) return null;
+  const painel = useIndicaPainel();
+  // web first: the store apps get it only after Rick validates App Store / Google Play compliance.
+  // No answer from the server (program not open for this account, or not deployed): no line.
+  if (ehAppDaLoja() || !painel.data) return null;
   return (
     <button
       type="button"

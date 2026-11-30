@@ -70,6 +70,10 @@ select t.verdade('A4 plan names: display only, slugs and ranges unchanged',
 
 -- ============================================================ B) joining the program
 select pg_temp.pessoa('rodrigo', true, 200);         -- paying subscriber: the affiliate
+select t.logar(pg_temp.u('rodrigo'));
+select t.verdade('B0 homologation: while closed, only the test accounts can join (the app hides it)',
+  pg_temp.erro($$select public.indica_participar('2026-11-30')$$) like '%em_homologacao%' and public.indica_painel() is null);
+update public.parc_config set valor = 'true' where chave = 'indica_aberto';
 select pg_temp.pessoa('semplano', false, 200);
 select t.logar(pg_temp.u('semplano'));
 select t.verdade('B1 only active subscribers can join', pg_temp.erro($$select public.indica_participar('2026-11-30')$$) like '%precisa_assinatura_ativa%');

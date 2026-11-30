@@ -49,6 +49,7 @@ export default function IndicaPage() {
           <Button variant="outline" onClick={() => q.refetch()}>Tentar de novo</Button>
         </div>
       )}
+      {q.isSuccess && !q.data && <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">O VANT Indica ainda não está disponível para a sua conta.</p>}
       {q.data?.participa === false && <Apresentacao painel={q.data} />}
       {q.data?.participa === true && <PainelAfiliado p={q.data} />}
     </div>

@@ -13,6 +13,7 @@ export async function chamar(fn: string, args?: object): Promise<unknown> {
 /** Server error codes (raise exception '...') turned into what the seller reads. */
 const MENSAGENS: Record<string, string> = {
   precisa_assinatura_ativa: "O VANT Indica é para assinantes ativos.",
+  em_homologacao: "O VANT Indica ainda está em teste e abre em breve.",
   termos_desatualizados: "Os termos mudaram. Abra de novo para ler a versão atual.",
   ja_e_parceiro: "Você já tem um contrato de parceiro com a VANT. Fale com a equipe.",
   saque_aberto: "Você já tem um saque em andamento.",

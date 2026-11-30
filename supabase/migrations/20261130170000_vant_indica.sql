@@ -27,7 +27,8 @@ insert into public.parc_config (chave, valor, descricao) values
   ('indica_contas_teste', '["6261573e-d339-466d-b7de-665d2b6c76f4", "79312077-3496-44b0-b543-4c9f81425425"]', 'VANT Indica: contas de homologação que podem participar sem assinatura paga'),
   ('indica_ofertas', '{"8qbxvm9p": "essencial", "5y86n311": "pro_mensal", "ew11enu0": "pro_anual"}', 'VANT Indica: código da oferta Hotmart -> plano'),
   ('indica_precos', '{"essencial": 29.90, "pro_mensal": 49.90, "pro_anual": 337.45}', 'VANT Indica: preços comerciais à vista usados só no simulador'),
-  ('indica_termos_versao', '"2026-11-30"', 'VANT Indica: versão dos termos que o participante aceita')
+  ('indica_termos_versao', '"2026-11-30"', 'VANT Indica: versão dos termos que o participante aceita'),
+  ('indica_aberto', 'false', 'VANT Indica: false = só as contas de indica_contas_teste podem entrar (homologação); true = todos os assinantes')
 on conflict (chave) do nothing;
 
 -- plan names shown in the panels (display only: slugs, price ranges and VP stay the same)
@@ -146,6 +147,12 @@ language sql stable security definer set search_path to 'public' as $$
   select auth.uid() is not null and auth.uid() = any (public.indica_cfg_ids('indica_pagadores'))
 $$;
 
+-- homologation first: until indica_aberto = true only the test accounts can join
+create or replace function public.indica_pode_entrar(p_user uuid) returns boolean
+language sql stable security definer set search_path to 'public' as $$
+  select coalesce((public.parc_cfg('indica_aberto'))::boolean, false) or p_user = any (public.indica_cfg_ids('indica_contas_teste'))
+$$;
+
 -- a paying subscriber now (Hotmart or Apple), or a homologation account
 create or replace function public.indica_assinante_ativo(p_user uuid) returns boolean
 language sql stable security definer set search_path to 'public' as $$
@@ -197,7 +204,7 @@ language sql stable security definer set search_path to 'public' as $$
   from public.parc_cobrancas c where c.code = p_code and c.tipo in ('indica', 'estorno')
 $$;
 
-revoke all on function public.indica_cfg_ids(text), public.indica_assinante_ativo(uuid), public.indica_mesma_pessoa(uuid, uuid),
+revoke all on function public.indica_cfg_ids(text), public.indica_pode_entrar(uuid), public.indica_assinante_ativo(uuid), public.indica_mesma_pessoa(uuid, uuid),
   public.indica_gerar_codigo(), public.indica_alerta(text, text, text, uuid, jsonb), public.indica_saldo(text) from public, anon, authenticated;
 revoke all on function public.indica_eh_pagador() from public, anon;
 grant execute on function public.indica_eh_pagador() to authenticated;
@@ -537,6 +544,7 @@ begin
   if u is null then raise exception 'sem_login'; end if;
   if exists (select 1 from public.parceiros where user_id = u) then return public.indica_painel(); end if;
   if p_termos_versao is distinct from (public.parc_cfg('indica_termos_versao') #>> '{}') then raise exception 'termos_desatualizados'; end if;
+  if not public.indica_pode_entrar(u) then raise exception 'em_homologacao'; end if;
   if not public.indica_assinante_ativo(u) then raise exception 'precisa_assinatura_ativa'; end if;
   select * into pr from public.profiles where user_id = u;
   if not found then raise exception 'sem_perfil'; end if;
@@ -564,6 +572,7 @@ begin
   v_min := coalesce(public.parc_cfg_num('indica_saque_minimo'), 50);
   select * into p from public.parceiros where user_id = u;
   if not found then
+    if not public.indica_pode_entrar(u) then return null; end if;           -- not open yet: the app hides it
     return jsonb_build_object('participa', false, 'pode_participar', public.indica_assinante_ativo(u),
       'termos_versao', public.parc_cfg('indica_termos_versao') #>> '{}',
       'regras', jsonb_build_object('pct', coalesce(public.parc_cfg_num('indica_pct'), 30), 'saque_minimo', v_min,
