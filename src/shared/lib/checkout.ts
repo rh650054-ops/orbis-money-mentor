@@ -59,6 +59,11 @@ export function getReferralCode(): string | null {
   return storedCoupon();
 }
 
+/** VANT Indica codes: 8 characters without 0/O/1/I/L (none of the 46 old codes has this shape). */
+export function ehCodigoIndica(code: string): boolean {
+  return /^[2-9ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/.test(code);
+}
+
 /** Link do checkout Hotmart já com o cupom do influenciador (se houver). */
 export function getCheckoutUrl(): string {
   const code = storedCoupon();
@@ -66,6 +71,8 @@ export function getCheckoutUrl(): string {
   // O sck viaja até a Hotmart e VOLTA no webhook de venda — é o que fecha a
   // comissão sozinha, mesmo se a pessoa pagar com outro e-mail.
   const url = HOTMART_CHECKOUT_URL.replace("sck=orbis_app", `sck=${encodeURIComponent(code)}`);
+  // VANT Indica codes have no Hotmart coupon: only the sck travels (the account decides anyway)
+  if (ehCodigoIndica(code)) return url;
   const sep = url.includes("?") ? "&" : "?";
   return `${url}${sep}offDiscount=${encodeURIComponent(code)}`;
 }

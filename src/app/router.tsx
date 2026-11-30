@@ -110,6 +110,9 @@ const Termos = lazyWithReload(() => import("@/pages/Termos"));
 const AssinarPage = lazyWithReload(() => import("@/features/assinar/routes/assinar-page"));
 const SuportePage = lazyWithReload(() => import("@/features/suporte/routes/suporte-page"));
 const ExcluirContaPage = lazyWithReload(() => import("@/features/suporte/routes/excluir-conta-page"));
+const IndicaPage = lazyWithReload(() => import("@/features/indica/routes/indica-page"));
+const IndicaKitPage = lazyWithReload(() => import("@/features/indica/routes/kit-page"));
+const TermosIndicaPage = lazyWithReload(() => import("@/features/indica/routes/termos-indica-page"));
 
 function PageLoader() {
   // Centralizado no viewport de verdade: com min-h-[50vh] o spinner ficava no alto
@@ -206,6 +209,9 @@ export function AppRouter() {
                     <Route path="/x1/sala/:id/chamar" element={<X1SalaNova />} />
                     <Route path="/rewards" element={<Rewards />} />
                     <Route path="/profile" element={<Profile />} />
+                    <Route path="/indica" element={<FeatureErrorBoundary title="VANT Indica"><IndicaPage /></FeatureErrorBoundary>} />
+                    <Route path="/indica/kit" element={<FeatureErrorBoundary title="Kit de divulgação"><IndicaKitPage /></FeatureErrorBoundary>} />
+                    <Route path="/indica/termos" element={<FeatureErrorBoundary title="Termos do VANT Indica"><TermosIndicaPage /></FeatureErrorBoundary>} />
                     <Route path="/my-account" element={<FeatureErrorBoundary title="Minha conta"><ContaPage /></FeatureErrorBoundary>} />
                     <Route path="/settings" element={<Settings />} />
                     <Route path="/products" element={<FeatureErrorBoundary title="Produtos"><SoProProdutos><ProdutosPage /></SoProProdutos></FeatureErrorBoundary>} />

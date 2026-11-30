@@ -80,3 +80,11 @@ describe("abrirCheckout", () => {
     }
   });
 });
+
+describe("ehCodigoIndica", () => {
+  it("recognises VANT Indica codes and none of the old partner codes", async () => {
+    const { ehCodigoIndica } = await import("./checkout");
+    expect(ehCodigoIndica("7X4K9P2M")).toBe(true);
+    for (const c of ["ZECK5", "EMERSON5", "RICK5", "MOHAMED34", "ORBIS5", "ZECK15"]) expect(ehCodigoIndica(c)).toBe(false);
+  });
+});
