@@ -9,6 +9,7 @@ import { BotaoOuro } from "./quiz-casca";
 import { MercadoBanco } from "./mercado-banco";
 import { MercadoRendimento } from "./mercado-rendimento";
 import { MercadoAprendeu } from "./mercado-aprendeu";
+import { MercadoImpacto } from "./mercado-impacto";
 import type { ProdutoMercado } from "../lib/mercado";
 
 const un = (n: number) => n.toLocaleString("pt-BR");
@@ -63,6 +64,9 @@ export function MercadoPronto({ resultado, prontos, resumo, faz = [], onProdutos
               style={{ background: "rgba(245,184,0,.14)", color: OURO }}>Editar compra</button>
           )}
         </section>
+
+        {/* 30/11: what the purchase did to the cost and margin of the products (released accounts) */}
+        <MercadoImpacto desde={new Date(resumo.quando.getTime() - 5_000).toISOString()} />
 
         {/* 23/11: the purchase only registers. Ready products bought go to stock; what the seller
             makes is produced now or later, on the production screen, with the real numbers. */}

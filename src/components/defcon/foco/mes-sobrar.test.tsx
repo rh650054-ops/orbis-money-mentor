@@ -56,3 +56,15 @@ describe("Vender × Sobrar no card do mês", () => {
     expect(screen.queryByText(/definir lucro/)).toBeNull();
   });
 });
+
+describe("SobrarLinha: a month with sales of unknown cost (30/11)", () => {
+  it("never shows a 100% margin: no 'limpos', asks to confirm the close", async () => {
+    const { render, screen } = await import("@testing-library/react");
+    const { SobrarLinha } = await import("./mes-sobrar");
+    render(<SobrarLinha s={{ hoje: "2026-11-30", vendas_mes: 1000, unidades_mes: 50, dias_mes: 5, lucro_unid: 20, lucro_mes: null, ticket: 20,
+      lucro_status: "incompleto", fonte_custo: "receita", produto_nome: "Batida", custo_corre_dia: 0, calote_pct: 0, calote_unid: 0, missao: null }}
+      fecha={2000} bate={false} onDefinirLucro={() => {}} onProduto={() => {}} />);
+    expect(screen.queryByText(/limpos/)).not.toBeInTheDocument();
+    expect(screen.getByText(/confirme no fechamento/)).toBeInTheDocument();
+  });
+});

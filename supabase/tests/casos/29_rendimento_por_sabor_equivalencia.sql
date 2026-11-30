@@ -14,6 +14,8 @@ create or replace function pg_temp.objetos() returns text language sql as $$
     union all select 'C:' || conrelid::regclass::text || ':' || conname || ':' || pg_get_constraintdef(oid) from pg_constraint where connamespace = 'public'::regnamespace
     union all select 'A:' || table_name || ':' || column_name || ':' || data_type || ':' || coalesce(column_default, '') from information_schema.columns where table_schema = 'public'
     union all select 'F:' || p.proname || ':' || md5(pg_get_functiondef(p.oid)) || ':' || coalesce(p.proacl::text, '') from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f'
+      -- redefined by a later migration (20261130120000: last purchase price), so re-applying this one changes it on purpose
+      and p.proname <> 'recalc_custo_produtos_do_ingrediente'
     union all select 'G:' || t.tgname || ':' || t.tgrelid::regclass::text from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relnamespace = 'public'::regnamespace and not t.tgisinternal
   ) z $$;
 create or replace function pg_temp.dados() returns text language plpgsql as $$

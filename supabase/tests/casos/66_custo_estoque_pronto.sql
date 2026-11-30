@@ -39,7 +39,8 @@ select t.logar(pg_temp.id('bia'));
 insert into public.compras_mercadoria (user_id, item_tipo, ingredient_id, quantidade, total_pago, lancar_custo_dia) values (pg_temp.id('bia'), 'ingrediente', pg_temp.id('g-bia'), 100, 900, false);
 reset role;
 select t.igual('B1 the ingredient weighted average is updated (R$ 7/L)', (select cost_per_unit from public.ingredients where id = pg_temp.id('g-lia')), 7);
-select t.verdade('B2 the planned cost of the NEXT production follows the recipe (R$ 7)', (select cost = 7 from pg_temp.custos('p-lia')));
+-- 30/11 (fluxo simplificado, Rick): the planned cost uses the LAST purchase price (R$ 9), not the average
+select t.verdade('B2 the planned cost of the NEXT production follows the recipe at the last price (R$ 9)', (select cost = 9 from pg_temp.custos('p-lia')));
 select t.verdade('B3 THE FIX: the 100 shakes already made keep R$ 5', (select ce = 5 from pg_temp.custos('p-lia')));
 
 -- 3. a sale freezes the cost of the stock it consumes

@@ -25,15 +25,16 @@ insert into public.products (id, user_id, name, cost, sale_price, stock_quantity
 insert into public.defcon_sales (user_id, amount, method, product_id, qty) select pg_temp.u('parc'), 10, 'dinheiro', pg_temp.u('p-parc'), 1 from generate_series(1, 10);
 insert into public.defcon_sales (user_id, amount, method) values (pg_temp.u('parc'), 50, 'pix');
 select t.verdade('B1 a sale without cost: NO measured profit (null, never a provisional number)', pg_temp.r('parc') -> 'apurado' = 'null'::jsonb);
-select t.verdade('B2 estimated: the R$ 50 at the 40% cost of the sales with cost (R$ 20): 150 − 40 − 20 = R$ 90, and it says why',
-  (pg_temp.r('parc') -> 'estimado' ->> 'valor')::numeric = 90 and (pg_temp.r('parc') -> 'estimado' ->> 'cmv_estimado')::numeric = 20
+-- 30/11 (fluxo simplificado, Rick): the missing cost is never inferred from the margin of other sales
+select t.verdade('B2 incomplete: no estimate by the margin of the other sales (unknown stays unknown), and it says why',
+  pg_temp.r('parc') -> 'estimado' -> 'valor' = 'null'::jsonb
   and pg_temp.r('parc') -> 'falta' -> 0 ->> 'tipo' = 'vendas_sem_custo' and (pg_temp.r('parc') -> 'falta' -> 0 ->> 'valor')::numeric = 50);
 
 -- "zero": sales and no cost at all: no base to estimate
 insert into public.defcon_sales (user_id, amount, method) values (pg_temp.u('zero'), 80, 'pix');
 select t.verdade('C1 no sale with cost: no measured and no estimated profit (unknown is never zero), cash still known',
   pg_temp.r('zero') -> 'apurado' = 'null'::jsonb and pg_temp.r('zero') -> 'estimado' -> 'valor' = 'null'::jsonb
-  and pg_temp.r('zero') -> 'falta' -> 0 ->> 'como' = 'sem base para estimar' and (pg_temp.r('zero') -> 'caixa' ->> 'valor')::numeric = 80);
+  and pg_temp.r('zero') -> 'falta' -> 0 ->> 'como' = 'custo desconhecido' and (pg_temp.r('zero') -> 'caixa' ->> 'valor')::numeric = 80);
 
 -- "pend": everything with cost, but a typed day total that does not match the bank (the one real doubt left)
 insert into public.products (id, user_id, name, cost, sale_price, stock_quantity) values (pg_temp.u('p-pend'), pg_temp.u('pend'), 'Cremo', 5, 20, 10);
