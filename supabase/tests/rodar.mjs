@@ -61,7 +61,7 @@ console.log(`   ${iguais.length} funcoes identicas a producao (${manifesto.captu
 if (mudadas.length) { console.log(`   ${mudadas.length} alteradas neste branch:`); mudadas.forEach((m) => console.log(`     - ${m}`)); }
 
 console.log("2) Casos");
-const casos = readdirSync(join(aqui, "casos")).filter((f) => f.endsWith(".sql")).sort();
+const casos = readdirSync(join(aqui, "casos")).filter((f) => f.endsWith(".sql") && (!process.env.VANT_CASO || f.includes(process.env.VANT_CASO))).sort();
 let falhas = 0, passou = 0, pendentes = 0, promover = 0;
 for (const caso of casos) {
   const db = "vant_caso_" + caso.replace(/\W+/g, "_").toLowerCase().slice(0, 40);
