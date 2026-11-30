@@ -30,7 +30,8 @@ insert into public.parc_config (chave, valor, descricao) values
   ('indica_termos_versao', '"2026-11-30"', 'VANT Indica: versão dos termos que o participante aceita'),
   ('indica_aberto', 'false', 'VANT Indica: false = só as contas de indica_contas_teste podem entrar (homologação); true = todos os assinantes'),
   ('indica_ativo', 'true', 'VANT Indica: false = programa desligado na hora (sem comissões novas, sem entradas, sem saques novos, painel oculto); os dados ficam'),
-  ('indica_disponibilidade_dias', '{"CREDIT_CARD": 30, "PIX": 2, "PIX_AUTOMATIC": 2, "BILLET": 2, "padrao": 30}', 'VANT Indica: dias até o dinheiro da venda ficar disponível na Hotmart, por forma de pagamento (cartão: prazo padrão de 30 dias)')
+  ('indica_disponibilidade_dias', '{"CREDIT_CARD": 30, "PIX": 2, "PIX_AUTOMATIC": 2, "BILLET": 2, "padrao": 30}', 'VANT Indica: dias até o dinheiro da venda ficar disponível na Hotmart, por forma de pagamento (cartão: prazo padrão de 30 dias)'),
+  ('indica_libera_real_automatico', 'false', 'VANT Indica: false = comissões de compras REAIS nunca ficam disponíveis sozinhas (só depois de o Rick confirmar o prazo de recebimento configurado na Hotmart e trocar para true)')
 on conflict (chave) do nothing;
 
 -- plan names shown in the panels (display only: slugs, price ranges and VP stay the same)
@@ -395,8 +396,11 @@ begin
   end loop;
 
   -- d) pending -> available (guarantee + 1 day, and the money released by Hotmart)
+  -- real purchases are released only after Rick confirms the Hotmart receiving setting (indica_libera_real_automatico)
   with c as (update public.parc_cobrancas set status = 'confirmada', confirmada_em = now()
-              where tipo = 'indica' and status = 'pendente' and libera_em <= now() returning 1)
+              where tipo = 'indica' and status = 'pendente' and libera_em <= now()
+                and (origem = 'homologacao' or coalesce((public.parc_cfg('indica_libera_real_automatico'))::boolean, false))
+             returning 1)
   select count(*) into v_conf from c;
 
   return jsonb_build_object('novas', v_novas, 'em_analise', v_analise, 'nao_elegiveis', v_recusas, 'canceladas', v_canc,
@@ -762,11 +766,13 @@ grant execute on function public.indica_participar(text), public.indica_painel()
 create or replace function public.indica_saque_admin(p_saque bigint, p_acao text, p_transacao text default null,
   p_comprovante text default null, p_motivo text default null) returns jsonb
 language plpgsql security definer set search_path to 'public' as $$
-declare u uuid := auth.uid(); s public.parc_saques%rowtype; v_valor numeric; v_pag bigint;
+declare u uuid := auth.uid(); s public.parc_saques%rowtype; v_valor numeric; v_pag bigint; v_teste boolean;
 begin
   if not public.indica_eh_pagador() then raise exception 'sem_permissao'; end if;
   select * into s from public.parc_saques where id = p_saque for update;
   if not found then raise exception 'saque_inexistente'; end if;
+  -- a withdrawal made only of fictitious (TESTE-) commissions is a homologation record, never a real payment
+  v_teste := not exists (select 1 from public.parc_cobrancas c where c.saque_id = s.id and c.purchase_id not like 'TESTE-%');
   if p_acao = 'aprovar' then
     if s.status <> 'solicitado' then raise exception 'estado_invalido'; end if;
     update public.parc_saques set status = 'aprovado', aprovado_em = now(), aprovado_por = u where id = s.id;
@@ -782,7 +788,9 @@ begin
     select coalesce(sum(comissao), 0) into v_valor from public.parc_cobrancas where saque_id = s.id and status = 'confirmada';
     if v_valor <= 0 then raise exception 'nada_a_pagar'; end if;
     insert into public.parc_pagamentos (code, valor, pago_em, status, pix_mascarado, referencia, transacao, obs, por)
-    values (s.code, v_valor, now(), 'pago', s.pix_mascarado, 'VANT Indica · saque #' || s.id, btrim(p_transacao), p_comprovante, u)
+    values (s.code, v_valor, now(), 'pago', s.pix_mascarado,
+            case when v_teste then 'HOMOLOGAÇÃO (fictício, sem Pix real) · VANT Indica · saque #' else 'VANT Indica · saque #' end || s.id,
+            btrim(p_transacao), case when v_teste then 'HOMOLOGAÇÃO: ' || coalesce(p_comprovante, '') else p_comprovante end, u)
     returning id into v_pag;
     update public.parc_cobrancas set status = 'paga', pagamento_id = v_pag where saque_id = s.id and status = 'confirmada';
     update public.parc_saques set status = 'pago', pago_em = now(), pago_por = u, transacao = btrim(p_transacao),
@@ -808,6 +816,7 @@ begin
       'pix_tipo', s.pix_tipo, 'pix', case when v_pagador then s.pix_chave else s.pix_mascarado end,
       'pedido_em', s.solicitado_em, 'pago_em', s.pago_em, 'transacao', s.transacao, 'comprovante', s.comprovante_url,
       'motivo', s.motivo, 'revisar', s.revisar,
+      'homologacao', not exists (select 1 from public.parc_cobrancas c where c.saque_id = s.id and c.purchase_id not like 'TESTE-%'),
       'valido', (select coalesce(sum(c.comissao), 0) from public.parc_cobrancas c where c.saque_id = s.id and c.status in ('confirmada', 'paga')),
       'atrasado', s.status in ('solicitado', 'aprovado')
                   and (select count(*) from generate_series((s.solicitado_em at time zone 'America/Sao_Paulo')::date + 1,
@@ -831,7 +840,7 @@ begin
     with pp as (select * from public.parceiros p
                  where t = 'todos' or (t = 'especial' and p.contrato_especial) or (t <> 'especial' and p.tipo = t)),
     cob as (select c.* from public.parc_cobrancas c join pp on pp.code = c.code
-             where c.tipo in ('nova', 'indica') and c.ocorreu_em >= v_ini and c.ocorreu_em < v_fim),
+             where c.tipo in ('nova', 'indica') and c.ocorreu_em >= v_ini and c.ocorreu_em < v_fim and coalesce(c.origem, '') <> 'homologacao'),
     por as (
       select pp.code, pp.nome, pp.tipo, pp.contrato_especial,
              (select count(*) from public.parc_cliques k where k.code = upper(pp.code) and k.criado_em >= v_ini and k.criado_em < v_fim) as cliques,
@@ -857,10 +866,14 @@ begin
           'em_processamento', coalesce(round(sum(c.comissao) filter (where c.status = 'confirmada' and c.saque_id is not null), 2), 0),
           'pagas', coalesce(round(sum(c.comissao) filter (where c.status = 'paga'), 2), 0),
           'em_analise', count(*) filter (where c.status = 'em_analise'))
-        from public.parc_cobrancas c join pp on pp.code = c.code where c.tipo in ('indica', 'estorno')),
+        from public.parc_cobrancas c join pp on pp.code = c.code where c.tipo in ('indica', 'estorno') and coalesce(c.origem, '') <> 'homologacao'),
+      -- fictitious data kept apart from the real indicators
+      'homologacao', (select jsonb_build_object('comissoes', count(*), 'valor', coalesce(round(sum(c.comissao), 2), 0))
+        from public.parc_cobrancas c where c.origem = 'homologacao'),
       'custo_por_assinante', (select case when sum(assinaturas) > 0 then round(sum(comissao) / sum(assinaturas), 2) end from por),
       'saques', (select jsonb_build_object(
           'abertos', count(*) filter (where s.status in ('solicitado', 'aprovado')),
+          'homologacao', count(*) filter (where not exists (select 1 from public.parc_cobrancas c where c.saque_id = s.id and c.purchase_id not like 'TESTE-%')),
           'valor_aberto', coalesce(round(sum(s.valor) filter (where s.status in ('solicitado', 'aprovado')), 2), 0),
           'pagos_no_periodo', count(*) filter (where s.status = 'pago' and s.pago_em >= v_ini and s.pago_em < v_fim),
           'prazo_medio_horas', round(avg(extract(epoch from s.pago_em - s.solicitado_em) / 3600) filter (where s.status = 'pago' and s.pago_em >= v_ini and s.pago_em < v_fim)::numeric, 1))

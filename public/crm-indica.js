@@ -76,6 +76,7 @@
           <span class="pill">${ROTULO_SAQUE[s.status] || esc(s.status)}</span>
           ${s.atrasado ? '<span class="pill" style="color:var(--red,#C4321A)">fora do prazo</span>' : ""}
           ${s.revisar ? `<span class="pill" style="color:var(--red,#C4321A)">revisar: vale ${brl(s.valido)}</span>` : ""}
+          ${s.homologacao ? '<span class="pill" style="color:var(--gold,#E0A43A)">HOMOLOGAÇÃO · fictício, não pagar</span>' : ""}
         </div>
         <div style="font-size:12px;color:var(--dim);margin-top:3px">Pix ${esc(s.pix_tipo)} · ${esc(s.pix)} · pedido ${quando(s.pedido_em)}${s.pago_em ? " · pago " + quando(s.pago_em) : ""}${s.transacao ? " · " + esc(s.transacao) : ""}${s.motivo ? " · " + esc(s.motivo) : ""}</div>
         ${acoes}</div>`;

@@ -52,6 +52,7 @@ select public.parc_sync();
 create temp table antes as select purchase_id, code, tipo, bruto, liquido, pct_aplicado, pct_bonus, comissao, status from public.parc_cobrancas;
 
 \ir ../../migrations/20261130170000_vant_indica.sql
+update public.parc_config set valor = 'true' where chave = 'indica_libera_real_automatico';   -- sections C-F: as after Rick's confirmation
 
 -- ============================================================ A) old partners: nothing changes
 select t.verdade('A1 the commission computed before the migration is untouched',
@@ -385,3 +386,28 @@ select t.verdade('G12 cleaning removes only the fictitious data (real commission
   and not exists (select 1 from public.parc_pagamentos where transacao = 'TESTE-PIX-1')
   and (select count(*) from public.parc_cobrancas where purchase_id = 'HP-BRUNO') = 1
   and (select count(*) from public.parc_pagamentos where code = pg_temp.codigo('rodrigo')) = 1);
+
+-- ============================================================ H) real money waits for Rick's confirmation; fictitious stays apart
+update public.parc_config set valor = 'false' where chave = 'indica_libera_real_automatico';
+select pg_temp.indicado('real_h', 'camila');
+select pg_temp.compra(pg_temp.u('real_h'), 'HP-REAL-H', 29.90, p_tipo => 'PIX');
+select public.parc_sync();
+update public.parc_cobrancas set libera_em = now() - interval '1 minute' where purchase_id = 'HP-REAL-H';
+select public.parc_sync();
+select t.verdade('H1 a real commission never becomes available on its own until the Hotmart receiving setting is confirmed',
+  (select status from public.parc_cobrancas where purchase_id = 'HP-REAL-H') = 'pendente');
+select t.logar('79312077-3496-44b0-b543-4c9f81425425');
+create temp table th as select public.indica_teste_acao('compra', pg_temp.u('ficticio'), 'pro_anual') ->> 'purchase_id' id;
+select public.indica_teste_acao('liberar', p_purchase => (select id from th));
+select t.verdade('H2 the fictitious one is released by "liberar" (homologation only)', (select status from public.parc_cobrancas where purchase_id = (select id from th)) = 'confirmada');
+select t.logar('6261573e-d339-466d-b7de-665d2b6c76f4');
+select public.indica_pedir_saque('email', 'homolog@teste.vant');
+select t.logar('79312077-3496-44b0-b543-4c9f81425425');
+select public.indica_saque_admin((select id from public.parc_saques where user_id = '6261573e-d339-466d-b7de-665d2b6c76f4' and status = 'solicitado'), 'pagar', 'TESTE-PIX-2');
+select t.verdade('H3 a fictitious withdrawal is marked HOMOLOGAÇÃO in the payment and in the queue',
+  (select referencia like 'HOMOLOGAÇÃO%' from public.parc_pagamentos where transacao = 'TESTE-PIX-2')
+  and (select bool_and((x ->> 'homologacao')::boolean) from jsonb_array_elements(public.crm_indica_saques()) x where x ->> 'transacao' = 'TESTE-PIX-2'));
+select t.verdade('H4 real payments never carry the HOMOLOGAÇÃO mark',
+  not exists (select 1 from public.parc_pagamentos where referencia like 'HOMOLOGAÇÃO%' and transacao <> 'TESTE-PIX-2'));
+select t.verdade('H5 the CRM indicators count only real data; fictitious appears apart',
+  (select (j -> 'homologacao' ->> 'comissoes')::int >= 1 and (j -> 'comissoes' ->> 'pagas')::numeric = 110.21 from public.crm_indica_resumo(t.dia(30), t.dia(0), 'indica') j));
