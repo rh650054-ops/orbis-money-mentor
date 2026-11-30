@@ -119,7 +119,7 @@ select t.verdade('C1 the referred account carries the affiliate code (the accoun
   (select origem_ref from public.profiles where user_id = pg_temp.u('ana_p')) = pg_temp.codigo('rodrigo'));
 select pg_temp.compra(pg_temp.u('ana_p'), 'HP-ANA-P', 29.90);
 select pg_temp.compra(pg_temp.u('ana_p'), 'HP-ANA-P', 29.90, p_evento => 'PURCHASE_COMPLETE');   -- the same purchase again
-select pg_temp.compra(pg_temp.u('marcos'), 'HP-MARCOS', 22.00, p_oferta => '8qbxvm9p');          -- coupon / discount
+select pg_temp.compra(pg_temp.u('marcos'), 'HP-MARCOS', 22.00, p_oferta => '8qbxvm9p', p_tipo => 'PIX');   -- coupon / discount, paid by Pix
 select pg_temp.compra(pg_temp.u('bruno'), 'HP-BRUNO', 337.45, p_oferta => 'ew11enu0', p_parcelas => 12, p_full => 418.80);
 select pg_temp.compra(pg_temp.u('julia'), 'HP-JULIA', 337.45, p_oferta => 'ew11enu0', p_tipo => 'HOTMART_INSTALLMENTS', p_parcelas => 12);
 select pg_temp.compra(pg_temp.u('renato'), 'HP-RENATO', 49.90, p_oferta => '5y86n311', p_rec => 2);   -- a renewal
@@ -140,9 +140,12 @@ select t.verdade('C7 renewal: no commission', not exists (select 1 from public.p
   and (select motivo from public.indica_decisoes where purchase_id = 'HP-RENATO') = 'renovacao');
 select t.verdade('C8 not the first payment (same CPF paid before): no commission',
   (select motivo from public.indica_decisoes where purchase_id = 'HP-ANTIGO') = 'nao_e_primeiro_pagamento');
-select t.verdade('C9 pending until one day after the guarantee date of the purchase itself',
-  (select bool_and(libera_em = (((now() + interval '7 days') at time zone 'UTC')::date + 1)::timestamp at time zone 'America/Sao_Paulo'
-                   and status = 'pendente') from public.parc_cobrancas where purchase_id in ('HP-ANA-P', 'HP-MARCOS')));
+select t.verdade('C9 Pix (Hotmart releases in 2 days): one day after the guarantee date of the purchase itself',
+  (select libera_em = (((now() + interval '7 days') at time zone 'UTC')::date + 1)::timestamp at time zone 'America/Sao_Paulo' and status = 'pendente'
+     from public.parc_cobrancas where purchase_id = 'HP-MARCOS'));
+select t.verdade('C9b card (Hotmart releases in 30 days): only when the money is released to VANT, never earlier',
+  (select bool_and(libera_em between now() + interval '29 days 23 hours' and now() + interval '30 days 1 hour' and status = 'pendente')
+     from public.parc_cobrancas where purchase_id in ('HP-ANA-P', 'HP-BRUNO')));
 select t.verdade('C10 the plan comes from the offer code, not from a price range',
   (select string_agg(plano, ',' order by purchase_id) from public.parc_cobrancas where purchase_id in ('HP-ANA-P', 'HP-BRUNO', 'HP-MARCOS')) = 'essencial,pro_anual,essencial');
 select t.igual('C11 nothing is available before the date', pg_temp.saldo(pg_temp.codigo('rodrigo'), 'disponivel'), 0);
@@ -320,3 +323,65 @@ delete from public.profiles where user_id = pg_temp.u('rodrigo');
 select t.verdade('F9 a deleted account takes its Pix key with it (only the masked copy stays)',
   (select pix_chave is null from public.parceiros where user_id = pg_temp.u('rodrigo'))
   and (select bool_and(pix_chave = pix_mascarado) from public.parc_saques where user_id = pg_temp.u('rodrigo')));
+
+-- ============================================================ G) kill switch and homologation purchases
+update public.parc_config set valor = 'false' where chave = 'indica_ativo';
+select t.logar(pg_temp.u('camila'));
+select t.verdade('G1 switched off: panel hidden, kit hidden, no withdrawal', public.indica_painel() is null and public.indica_kit() is null
+  and pg_temp.erro($$select public.indica_pedir_saque('cpf', '12345678909')$$) like '%programa_desligado%');
+select pg_temp.pessoa('novo_af', true, 30);
+select t.logar(pg_temp.u('novo_af'));
+select t.verdade('G2 switched off: nobody joins, even calling the server directly', pg_temp.erro($$select public.indica_participar('2026-11-30')$$) like '%programa_desligado%');
+select pg_temp.pessoa('cliente_ana2', true, 2);
+update public.profiles set origem_ref = 'ANA5' where user_id = pg_temp.u('cliente_ana2');
+select pg_temp.compra(pg_temp.u('cliente_ana2'), 'HP-ANA-2', 29.90);
+select pg_temp.indicado('off', 'camila');
+select pg_temp.compra(pg_temp.u('off'), 'HP-OFF', 29.90);
+select public.parc_sync();
+select t.verdade('G3 switched off: the old program still runs (ANA5 paid by the old rule), Indica generates nothing',
+  (select comissao from public.parc_cobrancas where purchase_id = 'HP-ANA-2') = 3.68
+  and not exists (select 1 from public.parc_cobrancas where purchase_id = 'HP-OFF')
+  and not exists (select 1 from public.indica_decisoes where purchase_id = 'HP-OFF'));
+update public.parc_config set valor = 'true' where chave = 'indica_ativo';
+select public.parc_sync();
+select t.verdade('G4 switched on again: the pending purchase is evaluated, nothing was lost',
+  exists (select 1 from public.parc_cobrancas where purchase_id = 'HP-OFF' and code = pg_temp.codigo('camila')));
+update public.parc_config set valor = 'false' where chave = 'indica_aberto';
+select t.logar(pg_temp.u('novo_af'));
+select t.verdade('G5 closed again: a non-test subscriber cannot join by calling the server', pg_temp.erro($$select public.indica_participar('2026-11-30')$$) like '%em_homologacao%'
+  and not exists (select 1 from public.parceiros where user_id = pg_temp.u('novo_af')));
+
+-- homologation: the homologation account is a test affiliate; fictitious purchases never touch hotmart_eventos
+insert into auth.users (id) values ('6261573e-d339-466d-b7de-665d2b6c76f4') on conflict do nothing;
+insert into public.profiles (user_id, nickname, email, cpf, phone, created_at)
+values ('6261573e-d339-466d-b7de-665d2b6c76f4', 'Homologacao Vant', 'homolog@teste.vant', '11122233344', '11911112222', now() - interval '60 days');
+select t.logar('6261573e-d339-466d-b7de-665d2b6c76f4');
+select public.indica_participar('2026-11-30');
+select t.verdade('G6 a test account joins while closed (no paid plan needed)', exists (select 1 from public.parceiros where user_id = '6261573e-d339-466d-b7de-665d2b6c76f4' and tipo = 'indica'));
+select pg_temp.pessoa('ficticio', false, 1);
+update public.profiles set origem_ref = (select code from public.parceiros where user_id = '6261573e-d339-466d-b7de-665d2b6c76f4') where user_id = pg_temp.u('ficticio');
+create temp table ev_antes as select count(*) n from public.hotmart_eventos;
+select t.verdade('G7 only the payer account creates fictitious purchases', pg_temp.erro(format($$select public.indica_teste_acao('compra', %L, 'pro_anual')$$, pg_temp.u('ficticio'))) like '%sem_permissao%');
+select t.logar('79312077-3496-44b0-b543-4c9f81425425');
+select t.verdade('G8 never for an account outside the homologation', pg_temp.erro(format($$select public.indica_teste_acao('compra', %L, 'pro_anual')$$, pg_temp.u('ana_p'))) like '%conta_fora_da_homologacao%');
+create temp table tc as select public.indica_teste_acao('compra', pg_temp.u('ficticio'), 'pro_anual') ->> 'purchase_id' id;
+select t.verdade('G9 fictitious annual purchase: 30% of 337,45 = 101,24, pending 30 days, and no Hotmart event was written',
+  (select comissao = 101.24 and status = 'pendente' and origem = 'homologacao' and libera_em > now() + interval '29 days'
+     from public.parc_cobrancas where purchase_id = (select id from tc))
+  and (select count(*) from public.hotmart_eventos) = (select n from ev_antes));
+select public.indica_teste_acao('liberar', p_purchase => (select id from tc));
+select t.verdade('G10 "liberar" releases only that fictitious commission', (select status from public.parc_cobrancas where purchase_id = (select id from tc)) = 'confirmada');
+select t.logar('6261573e-d339-466d-b7de-665d2b6c76f4');
+select public.indica_pedir_saque('email', 'homolog@teste.vant');
+select t.logar('79312077-3496-44b0-b543-4c9f81425425');
+select public.indica_saque_admin((select id from public.parc_saques where user_id = '6261573e-d339-466d-b7de-665d2b6c76f4'), 'pagar', 'TESTE-PIX-1');
+select public.indica_teste_acao('reembolso', p_purchase => (select id from tc));
+select t.verdade('G11 refund after the paid withdrawal: negative balance of 101,24',
+  (select (public.indica_saldo(code) ->> 'disponivel')::numeric from public.parceiros where user_id = '6261573e-d339-466d-b7de-665d2b6c76f4') = -101.24);
+create temp table lim as select public.indica_teste_limpar() r;
+select t.verdade('G12 cleaning removes only the fictitious data (real commissions untouched)',
+  not exists (select 1 from public.parc_cobrancas where purchase_id like 'TESTE-%')
+  and not exists (select 1 from public.parc_saques where user_id = '6261573e-d339-466d-b7de-665d2b6c76f4')
+  and not exists (select 1 from public.parc_pagamentos where transacao = 'TESTE-PIX-1')
+  and (select count(*) from public.parc_cobrancas where purchase_id = 'HP-BRUNO') = 1
+  and (select count(*) from public.parc_pagamentos where code = pg_temp.codigo('rodrigo')) = 1);

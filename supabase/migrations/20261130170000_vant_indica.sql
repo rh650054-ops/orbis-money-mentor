@@ -28,7 +28,9 @@ insert into public.parc_config (chave, valor, descricao) values
   ('indica_ofertas', '{"8qbxvm9p": "essencial", "5y86n311": "pro_mensal", "ew11enu0": "pro_anual"}', 'VANT Indica: código da oferta Hotmart -> plano'),
   ('indica_precos', '{"essencial": 29.90, "pro_mensal": 49.90, "pro_anual": 337.45}', 'VANT Indica: preços comerciais à vista usados só no simulador'),
   ('indica_termos_versao', '"2026-11-30"', 'VANT Indica: versão dos termos que o participante aceita'),
-  ('indica_aberto', 'false', 'VANT Indica: false = só as contas de indica_contas_teste podem entrar (homologação); true = todos os assinantes')
+  ('indica_aberto', 'false', 'VANT Indica: false = só as contas de indica_contas_teste podem entrar (homologação); true = todos os assinantes'),
+  ('indica_ativo', 'true', 'VANT Indica: false = programa desligado na hora (sem comissões novas, sem entradas, sem saques novos, painel oculto); os dados ficam'),
+  ('indica_disponibilidade_dias', '{"CREDIT_CARD": 30, "PIX": 2, "PIX_AUTOMATIC": 2, "BILLET": 2, "padrao": 30}', 'VANT Indica: dias até o dinheiro da venda ficar disponível na Hotmart, por forma de pagamento (cartão: prazo padrão de 30 dias)')
 on conflict (chave) do nothing;
 
 -- plan names shown in the panels (display only: slugs, price ranges and VP stay the same)
@@ -210,6 +212,56 @@ revoke all on function public.indica_eh_pagador() from public, anon;
 grant execute on function public.indica_eh_pagador() to authenticated;
 
 -- ------------------------------------------------------------------ 3) the hourly rule
+create or replace function public.indica_ligado() returns boolean
+language sql stable security definer set search_path to 'public' as $$
+  select coalesce((public.parc_cfg('indica_ativo'))::boolean, true)
+$$;
+revoke all on function public.indica_ligado() from public, anon, authenticated;
+
+-- homologation purchases: fictitious, created only by the payer account for accounts referred by a test
+-- affiliate. They never touch hotmart_eventos (cash, revenue, subscriptions): only the Indica rule reads them.
+create table if not exists public.indica_compras_teste (
+  purchase_id text primary key,
+  user_id uuid not null,
+  valor numeric not null check (valor > 0),
+  oferta text,
+  tipo_pagamento text not null default 'CREDIT_CARD',
+  parcelas integer not null default 1,
+  estorno text check (estorno in ('PURCHASE_REFUNDED', 'PURCHASE_CHARGEBACK')),
+  estornado_em timestamptz,
+  criado_em timestamptz not null default now(),
+  por uuid
+);
+alter table public.indica_compras_teste enable row level security;
+revoke all on public.indica_compras_teste from public, anon, authenticated;
+
+-- what the rule reads: the real Hotmart first charges, plus the homologation purchases
+create or replace function public.indica_compras_fonte()
+returns table (purchase_id text, user_id uuid, subscription_id text, bruto numeric, liquido numeric, recebido_em timestamptz,
+               renovacao boolean, payload jsonb, origem text)
+language sql stable security definer set search_path to 'public' as $$
+  select c.purchase_id, c.user_id, c.subscription_id, c.bruto, c.liquido, c.recebido_em, c.renovacao,
+         (select e.payload from public.hotmart_eventos e where e.purchase_id = c.purchase_id
+           and e.event_type in ('PURCHASE_APPROVED', 'PURCHASE_COMPLETE') order by e.recebido_em limit 1), 'hotmart'
+    from public._crm_compras_hotmart c
+  union all
+  select t.purchase_id, t.user_id, null, t.valor, t.valor, t.criado_em, false,
+         jsonb_build_object('data', jsonb_build_object(
+           'product', jsonb_build_object('warranty_date', to_char((t.criado_em + interval '7 days') at time zone 'UTC', 'YYYY-MM-DD"T"00:00:00"Z"')),
+           'purchase', jsonb_build_object('approved_date', (extract(epoch from t.criado_em) * 1000)::bigint, 'offer', jsonb_build_object('code', t.oferta),
+             'recurrence_number', 1, 'payment', jsonb_build_object('type', t.tipo_pagamento, 'installments_number', t.parcelas)))), 'homologacao'
+    from public.indica_compras_teste t
+$$;
+create or replace function public.indica_estornos_fonte() returns table (purchase_id text, event_type text)
+language sql stable security definer set search_path to 'public' as $$
+  select purchase_id, min(event_type) from public.hotmart_eventos
+   where upper(event_type) in ('PURCHASE_REFUNDED', 'PURCHASE_CHARGEBACK', 'PURCHASE_CANCELED', 'PURCHASE_PROTEST') and purchase_id is not null
+   group by purchase_id
+  union all
+  select purchase_id, estorno from public.indica_compras_teste where estorno is not null
+$$;
+revoke all on function public.indica_compras_fonte(), public.indica_estornos_fonte() from public, anon, authenticated;
+
 create or replace function public.indica_sync() returns jsonb
 language plpgsql security definer set search_path to 'public' as $$
 declare
@@ -217,16 +269,16 @@ declare
   v_validade int := coalesce(public.parc_cfg_num('indica_validade_dias'), 90)::int;
   v_garantia int := coalesce(public.parc_cfg_num('indica_garantia_dias'), 7)::int;
   v_motivo text; v_plano text; v_fim_garantia date; v_forma text; v_parcelas int; v_rec int;
+  v_aprovado timestamptz; v_dias_disp int; v_libera timestamptz; v_disp jsonb := coalesce(public.parc_cfg('indica_disponibilidade_dias'), '{}'::jsonb);
   v_novas int := 0; v_analise int := 0; v_recusas int := 0; v_canc int := 0; v_estornos int := 0; v_conf int := 0;
 begin
+  if not public.indica_ligado() then return jsonb_build_object('desligado', true); end if;
   -- a) first payments of accounts that came through an Indica link (the account decides; sck only checks)
   for r in
-    select c.purchase_id, c.user_id, c.subscription_id, c.bruto, c.liquido, c.recebido_em, c.renovacao,
+    select c.purchase_id, c.user_id, c.subscription_id, c.bruto, c.liquido, c.recebido_em, c.renovacao, c.payload, c.origem,
            p.code, p.user_id as afiliado, p.status as afiliado_status, pr.created_at as conta_em,
-           a.code as juiz_code, jp.tipo as juiz_tipo,
-           (select e.payload from public.hotmart_eventos e where e.purchase_id = c.purchase_id
-             and e.event_type in ('PURCHASE_APPROVED', 'PURCHASE_COMPLETE') order by e.recebido_em limit 1) as payload
-      from public._crm_compras_hotmart c
+           a.code as juiz_code, jp.tipo as juiz_tipo
+      from public.indica_compras_fonte() c
       join public.profiles pr on pr.user_id = c.user_id
       join public.parceiros p on upper(p.code) = upper(btrim(pr.origem_ref)) and p.tipo = 'indica'
       left join public.orbis_atribuicao a on a.user_id = c.user_id
@@ -276,6 +328,12 @@ begin
     v_plano := coalesce(public.parc_cfg('indica_ofertas') ->> (r.payload #>> '{data,purchase,offer,code}'), public.parc_plano_por_bruto(r.bruto));
     v_fim_garantia := coalesce(((nullif(r.payload #>> '{data,product,warranty_date}', ''))::timestamptz at time zone 'UTC')::date,
                                (r.recebido_em at time zone 'America/Sao_Paulo')::date + v_garantia);
+    -- available only when BOTH hold: the guarantee ended one day ago AND Hotmart released the money of this sale
+    -- to VANT (card 30 days by default, Pix/boleto 2): the commission is never paid out of VANT's own cash
+    v_aprovado := coalesce(case when (r.payload #>> '{data,purchase,approved_date}') ~ '^\d+$'
+                                then to_timestamp(((r.payload #>> '{data,purchase,approved_date}')::bigint / 1000)::double precision) end, r.recebido_em);
+    v_dias_disp := coalesce((v_disp ->> coalesce(v_forma, ''))::int, (v_disp ->> 'padrao')::int, 30);
+    v_libera := greatest((v_fim_garantia + 1)::timestamp at time zone 'America/Sao_Paulo', v_aprovado + make_interval(days => v_dias_disp));
     begin
       insert into public.parc_cobrancas (purchase_id, code, user_id, subscription_id, plano, tipo, bruto, taxa, liquido, pct_aplicado, pct_bonus,
                                          comissao, vp, ocorreu_em, status, libera_em, origem, motivo)
@@ -283,7 +341,7 @@ begin
               v_pct, 0, round(r.bruto * v_pct / 100, 2), 0, r.recebido_em,
               -- installments outside the credit card arrive month by month: never paid in advance
               case when v_parcelas > 1 and coalesce(v_forma, '') <> 'CREDIT_CARD' then 'em_analise' else 'pendente' end,
-              (v_fim_garantia + 1)::timestamp at time zone 'America/Sao_Paulo', 'hotmart',
+              v_libera, r.origem,
               case when v_parcelas > 1 and coalesce(v_forma, '') <> 'CREDIT_CARD' then 'parcelado_sem_cartao' end);
       insert into public.indica_decisoes (purchase_id, code, user_id, decisao, motivo)
       values (r.purchase_id, r.code, r.user_id, case when v_parcelas > 1 and coalesce(v_forma, '') <> 'CREDIT_CARD' then 'em_analise' else 'comissao' end, null);
@@ -311,15 +369,14 @@ begin
   for r in
     select x.id, x.code, x.user_id, x.purchase_id, x.status, x.saque_id, x.comissao, e.event_type
       from public.parc_cobrancas x
-      join (select purchase_id, min(event_type) as event_type from public.hotmart_eventos
-             where upper(event_type) in ('PURCHASE_REFUNDED', 'PURCHASE_CHARGEBACK', 'PURCHASE_CANCELED', 'PURCHASE_PROTEST')
-               and purchase_id is not null group by purchase_id) e on e.purchase_id = x.purchase_id
+      join public.indica_estornos_fonte() e on e.purchase_id = x.purchase_id
      where x.tipo = 'indica' and x.cancelada_em is null
   loop
     if r.status = 'paga' then
       -- already paid: the history stays, a negative entry is compensated by the next commissions
       insert into public.parc_cobrancas (purchase_id, code, user_id, tipo, comissao, ocorreu_em, status, confirmada_em, motivo, origem)
-      values (r.purchase_id, r.code, r.user_id, 'estorno', -r.comissao, now(), 'confirmada', now(), 'estorno depois do saque: ' || r.event_type, 'hotmart')
+      values (r.purchase_id, r.code, r.user_id, 'estorno', -r.comissao, now(), 'confirmada', now(), 'estorno depois do saque: ' || r.event_type,
+              case when r.purchase_id like 'TESTE-%' then 'homologacao' else 'hotmart' end)
       on conflict do nothing;
       update public.parc_cobrancas set cancelada_em = now(), motivo = 'estornada depois do saque: ' || r.event_type where id = r.id;
       perform public.indica_alerta('estorno_apos_saque', r.purchase_id, r.code, r.user_id, jsonb_build_object('valor', r.comissao));
@@ -337,7 +394,7 @@ begin
     end if;
   end loop;
 
-  -- d) pending -> available one day after the guarantee ends
+  -- d) pending -> available (guarantee + 1 day, and the money released by Hotmart)
   with c as (update public.parc_cobrancas set status = 'confirmada', confirmada_em = now()
               where tipo = 'indica' and status = 'pendente' and libera_em <= now() returning 1)
   select count(*) into v_conf from c;
@@ -543,6 +600,7 @@ declare u uuid := auth.uid(); v_code text; pr record;
 begin
   if u is null then raise exception 'sem_login'; end if;
   if exists (select 1 from public.parceiros where user_id = u) then return public.indica_painel(); end if;
+  if not public.indica_ligado() then raise exception 'programa_desligado'; end if;
   if p_termos_versao is distinct from (public.parc_cfg('indica_termos_versao') #>> '{}') then raise exception 'termos_desatualizados'; end if;
   if not public.indica_pode_entrar(u) then raise exception 'em_homologacao'; end if;
   if not public.indica_assinante_ativo(u) then raise exception 'precisa_assinatura_ativa'; end if;
@@ -568,7 +626,7 @@ create or replace function public.indica_painel() returns jsonb
 language plpgsql stable security definer set search_path to 'public' as $$
 declare u uuid := auth.uid(); p public.parceiros%rowtype; s jsonb; v_min numeric; v_dom text; v_pago boolean;
 begin
-  if u is null then return null; end if;
+  if u is null or not public.indica_ligado() then return null; end if;
   v_min := coalesce(public.parc_cfg_num('indica_saque_minimo'), 50);
   select * into p from public.parceiros where user_id = u;
   if not found then
@@ -647,6 +705,7 @@ declare u uuid := auth.uid(); p public.parceiros%rowtype; v_min numeric; v_chave
         v_id bigint; v_total numeric;
 begin
   if u is null then raise exception 'sem_login'; end if;
+  if not public.indica_ligado() then raise exception 'programa_desligado'; end if;
   -- the partner row is the lock: two taps or two phones at once wait here, one after the other
   select * into p from public.parceiros where user_id = u and tipo = 'indica' for update;
   if not found then raise exception 'nao_participa'; end if;
@@ -690,7 +749,7 @@ end $$;
 
 create or replace function public.indica_kit() returns jsonb
 language sql stable security definer set search_path to 'public' as $$
-  select case when auth.uid() is null or not exists (select 1 from public.parceiros where user_id = auth.uid() and tipo = 'indica') then null
+  select case when auth.uid() is null or not public.indica_ligado() or not exists (select 1 from public.parceiros where user_id = auth.uid() and tipo = 'indica') then null
     else coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'tipo', m.tipo, 'titulo', m.titulo, 'texto', m.texto, 'arquivo', m.arquivo_url)
                     order by m.tipo, m.ordem, m.id) from public.parc_materiais m where m.ativo), '[]'::jsonb) end
 $$;
@@ -784,6 +843,7 @@ begin
         from pp)
     select jsonb_build_object(
       'de', p_de, 'ate', p_ate, 'tipo', t,
+      'aberto', coalesce((public.parc_cfg('indica_aberto'))::boolean, false), 'ligado', public.indica_ligado(),
       'novos_afiliados', (select count(*) from pp where pp.tipo = 'indica' and pp.entrou_em >= v_ini and pp.entrou_em < v_fim),
       'afiliados_com_venda', (select count(*) from por where por.assinaturas > 0),
       'cadastros', (select coalesce(sum(cadastros), 0) from por),
@@ -968,3 +1028,90 @@ begin
      where p.tipo <> 'indica') z                                                -- indica: own view
   ), '[]'::jsonb);
 end $function$;
+
+-- ------------------------------------------------------------------ 8) homologation (fictitious purchases)
+-- Only the payer account, only for accounts referred by a TEST affiliate (indica_contas_teste). Nothing here writes
+-- hotmart_eventos, subscriptions, the cash or any real customer: indica_compras_teste is read only by indica_sync.
+create or replace function public.indica_teste_conta_ok(p_user uuid) returns boolean
+language sql stable security definer set search_path to 'public' as $$
+  select exists (select 1 from public.profiles pr join public.parceiros p on upper(p.code) = upper(btrim(pr.origem_ref)) and p.tipo = 'indica'
+                  where pr.user_id = p_user and p.user_id = any (public.indica_cfg_ids('indica_contas_teste')))
+$$;
+revoke all on function public.indica_teste_conta_ok(uuid) from public, anon, authenticated;
+
+create or replace function public.indica_teste_contas() returns jsonb
+language plpgsql stable security definer set search_path to 'public' as $$
+begin
+  if not public.indica_eh_pagador() then raise exception 'sem_permissao'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('user_id', pr.user_id, 'nome', public.parc_nome_curto(pr.nickname), 'afiliado', p.nome,
+      'code', p.code, 'desde', pr.created_at, 'trial', pr.trial_start is not null,
+      'compras', (select coalesce(jsonb_agg(jsonb_build_object('purchase_id', t.purchase_id, 'valor', t.valor, 'estorno', t.estorno,
+                    'comissao', (select jsonb_build_object('valor', c.comissao, 'status', c.status, 'libera_em', c.libera_em, 'saque', c.saque_id)
+                                   from public.parc_cobrancas c where c.purchase_id = t.purchase_id and c.tipo = 'indica'),
+                    'decisao', (select d.motivo from public.indica_decisoes d where d.purchase_id = t.purchase_id)) order by t.criado_em), '[]'::jsonb)
+                  from public.indica_compras_teste t where t.user_id = pr.user_id))
+      order by pr.created_at desc)
+    from public.profiles pr join public.parceiros p on upper(p.code) = upper(btrim(pr.origem_ref)) and p.tipo = 'indica'
+   where p.user_id = any (public.indica_cfg_ids('indica_contas_teste'))), '[]'::jsonb);
+end $$;
+
+create or replace function public.indica_teste_acao(p_acao text, p_user uuid default null, p_plano text default 'essencial',
+  p_tipo text default 'CREDIT_CARD', p_parcelas integer default 1, p_purchase text default null) returns jsonb
+language plpgsql security definer set search_path to 'public' as $$
+declare v_id text; v_valor numeric; v_oferta text;
+begin
+  if not public.indica_eh_pagador() then raise exception 'sem_permissao'; end if;
+  if p_acao = 'compra' then
+    if not public.indica_teste_conta_ok(p_user) then raise exception 'conta_fora_da_homologacao'; end if;
+    v_valor := coalesce((public.parc_cfg('indica_precos') ->> p_plano)::numeric, 0);
+    if v_valor <= 0 then raise exception 'plano_invalido'; end if;
+    select k into v_oferta from jsonb_each_text(public.parc_cfg('indica_ofertas')) x(k, v) where v = p_plano limit 1;
+    v_id := 'TESTE-' || upper(substr(md5(random()::text), 1, 10));
+    insert into public.indica_compras_teste (purchase_id, user_id, valor, oferta, tipo_pagamento, parcelas, por)
+    values (v_id, p_user, v_valor, v_oferta, coalesce(p_tipo, 'CREDIT_CARD'), greatest(coalesce(p_parcelas, 1), 1), auth.uid());
+  elsif p_acao in ('reembolso', 'chargeback') then
+    update public.indica_compras_teste set estorno = case p_acao when 'reembolso' then 'PURCHASE_REFUNDED' else 'PURCHASE_CHARGEBACK' end,
+           estornado_em = now() where purchase_id = p_purchase and estorno is null;
+    if not found then raise exception 'compra_de_teste_inexistente'; end if;
+  elsif p_acao = 'liberar' then
+    -- skips the waiting time of ONE fictitious purchase (the real rule never changes)
+    update public.parc_cobrancas set libera_em = now() - interval '1 second'
+     where purchase_id = p_purchase and purchase_id like 'TESTE-%' and tipo = 'indica' and status = 'pendente';
+    if not found then raise exception 'nada_a_liberar'; end if;
+  elsif p_acao <> 'sincronizar' then
+    raise exception 'acao_invalida';
+  end if;
+  insert into public.parc_admin_log (por, acao, alvo, detalhe)
+  values (auth.uid(), 'homologacao_' || p_acao, coalesce(v_id, p_purchase, p_user::text), jsonb_build_object('plano', p_plano, 'tipo', p_tipo));
+  -- the same hourly job, run now (idempotent): attribution, commissions, refunds, release
+  return jsonb_build_object('purchase_id', coalesce(v_id, p_purchase), 'sync', public.parc_sync());
+end $$;
+
+-- after the homologation: removes everything fictitious (purchases, commissions, withdrawals and payments of TEST
+-- affiliates that only carry TESTE- commissions). Real data is never touched.
+create or replace function public.indica_teste_limpar() returns jsonb
+language plpgsql security definer set search_path to 'public' as $$
+declare v_saques bigint[]; v_pag bigint[]; n_c int; n_s int;
+begin
+  if not public.indica_eh_pagador() then raise exception 'sem_permissao'; end if;
+  select coalesce(array_agg(distinct s.id), '{}'), coalesce(array_agg(distinct s.pagamento_id) filter (where s.pagamento_id is not null), '{}')
+    into v_saques, v_pag
+    from public.parc_saques s join public.parceiros p on p.code = s.code
+   where p.user_id = any (public.indica_cfg_ids('indica_contas_teste'))
+     and not exists (select 1 from public.parc_cobrancas c where c.saque_id = s.id and c.purchase_id not like 'TESTE-%');
+  update public.parc_cobrancas set saque_id = null where saque_id = any (v_saques);
+  delete from public.parc_cobrancas where purchase_id like 'TESTE-%';
+  get diagnostics n_c = row_count;
+  delete from public.parc_saques_historico where saque_id = any (v_saques);
+  delete from public.parc_saques where id = any (v_saques);
+  get diagnostics n_s = row_count;
+  delete from public.parc_pagamentos where id = any (v_pag);
+  delete from public.indica_decisoes where purchase_id like 'TESTE-%';
+  delete from public.parc_alertas where chave like 'TESTE-%';
+  delete from public.indica_compras_teste;
+  insert into public.parc_admin_log (por, acao, detalhe) values (auth.uid(), 'homologacao_limpar', jsonb_build_object('comissoes', n_c, 'saques', n_s));
+  return jsonb_build_object('comissoes', n_c, 'saques', n_s, 'pagamentos', cardinality(v_pag));
+end $$;
+
+revoke all on function public.indica_teste_contas(), public.indica_teste_acao(text, uuid, text, text, integer, text), public.indica_teste_limpar() from public, anon;
+grant execute on function public.indica_teste_contas(), public.indica_teste_acao(text, uuid, text, text, integer, text), public.indica_teste_limpar() to authenticated;

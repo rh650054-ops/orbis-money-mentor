@@ -103,6 +103,27 @@
     return (itens || '<div class="vazio">Kit vazio: os afiliados veem "a equipe está preparando os materiais".</div>') + form;
   }
 
+  function homologacaoHTML(contas, r, ctx) {
+    const { esc, brl } = ctx;
+    if (!ESTADO.pagador || r.aberto) return "";
+    const linhas = (contas || []).map((c) => `<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px">
+        <b>${esc(c.nome)}</b> <span style="color:var(--dim);font-size:12px">indicado por ${esc(c.afiliado)}${c.trial ? " · em teste grátis" : ""}</span>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
+          ${[["essencial", "Essencial"], ["pro_mensal", "Pro mensal"], ["pro_anual", "Pro anual"]].map(([p, n]) => `<button class="btn ghost" data-ind-teste="compra" data-user="${esc(c.user_id)}" data-plano="${p}">Compra fictícia ${n} (cartão)</button>`).join("")}
+          <button class="btn ghost" data-ind-teste="compra" data-user="${esc(c.user_id)}" data-plano="essencial" data-tipo="PIX">Essencial (Pix)</button>
+        </div>
+        ${(c.compras || []).map((k) => `<div style="font-size:12px;margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+            <span>${esc(k.purchase_id)} · ${brl(k.valor)} · ${k.comissao ? esc(k.comissao.status) + " " + brl(k.comissao.valor) : esc(k.decisao || "aguardando")}${k.estorno ? " · " + esc(k.estorno) : ""}</span>
+            ${k.comissao && k.comissao.status === "pendente" ? `<button class="btn ghost" data-ind-teste="liberar" data-purchase="${esc(k.purchase_id)}">Liberar agora</button>` : ""}
+            ${k.estorno ? "" : `<button class="btn ghost" data-ind-teste="reembolso" data-purchase="${esc(k.purchase_id)}">Reembolso</button><button class="btn ghost" data-ind-teste="chargeback" data-purchase="${esc(k.purchase_id)}">Chargeback</button>`}
+          </div>`).join("")}
+      </div>`).join("");
+    return `<h3 class="sec" style="margin-top:18px">Homologação · compras fictícias</h3>
+      <p style="font-size:12px;color:var(--dim)">Só para contas indicadas pelas contas de teste. Não grava nada na Hotmart, nas assinaturas nem no caixa. Programa fechado: só as contas de homologação entram.</p>
+      ${linhas || '<div class="vazio">Nenhuma conta indicada pelas contas de teste ainda. Crie uma conta pelo link de indicação.</div>'}
+      <div style="display:flex;gap:6px;margin-top:10px"><button class="btn ghost" data-ind-teste="sincronizar">Sincronizar agora</button><button class="btn ghost" id="indLimpar">Apagar dados fictícios</button></div>`;
+  }
+
   async function render(el, ctx) {
     el.innerHTML = `<div class="vazio">Carregando o VANT Indica…</div>`;
     try {
@@ -112,10 +133,12 @@
         rpc(ctx, "crm_indica_resumo", { p_de: dia(de), p_ate: dia(ate), p_tipo: ESTADO.tipo }),
         rpc(ctx, "crm_indica_saques"), rpc(ctx, "crm_indica_alertas"), rpc(ctx, "crm_indica_materiais"),
       ]);
+      const teste = ESTADO.pagador && !r.aberto ? await rpc(ctx, "indica_teste_contas") : [];
       el.innerHTML = `${resumoHTML(r, ctx)}
         <h3 class="sec" style="margin-top:18px">Saques para pagar</h3>${saquesHTML(saques || [], ctx)}
         <h3 class="sec" style="margin-top:18px">Possíveis fraudes</h3>${alertasHTML(alertas || [], ctx)}
         <h3 class="sec" style="margin-top:18px">Kit de divulgação</h3>${materiaisHTML(mats || [], ctx)}
+        ${homologacaoHTML(teste, r, ctx)}
         ${ESTADO.pagador ? "" : '<p style="font-size:12px;color:var(--dim);margin-top:14px">Somente leitura: aprovar e pagar saques é só da conta do Rick.</p>'}`;
       ligar(el, ctx);
     } catch (e) {
@@ -145,6 +168,15 @@
       rpc(ctx, "crm_indica_material_salvar", { p_id: m.id, p_tipo: m.tipo, p_titulo: m.titulo, p_texto: m.texto, p_arquivo_url: m.arquivo_url, p_ativo: b.dataset.v === "1", p_ordem: m.ordem })
         .then(() => feito("Kit atualizado")).catch(falhou);
     }));
+    el.querySelectorAll("[data-ind-teste]").forEach((b) => b.addEventListener("click", () => {
+      b.disabled = true;
+      rpc(ctx, "indica_teste_acao", { p_acao: b.dataset.indTeste, p_user: b.dataset.user || null, p_plano: b.dataset.plano || "essencial",
+        p_tipo: b.dataset.tipo || "CREDIT_CARD", p_parcelas: 1, p_purchase: b.dataset.purchase || null })
+        .then(() => feito("Homologação: " + b.dataset.indTeste)).catch((e) => { b.disabled = false; falhou(e); });
+    }));
+    const limpar = el.querySelector("#indLimpar");
+    if (limpar) limpar.addEventListener("click", () => { if (!window.confirm("Apagar todas as compras, comissões e saques fictícios?")) return;
+      rpc(ctx, "indica_teste_limpar").then(() => feito("Dados fictícios apagados")).catch(falhou); });
     const salvar = el.querySelector("#indMatSalvar");
     if (salvar) salvar.addEventListener("click", () => rpc(ctx, "crm_indica_material_salvar", {
       p_id: null, p_tipo: el.querySelector("#indMatTipo").value, p_titulo: el.querySelector("#indMatTitulo").value,
