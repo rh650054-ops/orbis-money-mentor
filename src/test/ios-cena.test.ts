@@ -56,7 +56,7 @@ describe("VANT Focus base (29/11/2026)", () => {
 
   it("the project builds the extensions with their final bundle ids and embeds them in the app", () => {
     const pbx = ler("ios/App/App.xcodeproj/project.pbxproj");
-    for (const b of ["app.vant.vendas.focus.monitor", "app.vant.vendas.focus.escudo", "app.vant.vendas.focus.acao"]) expect(pbx).toContain(`PRODUCT_BUNDLE_IDENTIFIER = ${b};`);
+    for (const b of ["app.vant.vendas.focusmonitor", "app.vant.vendas.focusescudo", "app.vant.vendas.focusacao"]) expect(pbx).toContain(`PRODUCT_BUNDLE_IDENTIFIER = ${b};`);
     for (const x of ["VantFocusMonitor", "VantFocusEscudo", "VantFocusAcao"]) expect(pbx).toContain(`${x}.appex in Embed Foundation Extensions`);
     expect(pbx).toContain("VantQuick.appex in Embed Foundation Extensions");
   });

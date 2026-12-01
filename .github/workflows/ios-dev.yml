@@ -85,7 +85,7 @@ jobs:
             const t = await r.text(); return { ok: r.ok, status: r.status, j: t ? JSON.parse(t) : {} }; };
           const lista = async (p) => { const r = await api("GET", p); if (!r.ok) { console.log(`  (could not read ${p}: HTTP ${r.status})`); return []; } return r.j.data || []; };
           const DEV = ["app.vant.vendas.dev", "app.vant.vendas.dev.quick", "app.vant.vendas.dev.focus.monitor", "app.vant.vendas.dev.focus.escudo", "app.vant.vendas.dev.focus.acao"];
-          const PROD = ["app.vant.vendas", "app.vant.vendas.quick", "app.vant.vendas.focus.monitor", "app.vant.vendas.focus.escudo", "app.vant.vendas.focus.acao"];
+          const PROD = ["app.vant.vendas", "app.vant.vendas.quick", "app.vant.vendas.focusmonitor", "app.vant.vendas.focusescudo", "app.vant.vendas.focusacao"];
 
           console.log("== Devices (iPhone) ==");
           let devs = await lista("/v1/devices?filter[platform]=IOS&limit=200");

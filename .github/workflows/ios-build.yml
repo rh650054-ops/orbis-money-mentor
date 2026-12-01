@@ -240,9 +240,9 @@ jobs:
             <key>provisioningProfiles</key><dict>
               <key>app.vant.vendas</key><string>VANT App Store</string>
               <key>app.vant.vendas.quick</key><string>VANT Quick App Store</string>
-              <key>app.vant.vendas.focus.monitor</key><string>VANT Focus Monitor App Store</string>
-              <key>app.vant.vendas.focus.escudo</key><string>VANT Focus Escudo App Store</string>
-              <key>app.vant.vendas.focus.acao</key><string>VANT Focus Acao App Store</string>
+              <key>app.vant.vendas.focusmonitor</key><string>VANT Focus Monitor App Store</string>
+              <key>app.vant.vendas.focusescudo</key><string>VANT Focus Escudo App Store</string>
+              <key>app.vant.vendas.focusacao</key><string>VANT Focus Acao App Store</string>
             </dict>
           </dict></plist>
           PLIST
