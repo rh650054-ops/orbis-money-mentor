@@ -52,7 +52,9 @@ permissions:
 
 jobs:
   ios:
-    runs-on: macos-15
+    # 01/12: GitHub's arm64 macOS runners were not acquired twice (capacity); the Intel image of
+    # macOS 15 has the same Xcode set. Homologation branch only.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     defaults:
       run:
