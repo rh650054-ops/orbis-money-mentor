@@ -49,6 +49,7 @@ vi.mock("../api/use-compra-mercado", () => ({
   useComprasMercadoQuery: () => ({ data: [] }),
 }));
 vi.mock("../components/compra-detalhe", () => ({ CompraDetalhe: () => null }));
+vi.mock("../api/use-compra-impacto", () => ({ useCompraImpacto: () => ({ data: [] }) }));
 vi.mock("../api/use-concluir-compra-mutation", () => ({
   useConcluirCompraMutation: () => ({ mutate, isPending: false }),
 }));

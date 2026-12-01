@@ -6,7 +6,8 @@ export const financeiroMesSchema = z.object({
   mes: z.string().optional(),
   de: z.string().optional(),
   ate: z.string().optional(),
-  status: z.enum(["sem_vendas", "sem_custos", "incompleto", "completo"]),
+  // 30/11: "estimado" = the cost of the period informed by approximation (merchandise bought)
+  status: z.enum(["sem_vendas", "sem_custos", "incompleto", "estimado", "completo"]),
   faturamento: n,
   a_receber: n,
   cmv: n,

@@ -28,7 +28,9 @@ function Numero({ rotulo, valor, cor }: { rotulo: string; valor: string; cor: st
 /** What the heading says when the server has no "resultados" (older server). Exported for the tests. */
 export function leitura(f: FinanceiroMes) {
   if (f.status === "sem_custos") return { selo: "Incompleto", nota: "informe o custo dos produtos para calcular" };
-  if (f.status === "incompleto") return { selo: "Estimado", nota: `${reais(f.faturamento_sem_custo)} vendidos sem custo` };
+  // 30/11: part of the cost unknown = incompleto (never an estimate); estimado = cost by the merchandise bought
+  if (f.status === "incompleto") return { selo: "Incompleto", nota: `${reais(f.faturamento_sem_custo)} vendidos sem custo` };
+  if (f.status === "estimado") return { selo: "Estimado", nota: "custo estimado pelo gasto com mercadoria" };
   if (f.despesas_pendentes.n > 0) return { selo: "Estimado", nota: "falta confirmar um gasto" };
   return { selo: null, nota: "com o custo de cada venda e todas as despesas" };
 }

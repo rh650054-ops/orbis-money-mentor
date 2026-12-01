@@ -38,6 +38,7 @@ import { AnimatedCurrency } from "@/shared/motion";
 import { formatCurrency } from "@/shared/lib/utils";
 import { toast } from "@/shared/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { CustoDasVendas, paraSalvar, previaTotal, semRespostas, useFechamentoCustos, useSalvarFechamentoCustos, type Respostas } from "@/features/fechamento-custos";
 import { avisar } from "@/shared/lib/avisar";
 import { getBrazilDate } from "@/shared/lib/date-utils";
 import { DefconShareCarousel } from "./DefconShareCarousel";
@@ -117,6 +118,9 @@ export function DefconFechamento({
   const [dsId, setDsId] = useState<string | null>(null);
   const [gorjetas, setGorjetas] = useState(0);
   const [linhas, setLinhas] = useState<CustoLinha[]>([]);
+  // 30/11 (fluxo financeiro): released accounts complete only the missing cost of the goods sold;
+  // the old "Mercadoria" line, which replaced the whole day cost, is not shown nor saved for them
+  const [respCustos, setRespCustos] = useState<Respostas>(semRespostas);
   const [custosCarregados, setCustosCarregados] = useState(false);
   const [novoCusto, setNovoCusto] = useState<{ nome: string; valor: string } | null>(null);
   const [salvandoCustos, setSalvandoCustos] = useState(false);
@@ -136,6 +140,13 @@ export function DefconFechamento({
   const navigate = useNavigate();
 
   const hoje = getBrazilDate();
+  const qCustos = useFechamentoCustos(userId ?? undefined, hoje);
+  const custosCore = qCustos.data ?? null;
+  const salvarCustosCore = useSalvarFechamentoCustos();
+  // the old "Mercadoria" line (it REPLACES the day cost) only when the server answered that this
+  // account is not released; while loading or after a failure it is neither shown nor saved
+  const fluxoAntigo = qCustos.isSuccess && !custosCore;
+  const linhasVisiveis = fluxoAntigo ? linhas : linhas.filter((l) => l.origem !== "cmv");
 
   /* ---- carga inicial: o que já foi registrado hoje ---- */
   useEffect(() => {
@@ -303,7 +314,7 @@ export function DefconFechamento({
   const recebido = recDin + recPix + recCar;
   const vendidoSemGorjeta = Math.max(0, totalSold - gorjetas);
   const fiado = Math.max(0, Math.round((vendidoSemGorjeta - recebido) * 100) / 100);
-  const custoTotal = linhas.reduce((t, l) => t + (l.valor > 0 ? l.valor : 0), 0);
+  const custoTotal = linhasVisiveis.reduce((t, l) => t + (l.valor > 0 ? l.valor : 0), 0) + (custosCore ? previaTotal(custosCore, respCustos) : 0);
   const lucro = vendidoSemGorjeta - custoTotal;
   const margem = vendidoSemGorjeta > 0 ? (lucro / vendidoSemGorjeta) * 100 : 0;
   const pctMeta = dailyGoal > 0 ? Math.round((vendidoSemGorjeta / dailyGoal) * 100) : 0;
@@ -349,7 +360,8 @@ export function DefconFechamento({
     if (!userId) { setPasso("relatorio"); return; }
     setSalvandoCustos(true);
     try {
-      for (const l of linhas) {
+      if (custosCore) { const a = paraSalvar(custosCore, respCustos); if (a) await salvarCustosCore.mutateAsync(a); }
+      for (const l of linhasVisiveis) {
         let erro: unknown = null;
         if (l.origem === "cmv" && dsId) {
           ({ error: erro } = await supabase.from("daily_sales").update({ cost: l.valor }).eq("id", dsId));
@@ -402,8 +414,16 @@ export function DefconFechamento({
         {!custosCarregados ? (
           <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin" style={{ color: "var(--orbis-fg-3)" }} /></div>
         ) : (
-          <Bloco style={{ marginTop: 18 }}>
-            {linhas.map((l, idx) => (
+          <>
+          {custosCore && <CustoDasVendas e={custosCore} r={respCustos} onChange={setRespCustos} />}
+          {!custosCore && !fluxoAntigo && (
+            <div className="rounded-[16px] border mt-[18px] px-4 py-3.5 flex items-center justify-between gap-3" style={{ borderColor: "var(--orbis-line)", background: "var(--orbis-surf)" }}>
+              <small className="text-[12.5px]" style={{ color: "var(--orbis-fg-2)" }}>{qCustos.isError ? "Não consegui carregar o custo das vendas. Ele não é alterado agora." : "Carregando o custo das vendas…"}</small>
+              {qCustos.isError && <button type="button" onClick={() => void qCustos.refetch()} className="text-[12.5px] font-bold shrink-0" style={{ color: "var(--orbis-gold)" }}>Tentar de novo</button>}
+            </div>
+          )}
+          <Bloco style={{ marginTop: custosCore ? 12 : 18 }}>
+            {linhasVisiveis.map((l, idx) => (
               <div key={l.id} className="flex items-center gap-3 px-4 h-[64px]" style={idx ? { borderTop: "1px solid var(--orbis-line)" } : undefined}>
                 <span className="w-9 h-9 rounded-[11px] flex items-center justify-center shrink-0" style={{ background: "rgba(245,184,0,.09)", color: "var(--orbis-gold)" }}>{iconeCusto(l)}</span>
                 <span className="flex-1 min-w-0">
@@ -421,6 +441,7 @@ export function DefconFechamento({
               <span className="orbis-num text-[17px] font-extrabold" style={{ color: custoTotal > 0 ? "var(--orbis-custo)" : "var(--orbis-fg-3)" }}>{formatCurrency(custoTotal)}</span>
             </div>
           </Bloco>
+          </>
         )}
 
         {novoCusto ? (
@@ -456,7 +477,7 @@ export function DefconFechamento({
           </div>
         )}
 
-        <button onClick={salvarCustos} disabled={salvandoCustos || !custosCarregados} className="orbis-cta w-full mt-5">
+        <button onClick={salvarCustos} disabled={salvandoCustos || !custosCarregados || qCustos.isLoading} className="orbis-cta w-full mt-5">
           {salvandoCustos ? <Loader2 className="w-5 h-5 animate-spin" /> : "VER MEU RELATÓRIO"}
         </button>
         <p className="text-[11.5px] text-center mt-2.5" style={{ color: "var(--orbis-fg-3)" }}>Deixou em R$ 0? Então não conta.</p>
