@@ -21,7 +21,10 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "liberar", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "rebloquear", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "encerrar", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "eventos", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "eventos", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "abrirAjustes", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "configurar", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "escolherUm", returnType: CAPPluginReturnPromise)
     ]
 
     private var observador: NSObjectProtocol?
@@ -54,12 +57,7 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
     @available(iOS 16.0, *)
     static func retrato() -> [String: Any] {
         let s = FocoArmazem.selecao()
-        let aut: String
-        switch AuthorizationCenter.shared.authorizationStatus {
-        case .approved: aut = "aprovado"
-        case .denied: aut = "negado"
-        default: aut = "pendente"
-        }
+        let aut = Self.autorizacao()
         var r: [String: Any] = [
             "disponivel": true, "autorizacao": aut,
             "apps": s.applicationTokens.count, "categorias": s.categoryTokens.count, "sites": s.webDomainTokens.count,
@@ -70,6 +68,68 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
         r["pedidoUmApp"] = FocoArmazem.pedidoApp != nil
         r["liberadoUmApp"] = FocoArmazem.liberadoAte != nil && FocoArmazem.liberadoApp != nil
         return r
+    }
+
+    /// 01/12: four states: never asked ("pendente"), given ("aprovado"), refused ("negado") and given
+    /// once then taken away in Settings ("revogado").
+    @available(iOS 16.0, *)
+    static func autorizacao() -> String {
+        switch AuthorizationCenter.shared.authorizationStatus {
+        case .approved: FocoArmazem.jaAprovado = true; return "aprovado"
+        case .denied: return FocoArmazem.jaAprovado ? "revogado" : "negado"
+        default: return FocoArmazem.jaAprovado ? "revogado" : "pendente"
+        }
+    }
+
+    /// The VANT page in the iPhone Settings (the public way in; Screen Time has no public link).
+    @objc func abrirAjustes(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            call.resolve()
+        }
+    }
+
+    /// 01/12: the setup screen, native so it can show the chosen apps with their real icons and names
+    /// (Apple only draws them in native views). "ligado" (the DEFCON switch) comes in and goes back.
+    @objc func configurar(_ call: CAPPluginCall) {
+        guard #available(iOS 16.0, *) else { call.resolve(["disponivel": false]); return }
+        let ligado = call.getBool("ligado") ?? true
+        DispatchQueue.main.async {
+            guard let vc = self.bridge?.viewController else { call.reject("sem_tela"); return }
+            let tela = FocoConfiguracao(selecao: FocoArmazem.selecao(), ligado: ligado, autorizacao: Self.autorizacao(),
+                salvar: { s in FocoArmazem.salvarSelecao(s); FocoArmazem.reavaliar() },
+                fim: { novo in
+                    vc.dismiss(animated: true)
+                    var r = Self.retrato(); r["ligado"] = novo
+                    call.resolve(r)
+                })
+            let host = UIHostingController(rootView: tela)
+            host.modalPresentationStyle = .pageSheet
+            host.overrideUserInterfaceStyle = .dark
+            host.isModalInPresentation = true   // closes only through its own button, so the call always resolves
+            vc.present(host, animated: true)
+        }
+    }
+
+    /// 01/12: in the access request, the seller picks ONE of the blocked apps (shown with its icon and
+    /// name); the next "liberar" with soApp frees only that one.
+    @objc func escolherUm(_ call: CAPPluginCall) {
+        guard #available(iOS 16.0, *) else { call.resolve(["escolhido": false]); return }
+        DispatchQueue.main.async {
+            guard let vc = self.bridge?.viewController else { call.reject("sem_tela"); return }
+            let apps = Array(FocoArmazem.selecao().applicationTokens)
+            let tela = FocoEscolherUm(apps: apps) { token in
+                vc.dismiss(animated: true)
+                if let token { FocoArmazem.pedidoApp = token }
+                var r = Self.retrato(); r["escolhido"] = token != nil
+                call.resolve(r)
+            }
+            let host = UIHostingController(rootView: tela)
+            host.modalPresentationStyle = .pageSheet
+            host.overrideUserInterfaceStyle = .dark
+            host.isModalInPresentation = true   // closes only through its own button, so the call always resolves
+            vc.present(host, animated: true)
+        }
     }
 
     @objc func autorizar(_ call: CAPPluginCall) {
@@ -180,6 +240,245 @@ struct FocoSeletor: View {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { fim(nil) } }
                     ToolbarItem(placement: .confirmationAction) { Button("Salvar") { fim(escolha) } }
                 }
+        }
+        .preferredColorScheme(.dark)
+    }
+}
+
+// MARK: - VANT Focus 2.0 native screens (Rick, 01/12/2026): deep black, gold accents, Apple's own
+// icons and names for the chosen apps (Label(token) is the only way to show them).
+
+@available(iOS 16.0, *)
+enum FocoCor {
+    static let ouro = Color(red: 0.96, green: 0.72, blue: 0.0)
+    static let fundo = Color(red: 0.02, green: 0.02, blue: 0.025)
+    static let cartao = Color(red: 0.075, green: 0.07, blue: 0.065)
+    static let linha = Color.white.opacity(0.07)
+    static let texto = Color(white: 0.96)
+    static let apagado = Color(white: 0.58)
+    static let verde = Color(red: 0.2, green: 0.78, blue: 0.45)
+    static let coral = Color(red: 0.95, green: 0.42, blue: 0.36)
+}
+
+@available(iOS 16.0, *)
+private func toque() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+
+/// The setup: permission status, the chosen apps (icon + name), add or remove them with Apple's
+/// picker, the switch "with the DEFCON", and how the temporary unlock works.
+@available(iOS 16.0, *)
+struct FocoConfiguracao: View {
+    @State var selecao: FamilyActivitySelection
+    @State var ligado: Bool
+    @State var autorizacao: String
+    @State private var escolhendo = false
+    @State private var infoPermissao = false
+    let salvar: (FamilyActivitySelection) -> Void
+    let fim: (Bool) -> Void
+
+    init(selecao: FamilyActivitySelection, ligado: Bool, autorizacao: String,
+         salvar: @escaping (FamilyActivitySelection) -> Void, fim: @escaping (Bool) -> Void) {
+        _selecao = State(initialValue: selecao); _ligado = State(initialValue: ligado)
+        _autorizacao = State(initialValue: autorizacao); self.salvar = salvar; self.fim = fim
+    }
+
+    private var autorizado: Bool { autorizacao == "aprovado" }
+    private var vazio: Bool { selecao.applicationTokens.isEmpty && selecao.categoryTokens.isEmpty && selecao.webDomainTokens.isEmpty }
+
+    var body: some View {
+        NavigationView {
+            ScrollView {
+                VStack(spacing: 14) {
+                    permissao
+                    apps
+                    comDefcon
+                    comoFunciona
+                }
+                .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 30)
+            }
+            .background(fundo.ignoresSafeArea())
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    (Text("VANT ").foregroundColor(FocoCor.texto) + Text("Focus").foregroundColor(FocoCor.ouro))
+                        .font(.system(size: 17, weight: .heavy))
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Concluir") { toque(); fim(ligado) }.foregroundColor(FocoCor.ouro).font(.system(size: 16, weight: .bold))
+                }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .familyActivityPicker(isPresented: $escolhendo, selection: $selecao)
+        .onChange(of: selecao) { s in salvar(s) }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            autorizacao = VantFocusPlugin.autorizacao()   // back from Settings
+        }
+        .confirmationDialog("Tempo de Uso", isPresented: $infoPermissao, titleVisibility: .visible) {
+            Button("Abrir Ajustes do iPhone") { abrirAjustes() }
+            Button("Fechar", role: .cancel) {}
+        } message: {
+            Text(autorizado
+                 ? "O VANT Focus tem acesso ao Tempo de Uso. Para retirar, vá em Ajustes > Tempo de Uso > Apps com acesso ao Tempo de Uso."
+                 : "Sem o acesso ao Tempo de Uso o VANT Focus não bloqueia nada. Ative em Ajustes > Tempo de Uso.")
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private var fundo: some View {
+        ZStack {
+            FocoCor.fundo
+            RadialGradient(colors: [FocoCor.ouro.opacity(0.16), .clear], center: .top, startRadius: 10, endRadius: 420)
+        }
+    }
+
+    // MARK: permission
+
+    private var permissao: some View {
+        Button {
+            toque()
+            if autorizacao == "pendente" {
+                Task { @MainActor in
+                    try? await AuthorizationCenter.shared.requestAuthorization(for: .individual)
+                    autorizacao = VantFocusPlugin.autorizacao()
+                }
+            } else { infoPermissao = true }
+        } label: {
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle().fill(corPermissao.opacity(0.16)).frame(width: 40, height: 40)
+                    Image(systemName: autorizado ? "checkmark" : autorizacao == "pendente" ? "hourglass" : "exclamationmark")
+                        .font(.system(size: 17, weight: .bold)).foregroundColor(corPermissao)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Permissão").font(.system(size: 16, weight: .bold)).foregroundColor(FocoCor.texto)
+                    Text(textoPermissao).font(.system(size: 13)).foregroundColor(FocoCor.apagado).multilineTextAlignment(.leading)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundColor(FocoCor.apagado)
+            }
+            .padding(16).background(cartao)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var corPermissao: Color { autorizado ? FocoCor.verde : autorizacao == "pendente" ? FocoCor.ouro : FocoCor.coral }
+    private var textoPermissao: String {
+        switch autorizacao {
+        case "aprovado": return "Acesso ao Tempo de Uso concedido."
+        case "revogado": return "O acesso foi retirado nos Ajustes. Toque para ativar de novo."
+        case "negado": return "Acesso negado. Toque para ativar nos Ajustes."
+        default: return "Toque para permitir o acesso ao Tempo de Uso."
+        }
+    }
+
+    // MARK: apps
+
+    private var apps: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: "square.stack.3d.up.fill").foregroundColor(FocoCor.ouro).font(.system(size: 17))
+                Text("Apps para bloquear").font(.system(size: 16, weight: .bold)).foregroundColor(FocoCor.texto)
+            }
+            Text("Ficam bloqueados enquanto o DEFCON roda.").font(.system(size: 13)).foregroundColor(FocoCor.apagado)
+            if !vazio {
+                VStack(spacing: 0) {
+                    ForEach(Array(selecao.applicationTokens), id: \.self) { t in linha { Label(t) } }
+                    ForEach(Array(selecao.categoryTokens), id: \.self) { t in linha { Label(t) } }
+                    ForEach(Array(selecao.webDomainTokens), id: \.self) { t in linha { Label(t) } }
+                }
+                .background(RoundedRectangle(cornerRadius: 14).fill(Color.black.opacity(0.35)))
+            }
+            Button { toque(); escolhendo = true } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: vazio ? "plus" : "slider.horizontal.3")
+                    Text(vazio ? "Adicionar apps" : "Adicionar ou remover apps")
+                }
+                .font(.system(size: 15, weight: .bold)).foregroundColor(FocoCor.ouro)
+                .frame(maxWidth: .infinity).frame(height: 46)
+                .background(RoundedRectangle(cornerRadius: 14).stroke(FocoCor.ouro.opacity(0.35), lineWidth: 1))
+            }
+            .buttonStyle(.plain).disabled(!autorizado).opacity(autorizado ? 1 : 0.4)
+        }
+        .padding(16).background(cartao)
+    }
+
+    private func linha<C: View>(@ViewBuilder _ c: () -> C) -> some View {
+        HStack {
+            c().labelStyle(.titleAndIcon).font(.system(size: 15, weight: .semibold)).foregroundColor(FocoCor.texto)
+            Spacer()
+            Image(systemName: "lock.fill").font(.system(size: 12)).foregroundColor(FocoCor.ouro)
+        }
+        .padding(.horizontal, 14).frame(height: 48)
+        .overlay(Rectangle().fill(FocoCor.linha).frame(height: 1), alignment: .bottom)
+    }
+
+    // MARK: with the DEFCON
+
+    private var comDefcon: some View {
+        Toggle(isOn: Binding(get: { ligado }, set: { v in toque(); ligado = v })) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    Image(systemName: "link").foregroundColor(FocoCor.ouro)
+                    Text("Ligar junto com o DEFCON").font(.system(size: 16, weight: .bold)).foregroundColor(FocoCor.texto)
+                }
+                Text("Bloqueia ao começar e libera ao encerrar.").font(.system(size: 13)).foregroundColor(FocoCor.apagado)
+            }
+        }
+        .tint(FocoCor.ouro).padding(16).background(cartao)
+    }
+
+    private var comoFunciona: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("DESBLOQUEIO TEMPORÁRIO").font(.system(size: 11, weight: .heavy)).tracking(1.6).foregroundColor(FocoCor.apagado)
+            Text("Precisa de um app? Peça acesso: a espera cresce a cada pedido (5 s, 1 min, 5 min), o acesso dura de 5 a 30 minutos e o bloqueio volta sozinho.")
+                .font(.system(size: 13)).foregroundColor(FocoCor.apagado)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
+    }
+
+    private var cartao: some View {
+        RoundedRectangle(cornerRadius: 18).fill(FocoCor.cartao)
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(FocoCor.linha, lineWidth: 1))
+    }
+
+    private func abrirAjustes() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+    }
+}
+
+/// Access request, step 1: which ONE blocked app to use (icon + name), or cancel.
+@available(iOS 16.0, *)
+struct FocoEscolherUm: View {
+    let apps: [ApplicationToken]
+    let fim: (ApplicationToken?) -> Void
+
+    var body: some View {
+        NavigationView {
+            ScrollView {
+                VStack(spacing: 0) {
+                    if apps.isEmpty {
+                        Text("Os apps foram escolhidos por categoria. Para liberar só um, toque em “Pedir acesso” na tela de bloqueio dele.")
+                            .font(.system(size: 14)).foregroundColor(FocoCor.apagado).padding(20)
+                    }
+                    ForEach(apps, id: \.self) { t in
+                        Button { toque(); fim(t) } label: {
+                            HStack {
+                                Label(t).labelStyle(.titleAndIcon).font(.system(size: 16, weight: .semibold)).foregroundColor(FocoCor.texto)
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundColor(FocoCor.ouro)
+                            }
+                            .padding(.horizontal, 16).frame(height: 54)
+                            .overlay(Rectangle().fill(FocoCor.linha).frame(height: 1), alignment: .bottom)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .background(RoundedRectangle(cornerRadius: 18).fill(FocoCor.cartao))
+                .padding(18)
+            }
+            .background(FocoCor.fundo.ignoresSafeArea())
+            .navigationTitle("Qual app você precisa?")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { fim(nil) }.foregroundColor(FocoCor.apagado) } }
         }
         .preferredColorScheme(.dark)
     }

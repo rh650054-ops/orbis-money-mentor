@@ -7,7 +7,8 @@ import { CONTAS_DEMO, criarDemo } from "./demo";
    progressive unlock 5 s / 1 min / 5 min, 5-30 min access, emergency exit) is decided by the app
    after Rick's specification. Nothing calls this yet. Never throws: the DEFCON must never break
    because the blocker failed. */
-export type Autorizacao = "aprovado" | "negado" | "pendente";
+/** 01/12: "revogado" = given once, then taken away in the iPhone Settings (iOS says "denied" for both). */
+export type Autorizacao = "aprovado" | "negado" | "revogado" | "pendente";
 
 export interface EstadoFoco {
   disponivel: boolean;
@@ -47,6 +48,12 @@ interface PluginFoco {
   /** Android only: no system picker there, the app lists the apps and saves the chosen packages */
   listarApps(): Promise<{ apps: AppAndroid[] }>;
   definirApps(o: { pacotes: string[] }): Promise<EstadoFoco>;
+  /** 01/12, iPhone: the iPhone Settings page of the VANT */
+  abrirAjustes(): Promise<void>;
+  /** 01/12, iPhone: the native setup (chosen apps with Apple's icons and names); the DEFCON switch goes in and back */
+  configurar(o: { ligado: boolean }): Promise<EstadoFoco & { ligado?: boolean }>;
+  /** 01/12, iPhone: pick ONE blocked app for the next access (then liberar with soApp frees only it) */
+  escolherUm(): Promise<EstadoFoco & { escolhido?: boolean }>;
 }
 
 export interface AppAndroid { pacote: string; nome: string; sistema: boolean; escolhido: boolean }
@@ -98,6 +105,9 @@ export const vantFocus = {
   eventos: (limpar = false) => seguro((p) => p.eventos({ limpar }).then((r) => r.eventos), [] as EventoFoco[]),
   listarApps: () => seguro((p) => p.listarApps().then((r) => r.apps), [] as AppAndroid[]),
   definirApps: (pacotes: string[]) => seguro((p) => p.definirApps({ pacotes }), INDISPONIVEL),
+  abrirAjustes: () => seguro((p) => p.abrirAjustes().then(() => true), false),
+  configurar: (ligado: boolean) => seguro((p) => p.configurar({ ligado }), INDISPONIVEL as EstadoFoco & { ligado?: boolean }),
+  escolherUm: () => seguro((p) => p.escolherUm(), INDISPONIVEL as EstadoFoco & { escolhido?: boolean }),
   /** test hook */
   _reiniciar: () => { plugin = undefined; demo = null; conta = null; },
 };

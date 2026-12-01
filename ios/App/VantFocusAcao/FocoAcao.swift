@@ -31,7 +31,7 @@ final class FocoAcao: ShieldActionDelegate {
             FocoArmazem.registrar("pediu_acesso")
             let c = UNMutableNotificationContent()
             c.title = "VANT Focus"
-            c.body = "Toque para pedir acesso no VANT."
+            c.body = "Toque para pedir acesso no VANT Focus."
             c.userInfo = ["vantFocus": "pedidoAcesso"]
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "vant.focus.pedido", content: c, trigger: nil)) { _ in fim(.close) }
         @unknown default:

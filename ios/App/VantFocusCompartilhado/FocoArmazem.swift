@@ -31,6 +31,14 @@ public enum FocoArmazem {
         static let pedidoApp = "focus.pedidoApp"
         static let liberadoApp = "focus.liberadoApp"
         static let eventos = "focus.eventos"
+        static let jaAprovado = "focus.jaAprovado"
+    }
+
+    /// 01/12: the Screen Time permission was approved at least once on this phone. iOS says "denied"
+    /// both for a refusal and for a permission taken away later; this tells the two apart.
+    public static var jaAprovado: Bool {
+        get { padroes?.bool(forKey: Chave.jaAprovado) ?? false }
+        set { padroes?.set(newValue, forKey: Chave.jaAprovado) }
     }
 
     // MARK: what the seller chose to block (opaque Apple tokens: the app never sees app names)

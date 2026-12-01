@@ -12,19 +12,21 @@ const { estado, ponte } = vi.hoisted(() => {
   iniciar: vi.fn(async () => ({ ...estado, ativo: true })),
   encerrar: vi.fn(async () => ({ ...estado, ativo: false })),
   liberar: vi.fn(async (m: number, _so?: boolean) => ({ ...estado, liberadoAte: Date.now() + m * 60_000 })),
-  rebloquear: vi.fn(), autorizar: vi.fn(), escolherApps: vi.fn(), definirApps: vi.fn(), listarApps: vi.fn(async () => []),
+  rebloquear: vi.fn(), autorizar: vi.fn(), abrirAjustes: vi.fn(async () => true), configurar: vi.fn(), escolherUm: vi.fn(), escolherApps: vi.fn(), definirApps: vi.fn(), listarApps: vi.fn(async () => []),
 };
   return { estado, ponte };
 });
 vi.mock("../api/ponte", () => ({ vantFocus: ponte, definirContaFoco: () => {} }));
 import { FocoLiberar } from "./foco-liberar";
 import { FocoLinhaInicio } from "./foco-linha-inicio";
+import { FocoAoVivo } from "./foco-ao-vivo";
+import { FocoConfigurar } from "./foco-configurar";
 import { useFocoDefcon } from "../hooks/use-foco-defcon";
 
 const envolver = (ui: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 function Espelho({ fase }: { fase: string }) { useFocoDefcon("u1", { loading: false, phase: fase, sessionDate: "2026-11-29" }); return null; }
 
-beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); Object.assign(estado, { ativo: true, apps: 2, disponivel: true }); });
+beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); Object.assign(estado, { ativo: true, apps: 2, disponivel: true, autorizacao: "aprovado" }); });
 afterEach(() => vi.useRealTimers());
 
 describe("VANT Focus follows the DEFCON", () => {
@@ -53,28 +55,47 @@ describe("VANT Focus follows the DEFCON", () => {
   });
 });
 
-describe("access request: wait, then 5-30 min, re-block by itself, emergency exit", () => {
-  it("first request waits 5 s, then frees for the chosen minutes", async () => {
+describe("access request 2.0: scope, reflection wait, 5-30 min, emergency exit", () => {
+  it("all apps: the first request waits 5 s on the ring, then frees for the chosen minutes", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     envolver(<FocoLiberar aberta onFechar={() => {}} sessao="s1" />);
+    expect(screen.getByText(/o próximo espera 1 minuto/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Todos os apps bloqueados/ }));
+    expect(screen.getByText(/alcançar sua meta/)).toBeTruthy();
     const botao = screen.getByRole("button", { name: /Aguarde 0:05/ });
     expect((botao as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/o próximo espera 1 minuto/)).toBeTruthy();
     await act(async () => { vi.advanceTimersByTime(5600); });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByRole("button", { name: "30 min" }));
     fireEvent.click(screen.getByRole("button", { name: "Liberar por 30 min" }));
-    await vi.waitFor(() => expect(ponte.liberar).toHaveBeenCalledWith(30));
+    await vi.waitFor(() => expect(ponte.liberar).toHaveBeenCalledWith(30, false));
   });
-  it("a request from one app's block screen frees only that app (Rick, 19:20)", async () => {
+  it("a request from one app's block screen can free only that app", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     estado.pedidoUmApp = true;
     envolver(<FocoLiberar aberta onFechar={() => {}} sessao="s1" />);
-    await vi.waitFor(() => expect(screen.getByText(/Libera só o app que você tentou abrir/)).toBeTruthy());
+    const so = await screen.findByRole("button", { name: /O app que você tentou abrir/ });
+    fireEvent.click(so);
+    await act(async () => { vi.advanceTimersByTime(5600); });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.getByText(/Libera só o app escolhido/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Liberar por 10 min" }));
+    await vi.waitFor(() => expect(ponte.liberar).toHaveBeenCalledWith(10, true));
     delete estado.pedidoUmApp;
   });
   it("the second request of the same DEFCON waits 1 minute", () => {
     localStorage.setItem("orbis_focus_sessao:s1", JSON.stringify({ pedidos: 1, esperaAte: null, emergencia: false }));
     envolver(<FocoLiberar aberta onFechar={() => {}} sessao="s1" />);
+    fireEvent.click(screen.getByRole("button", { name: /Todos os apps bloqueados/ }));
     expect(screen.getByRole("button", { name: /Aguarde 1:00/ })).toBeTruthy();
+  });
+  it("cancel at any time: 'Voltar a vender' closes without freeing anything", () => {
+    const fechar = vi.fn();
+    envolver(<FocoLiberar aberta onFechar={fechar} sessao="s1" />);
+    fireEvent.click(screen.getByRole("button", { name: /Todos os apps bloqueados/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Voltar a vender" }));
+    expect(fechar).toHaveBeenCalled();
+    expect(ponte.liberar).not.toHaveBeenCalled();
   });
   it("emergency exit: confirmed, it releases until the end of this DEFCON", async () => {
     envolver(<FocoLiberar aberta onFechar={() => {}} sessao="s1" />);
@@ -82,5 +103,25 @@ describe("access request: wait, then 5-30 min, re-block by itself, emergency exi
     fireEvent.click(screen.getByRole("button", { name: "Desligar o bloqueio" }));
     await vi.waitFor(() => expect(ponte.encerrar).toHaveBeenCalledWith("emergencia"));
     await vi.waitFor(() => expect(JSON.parse(localStorage.getItem("orbis_focus_sessao:s1")!).emergencia).toBe(true));
+  });
+});
+
+describe("DEFCON seal and setup", () => {
+  it("Focus on: compact seal with the number of apps", async () => {
+    envolver(<FocoAoVivo sessao="u1:2026-12-01" />);
+    expect(await screen.findByText("Focus ativo")).toBeTruthy();
+    expect(screen.getByText(/2 apps/)).toBeTruthy();
+  });
+  it("permission taken away while Focus is on for the account → seal sends to Settings", async () => {
+    Object.assign(estado, { ativo: false, autorizacao: "revogado" });
+    envolver(<FocoAoVivo sessao="u1:2026-12-01" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Permissão do Tempo de Uso retirada/ }));
+    expect(ponte.abrirAjustes).toHaveBeenCalled();
+  });
+  it("setup sheet: with the permission given, the button opens Settings instead of asking again", async () => {
+    envolver(<FocoConfigurar aberta onFechar={() => {}} conta="u1" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Ajustes/ }));
+    expect(ponte.abrirAjustes).toHaveBeenCalled();
+    expect(ponte.autorizar).not.toHaveBeenCalled();
   });
 });

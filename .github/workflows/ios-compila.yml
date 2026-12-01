@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   compila:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 40
     defaults:
       run:
