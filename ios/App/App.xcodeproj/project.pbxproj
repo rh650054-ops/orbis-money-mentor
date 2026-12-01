@@ -45,6 +45,9 @@
 		F0C05E00000000000000012C /* FocoAcao.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0C05E000000000000000127 /* FocoAcao.swift */; };
 		F0C05E00000000000000012D /* FocoArmazem.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0C05E000000000000000101 /* FocoArmazem.swift */; };
 		F0C05E000000000000000135 /* VantFocusAcao.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F0C05E00000000000000012B /* VantFocusAcao.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		F0C05E0000000000000001A3 /* foco-marca.png in Resources */ = {isa = PBXBuildFile; fileRef = F0C05E0000000000000001A0 /* foco-marca.png */; };
+		F0C05E0000000000000001A4 /* foco-marca@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = F0C05E0000000000000001A1 /* foco-marca@2x.png */; };
+		F0C05E0000000000000001A5 /* foco-marca@3x.png in Resources */ = {isa = PBXBuildFile; fileRef = F0C05E0000000000000001A2 /* foco-marca@3x.png */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -90,6 +93,9 @@
 		F0C05E000000000000000128 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F0C05E000000000000000129 /* VantFocusAcao.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = VantFocusAcao.entitlements; sourceTree = "<group>"; };
 		F0C05E00000000000000012B /* VantFocusAcao.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = VantFocusAcao.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F0C05E0000000000000001A0 /* foco-marca.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "foco-marca.png"; sourceTree = "<group>"; };
+		F0C05E0000000000000001A1 /* foco-marca@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "foco-marca@2x.png"; sourceTree = "<group>"; };
+		F0C05E0000000000000001A2 /* foco-marca@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "foco-marca@3x.png"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -230,6 +236,9 @@
 				F0C05E000000000000000117 /* FocoEscudo.swift */,
 				F0C05E000000000000000118 /* Info.plist */,
 				F0C05E000000000000000119 /* VantFocusEscudo.entitlements */,
+				F0C05E0000000000000001A0 /* foco-marca.png */,
+				F0C05E0000000000000001A1 /* foco-marca@2x.png */,
+				F0C05E0000000000000001A2 /* foco-marca@3x.png */,
 			);
 			path = VantFocusEscudo;
 			sourceTree = "<group>";
@@ -430,6 +439,9 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F0C05E0000000000000001A3 /* foco-marca.png in Resources */,
+				F0C05E0000000000000001A4 /* foco-marca@2x.png in Resources */,
+				F0C05E0000000000000001A5 /* foco-marca@3x.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

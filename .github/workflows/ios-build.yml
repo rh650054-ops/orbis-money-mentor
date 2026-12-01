@@ -204,6 +204,9 @@ jobs:
             test -d "$RUNNER_TEMP/VANT.xcarchive/Products/Applications/App.app/PlugIns/$EXT.appex" \
               || { echo "::error::The $EXT extension is not embedded in the archive."; exit 1; }
           done
+          # The shield shows the VANT Focus mark from its own bundle; without it iOS falls back to the lock.
+          ls "$RUNNER_TEMP/VANT.xcarchive/Products/Applications/App.app/PlugIns/VantFocusEscudo.appex/" | grep -q "foco-marca" \
+            || { echo "::error::The VANT Focus mark is missing from the shield extension."; exit 1; }
           # The export re-signs each binary with the entitlements it finds in the binary's own
           # signature, and an unsigned binary has none: the App Group of VANT Quick would be lost.
           # So stamp them with a local ad-hoc signature ("-", no certificate, nothing at Apple),
