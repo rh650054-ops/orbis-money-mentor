@@ -21,7 +21,7 @@ vi.mock("../api/use-indica", () => ({
 import IndicaPage from "./indica-page";
 import { painelParticipanteSchema, painelSchema } from "../types";
 
-const regras = { pct: 30, saque_minimo: 50, prazo_dias_uteis: 3, validade_dias: 90, precos: { essencial: 29.9, pro_mensal: 49.9, pro_anual: 337.45 } };
+const regras = { pct: 30, saque_minimo: 50, dia_pagamento: 10, dia_corte: 5, proximo_pagamento: "10/12/2026", prazo_pedido: "05/12/2026", validade_dias: 90, precos: { essencial: 29.9, pro_mensal: 49.9, pro_anual: 337.45 } };
 const participante = painelParticipanteSchema.parse({
   participa: true, bloqueado: false, ativo: true, vant_id: "VANT-7X4K9P2M", codigo: "7X4K9P2M", link: "https://app.vantapp.com.br/i/7X4K9P2M",
   saldo: { disponivel: 35.88, pendente: 14.97, em_analise: 1, em_processamento: 0, pago: 0 },
@@ -74,6 +74,13 @@ describe("VANT Indica", () => {
     expect((screen.getByRole("button", { name: /Solicitar saque/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("01/12: the panel shows the next payment date and the request deadline", () => {
+    estado.data = participante;
+    render_();
+    expect(screen.getByText("10/12/2026")).toBeTruthy();
+    expect(screen.getByText(/Peça o saque até 05\/12\/2026/)).toBeTruthy();
+  });
+
   it("the simulator multiplies by the current price of the chosen plan", () => {
     estado.data = participante;
     render_();
@@ -96,6 +103,8 @@ describe("VANT Indica", () => {
     fireEvent.click(screen.getByRole("button", { name: /Solicitar saque de/ }));
     fireEvent.change(screen.getByLabelText("Chave Pix"), { target: { value: "123.456.789-09" } });
     fireEvent.click(screen.getByRole("button", { name: "CONTINUAR" }));
+    expect(screen.getByText("dia 10/12/2026, por Pix")).toBeTruthy();
+    expect(screen.queryByText(/dias úteis/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "CONFIRMAR SAQUE" }));
     expect(pedir).toHaveBeenCalledWith({ tipo: "cpf", chave: "123.456.789-09" }, expect.anything());
   });

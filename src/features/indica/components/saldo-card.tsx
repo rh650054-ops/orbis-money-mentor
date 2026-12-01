@@ -28,6 +28,12 @@ export function SaldoCard({ p, onSacar }: { p: PainelParticipante; onSacar: () =
         </div>
       )}
       {em_processamento > 0 && <p className="text-xs text-muted-foreground">{formatCurrency(em_processamento)} no seu saque em andamento.</p>}
+      {p.regras.proximo_pagamento && (
+        <p className="text-[13px] rounded-xl bg-muted/40 px-3 py-2">
+          Próximo pagamento: <b>{p.regras.proximo_pagamento}</b>
+          {p.regras.prazo_pedido && <span className="block text-xs text-muted-foreground">Peça o saque até {p.regras.prazo_pedido} para entrar nesse pagamento.</span>}
+        </p>
+      )}
       <button
         type="button"
         onClick={onSacar}

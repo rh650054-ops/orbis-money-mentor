@@ -1,6 +1,6 @@
 /** VANT Indica terms. Version must match parc_config.indica_termos_versao (the server refuses others).
  *  DRAFT for Rick's review (30/11/2026): the final text is his. */
-export const TERMOS_VERSAO = "2026-11-30";
+export const TERMOS_VERSAO = "2026-12-01";
 
 export const TERMOS: { t: string; p: string[] }[] = [
   { t: "1. O que é", p: [
@@ -28,7 +28,9 @@ export const TERMOS: { t: string; p: string[] }[] = [
   ] },
   { t: "6. Saques", p: [
     "O saque é feito por Pix, para uma chave no seu nome, a partir de R$ 50,00 de saldo disponível, e sempre pelo saldo disponível inteiro. Só pode haver um saque em andamento por vez.",
-    "O pagamento é feito em até 3 dias úteis depois de um pedido válido. O comprovante fica disponível no painel.",
+    "Os saques são pagos uma vez por mês, no dia 10, por Pix. Se o dia 10 não for dia útil, o pagamento é feito no próximo dia útil.",
+    "Pedidos feitos até o dia 5 entram no pagamento do dia 10 do mesmo mês. Pedidos feitos depois do dia 5 entram no pagamento do mês seguinte.",
+    "Saldos abaixo de R$ 50,00 continuam acumulados para o próximo saque. Só comissões já liberadas podem ser sacadas. O comprovante fica disponível no painel.",
   ] },
   { t: "7. Condutas proibidas", p: [
     "Indicar a si mesmo ou contas suas, criar contas falsas, oferecer dinheiro ou vantagens por cadastro, usar anúncios com a marca VANT sem autorização, prometer ganhos ou resultados, enviar spam e divulgar informações falsas sobre a VANT.",
