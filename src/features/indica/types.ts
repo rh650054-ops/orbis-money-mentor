@@ -10,7 +10,11 @@ export const precosSchema = z
 const regrasSchema = z.object({
   pct: num,
   saque_minimo: num,
-  prazo_dias_uteis: num.optional(),
+  /** monthly cycle (01/12): paid on dia_pagamento (next business day); requests up to dia_corte go to that month */
+  dia_pagamento: num.optional(),
+  dia_corte: num.optional(),
+  proximo_pagamento: txt,
+  prazo_pedido: txt,
   validade_dias: num.optional(),
   precos: precosSchema,
 });
@@ -39,6 +43,7 @@ const saqueSchema = z.object({
   pago_em: txt,
   comprovante: txt,
   motivo: txt,
+  pagar_em: txt,
 });
 
 export const painelParticipanteSchema = z.object({

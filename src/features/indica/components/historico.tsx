@@ -43,7 +43,7 @@ export function Historico({ p }: { p: PainelParticipante }) {
         <p className="text-[13px] text-muted-foreground">Nenhum saque ainda. O primeiro fica disponível quando o saldo chegar a {formatCurrency(p.saque_minimo)}.</p>
       ) : p.saques.map((s) => (
         <div key={s.id} className={linha}>
-          <span><b className="block text-sm font-semibold">{formatCurrency(s.valor)}</b><span className="text-xs text-muted-foreground">{s.pedido_em} · Pix {s.pix}</span></span>
+          <span><b className="block text-sm font-semibold">{formatCurrency(s.valor)}</b><span className="text-xs text-muted-foreground">{s.pedido_em} · Pix {s.pix}{s.pagar_em && (s.estado === "solicitado" || s.estado === "aprovado") ? ` · pago em ${s.pagar_em}` : ""}</span></span>
           <span className="text-right">
             <span className={cn("block text-[11px] font-bold", s.estado === "pago" ? "text-success" : s.estado === "recusado" ? "text-destructive" : "text-primary")}>{ESTADO_SAQUE[s.estado]}</span>
             {s.comprovante && <a href={s.comprovante} target="_blank" rel="noopener noreferrer" className="text-[11px] text-primary underline">comprovante</a>}

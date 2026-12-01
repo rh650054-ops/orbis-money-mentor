@@ -12,9 +12,11 @@ const resumo = {
   novos_afiliados: 3, afiliados_com_venda: 1, cadastros: 14, testes: 5, assinaturas: 5, conversao: 35.7, receita: 199.6,
   comissoes: { pendentes: 14.97, disponiveis: 35.88, em_processamento: 0, pagas: 52.3, em_analise: 1 }, custo_por_assinante: 10.17,
   saques: { abertos: 1, valor_aberto: 50.85, pagos_no_periodo: 1, prazo_medio_horas: 20.5 }, alertas_abertos: 1,
+  proximo_pagamento: "2026-12-10", prazo_pedido: "2026-12-05",
+  ciclos: [{ pagar_em: "2026-12-10", saques: 1, homologacao: 0, valor: 50.85, valor_real: 50.85 }],
   por_parceiro: [{ code: "7X4K9P2M", nome: "Rodrigo M.", tipo: "indica", contrato_especial: false, cliques: 128, cadastros: 14, testes: 5, assinaturas: 5, receita: 169.5, comissao: 50.85, custo_por_assinante: 10.17 }],
 };
-const saques = [{ id: 1, code: "7X4K9P2M", vant_id: "VANT-7X4K9P2M", nome: "Rodrigo M.", valor: 50.85, status: "solicitado", pix_tipo: "cpf", pix: "123•••••909", pedido_em: "2026-11-30T18:04:00Z", revisar: false, valido: 50.85, atrasado: false }];
+const saques = [{ id: 1, code: "7X4K9P2M", vant_id: "VANT-7X4K9P2M", nome: "Rodrigo M.", valor: 50.85, status: "solicitado", pix_tipo: "cpf", pix: "123•••••909", pedido_em: "2026-11-30T18:04:00Z", revisar: false, valido: 50.85, atrasado: false, pagar_em: "2026-12-10" }];
 
 function contexto(pagador: boolean) {
   const rpc = vi.fn(async (nome: string) => ({
@@ -42,7 +44,7 @@ describe("CRM · VANT Indica", () => {
     const el = document.createElement("div");
     const { ctx } = contexto(false);
     await render(el, ctx);
-    for (const t of ["Novos afiliados", "Afiliados que vendem", "Custo por assinante", "Saques abertos", "Prazo médio de pagamento", "Rodrigo M.", "R$ 10,17", "123•••••909"]) {
+    for (const t of ["Novos afiliados", "Afiliados que vendem", "Custo por assinante", "Saques abertos", "Próximo pagamento", "10/12/2026 · pedidos até 05/12/2026", "Pagar em 10/12/2026", "Ciclo de 10/12/2026 · total a pagar R$ 50,85", "pagar em 10/12/2026", "Rodrigo M.", "R$ 10,17", "123•••••909"]) {
       expect(el.textContent).toContain(t);
     }
     expect(el.querySelector('[data-ind-acao="pagar"]')).toBeNull();

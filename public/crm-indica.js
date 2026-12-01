@@ -17,6 +17,8 @@
     estorno_reservado: "Estorno de comissão reservada em saque", estorno_apos_saque: "Estorno depois do saque",
   };
   const dia = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d);
+  /** "2026-12-10" → "10/12/2026" (a date without time: no time zone shift) */
+  const data = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || "")); return m ? `${m[3]}/${m[2]}/${m[1]}` : "—"; };
   const quando = (iso) => { if (!iso) return "—"; const d = new Date(iso); return isNaN(d) ? String(iso) : d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
 
   async function rpc(ctx, nome, args) {
@@ -49,8 +51,12 @@
         ${kpi("Receita gerada", brl(r.receita))}${kpi("Custo por assinante", r.custo_por_assinante == null ? "—" : brl(r.custo_por_assinante))}
         ${kpi("Comissões pendentes", brl(c.pendentes), "var(--gold, #E0A43A)")}${kpi("Disponíveis · no saque", brl(c.disponiveis) + " · " + brl(c.em_processamento))}
         ${kpi("Pagas", brl(c.pagas))}${kpi("Saques abertos", (s.abertos || 0) + " · " + brl(s.valor_aberto))}
-        ${kpi("Prazo médio de pagamento", s.prazo_medio_horas == null ? "—" : s.prazo_medio_horas + " h")}${kpi("Alertas abertos", r.alertas_abertos)}
+        ${kpi("Próximo pagamento", r.proximo_pagamento ? data(r.proximo_pagamento) + " · pedidos até " + data(r.prazo_pedido) : "—")}${kpi("Alertas abertos", r.alertas_abertos)}
       </div>
+      <h3 class="sec" style="margin-top:18px">Pagamentos por ciclo (dia 10)</h3>
+      ${(r.ciclos || []).length ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px">${(r.ciclos || []).map((z) =>
+        kpi("Pagar em " + data(z.pagar_em), brl(z.valor_real) + " · " + z.saques + (z.saques === 1 ? " saque" : " saques") + (z.homologacao ? " (" + z.homologacao + " fictício)" : ""), "var(--gold, #E0A43A)")).join("")}</div>`
+        : '<div class="vazio">Nenhum saque aberto para pagar.</div>'}
       <h3 class="sec" style="margin-top:18px">Por parceiro</h3>
       <div style="overflow-x:auto"><table style="width:100%;min-width:820px;border-collapse:collapse;font-size:13px">
         <thead><tr style="color:var(--dim);text-align:left"><th style="padding:8px 10px">Parceiro</th><th style="padding:8px 6px">Tipo</th><th style="padding:8px 6px;text-align:right">Cliques</th><th style="padding:8px 6px;text-align:right">Cadastros</th><th style="padding:8px 6px;text-align:right">Testes</th><th style="padding:8px 6px;text-align:right">Assinaturas</th><th style="padding:8px 6px;text-align:right">Receita</th><th style="padding:8px 6px;text-align:right">Comissão</th><th style="padding:8px 6px;text-align:right">Custo/assinante</th><th></th></tr></thead>
@@ -60,7 +66,20 @@
   function saquesHTML(lista, ctx) {
     const { esc, brl } = ctx;
     if (!lista.length) return `<div class="vazio">Nenhum pedido de saque ainda.</div>`;
-    return lista.map((s) => {
+    // 01/12 (Rick): open requests grouped by monthly payment cycle, each group with what the VANT pays
+    const abertoDe = (s) => s.status === "solicitado" || s.status === "aprovado";
+    const ordem = [...lista].sort((x, y) => (abertoDe(y) - abertoDe(x)) || (abertoDe(x) ? String(x.pagar_em).localeCompare(String(y.pagar_em)) : 0));
+    let ciclo = null;
+    return ordem.map((s) => {
+      let cab = "";
+      const chave = abertoDe(s) ? String(s.pagar_em || "") : "fechados";
+      if (chave !== ciclo) {
+        ciclo = chave;
+        const doCiclo = ordem.filter((x) => (abertoDe(x) ? String(x.pagar_em || "") : "fechados") === chave);
+        const total = doCiclo.filter((x) => !x.homologacao).reduce((t, x) => t + Number(x.valido || 0), 0);
+        cab = chave === "fechados" ? `<h4 style="margin:14px 0 2px;font-size:13px;color:var(--dim)">Pagos e recusados</h4>`
+          : `<h4 style="margin:14px 0 2px;font-size:13px">Ciclo de ${data(chave)} · total a pagar <b class="num">${brl(total)}</b> · ${doCiclo.length} ${doCiclo.length === 1 ? "saque" : "saques"}</h4>`;
+      }
       const aberto = s.status === "solicitado" || s.status === "aprovado";
       const acoes = !ESTADO.pagador || !aberto ? "" : `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
           ${s.status === "solicitado" ? `<button class="btn ghost" data-ind-acao="aprovar" data-id="${s.id}">Aprovar</button>` : ""}
@@ -69,12 +88,13 @@
           <button class="btn win" data-ind-acao="pagar" data-id="${s.id}">Registrar pagamento</button>
           <input class="txtarea" style="max-width:200px" placeholder="Motivo da recusa" data-ind-mot="${s.id}">
           <button class="btn ghost" data-ind-acao="recusar" data-id="${s.id}">Recusar</button></div>`;
-      return `<div style="border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px;background:var(--panel)">
+      return cab + `<div style="border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px;background:var(--panel)">
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:baseline">
           <b>${esc(s.nome)}</b><span style="color:var(--dim);font-size:12px">${esc(s.vant_id)}</span>
           <b class="num" style="margin-left:auto">${brl(s.valor)}</b>
           <span class="pill">${ROTULO_SAQUE[s.status] || esc(s.status)}</span>
-          ${s.atrasado ? '<span class="pill" style="color:var(--red,#C4321A)">fora do prazo</span>' : ""}
+          ${s.pagar_em ? `<span class="pill">pagar em ${data(s.pagar_em)}</span>` : ""}
+          ${s.atrasado ? '<span class="pill" style="color:var(--red,#C4321A)">passou do dia do pagamento</span>' : ""}
           ${s.revisar ? `<span class="pill" style="color:var(--red,#C4321A)">revisar: vale ${brl(s.valido)}</span>` : ""}
           ${s.homologacao ? '<span class="pill" style="color:var(--gold,#E0A43A)">HOMOLOGAÇÃO · fictício, não pagar</span>' : ""}
         </div>
