@@ -1967,9 +1967,18 @@ function renderParceiros(){
  el.innerHTML=kitHTML(); ligarKit(el); ligarCopiar(el);
 }
 /* aba Afiliados (09/10): antes ficava escondida no fim de Parceiros e só pro dono */
+/* VANT Indica (30/11/2026): a segunda visão da aba, em crm-indica.js (indicadores, saques, alertas, kit) */
+let AFIL_VISAO="antigos";
 function renderAfiliados(){
  const el=document.getElementById("p-afiliados"); if(!el)return;
- el.innerHTML=afiliadosHTML(); ligarAfiliados(el); ligarCopiar(el);
+ const troca=`<div style="display:flex;gap:6px;margin-bottom:10px"><button class="btn ${AFIL_VISAO==="antigos"?"win":"ghost"}" data-afil-visao="antigos">Afiliados e influenciadores</button><button class="btn ${AFIL_VISAO==="indica"?"win":"ghost"}" data-afil-visao="indica">VANT Indica</button></div>`;
+ if(AFIL_VISAO==="indica" && window.CRMIndica){
+  el.innerHTML=troca+'<div id="p-indica"></div>';
+  window.CRMIndica.render(el.querySelector("#p-indica"),{sb,toast,esc,brl});
+ } else {
+  el.innerHTML=troca+afiliadosHTML(); ligarAfiliados(el); ligarCopiar(el);
+ }
+ el.querySelectorAll("[data-afil-visao]").forEach(b=>b.addEventListener("click",()=>{AFIL_VISAO=b.dataset.afilVisao; renderAfiliados();}));
 }
 
 

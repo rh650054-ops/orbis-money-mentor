@@ -9,6 +9,10 @@
       "destination": "/r.html"
     },
     {
+      "source": "/i/:code",
+      "destination": "/r.html"
+    },
+    {
       "source": "/parceiro",
       "destination": "/parceiro.html"
     },
