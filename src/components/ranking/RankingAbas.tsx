@@ -6,9 +6,11 @@
    blocos sobem, barra enche), ambiente discreto (raios giram, número respira, brilho varre
    a cada 7 s, o segundo vira), última hora em vermelho, subiu de posição pisca dourado.
    Visual (30/10, referência do Rick): cada aba com identidade própria — Mensal ouro com coroa,
-   Semanal azul elétrico com moeda de raio —, medalhão 3D, valor metálico, abas no topo, regras. */
+   Semanal azul elétrico com moeda de raio —, medalhão 3D, valor metálico, abas no topo, regras.
+   01/12 (Rick): só o ranking mensal. A barra Mensal | Semanal saiu; fora da janela de prêmio
+   o painel não aparece. */
 import { useEffect, useRef, useState } from "react";
-import { BadgeCheck, ChevronRight, Crown, ShieldCheck, Zap } from "lucide-react";
+import { BadgeCheck, ChevronRight, ShieldCheck } from "lucide-react";
 import { premioDaAba, PREMIO_FIM, type Aba } from "./premiacao";
 import { rgba, TEMAS, type TemaDesafio } from "./desafio-tema";
 import { DesafioEmblema } from "./desafio-emblema";
@@ -71,24 +73,6 @@ function Cronometro({ aba, fimSemana, tema }: { aba: Aba; fimSemana: string; tem
   );
 }
 
-function Abas({ aba, onAba }: { aba: Aba; onAba: (a: Aba) => void }) {
-  return (
-    <div role="tablist" aria-label="Período do ranking" className="flex gap-1 p-1 rounded-[16px]" style={{ background: "#121211", border: "1px solid rgba(255,255,255,.08)" }}>
-      {(["mensal", "semanal"] as Aba[]).map((a) => {
-        const on = aba === a; const t = TEMAS[a]; const Icone = a === "mensal" ? Crown : Zap;
-        return (
-          <button key={a} type="button" role="tab" aria-selected={on} onClick={() => onAba(a)}
-            className="flex-1 h-10 rounded-[12px] text-[13.5px] font-black transition-all flex items-center justify-center gap-1.5"
-            style={on ? { background: rgba(t, 0.16), color: t.claro, boxShadow: `inset 0 0 0 1px ${rgba(t, 0.7)}, 0 0 16px ${rgba(t, 0.25)}` } : { color: "#8f897c" }}>
-            <Icone className="w-4 h-4" fill={on ? t.cor : "none"} strokeWidth={on ? 1.6 : 2} />
-            {a === "mensal" ? "Mensal" : "Semanal"}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 /** 02/11 (Rick): "se o 1º e o 2º não têm verificado e o 3º tem, mostra que ele é o ganhador até então". */
 function QuemLeva({ lider, tema }: { lider: { nome: string; pos: number; eu: boolean } | null; tema: TemaDesafio }) {
   const primeiro = (n: string) => n.trim().split(/\s+/)[0] || "Vendedor";
@@ -115,8 +99,8 @@ function QuemLeva({ lider, tema }: { lider: { nome: string; pos: number; eu: boo
   );
 }
 
-export function RankingAbas({ aba, onAba, hoje, periodoSemana, fimSemana, posicao, faltaPro1, meuValor, lider }: {
-  aba: Aba; onAba: (a: Aba) => void; hoje: string; periodoSemana: string; fimSemana: string;
+export function RankingAbas({ aba, hoje, periodoSemana = "", fimSemana = "", posicao, faltaPro1, meuValor, lider }: {
+  aba: Aba; hoje: string; periodoSemana?: string; fimSemana?: string;
   /** 02/11: best-placed verified seller of this tab (who takes the prize right now); undefined = don't show */
   lider?: { nome: string; pos: number; eu: boolean } | null;
   /** the viewer's place, how much to the 1st and his own total — the hook that sends him back to the street */
@@ -134,14 +118,7 @@ export function RankingAbas({ aba, onAba, hoje, periodoSemana, fimSemana, posica
     posAnterior.current = typeof posicao === "number" ? posicao : null;
   }, [posicao]);
 
-  if (!premio) {
-    return (
-      <div className="space-y-2.5">
-        <Abas aba={aba} onAba={onAba} />
-        {aba === "semanal" && <p className="text-center text-[12px] font-bold" style={{ color: "#b9b3a6" }}>{periodoSemana} · fecha domingo 23:59 · resultado segunda 06h</p>}
-      </div>
-    );
-  }
+  if (!premio) return null;
 
   // "Semana 2 · 08/11 a 14/11" → "DESAFIO DA SEMANA 2" e as datas numa linha menor
   const [semanaNome, semanaDatas] = periodoSemana.includes(" · ") ? periodoSemana.split(" · ") : [periodoSemana, ""];
@@ -150,7 +127,6 @@ export function RankingAbas({ aba, onAba, hoje, periodoSemana, fimSemana, posica
   const pct = posicao && posicao > 1 && faltaPro1 && meuValor != null && meuValor + faltaPro1 > 0 ? Math.max(4, Math.min(100, (meuValor / (meuValor + faltaPro1)) * 100)) : null;
   return (
     <div className="space-y-2.5">
-      <Abas aba={aba} onAba={onAba} />
       {/* moldura em degradê na cor da aba */}
       <div key={aba} className="vant-desce rounded-[22px] p-[1.5px]"
         style={{ background: `linear-gradient(160deg, ${tema.claro} 0%, ${rgba(tema, 0.25)} 28%, ${rgba(tema, 0.08)} 60%, ${tema.cor} 100%)`, boxShadow: `0 18px 50px -22px ${rgba(tema, 0.85)}` }}>
