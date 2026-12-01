@@ -29,15 +29,26 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
     override public func load() {
         // back in the app: an access that ended while the phone slept is closed here too
         observador = NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
-            if #available(iOS 16.0, *) { FocoArmazem.reavaliar() }
+            if #available(iOS 16.0, *) { Self.conferirPermissao(); FocoArmazem.reavaliar() }
         }
+        if #available(iOS 16.0, *) { Self.conferirPermissao(); FocoArmazem.reavaliar() }
     }
 
     deinit { if let o = observador { NotificationCenter.default.removeObserver(o) } }
 
     @objc func estado(_ call: CAPPluginCall) {
         guard #available(iOS 16.0, *) else { call.resolve(["disponivel": false]); return }
+        Self.conferirPermissao()
         call.resolve(Self.retrato())
+    }
+
+    /// 01/12: the seller took the Screen Time permission away (Settings): iOS drops the shield by itself;
+    /// the session is closed here too, so it never comes back on its own if the permission is given again.
+    @available(iOS 16.0, *)
+    static func conferirPermissao() {
+        if FocoArmazem.ativo && AuthorizationCenter.shared.authorizationStatus != .approved {
+            FocoArmazem.encerrarTudo("permissao_revogada")
+        }
     }
 
     @available(iOS 16.0, *)
@@ -93,10 +104,13 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
     /// The DEFCON started: the chosen apps are blocked.
     @objc func iniciar(_ call: CAPPluginCall) {
         guard #available(iOS 16.0, *) else { call.resolve(["disponivel": false]); return }
+        // never a session without the permission (nothing would be blocked, the screens would lie)
+        guard AuthorizationCenter.shared.authorizationStatus == .approved else { call.reject("sem_permissao"); return }
         FocoArmazem.ativo = true
         FocoArmazem.liberadoAte = nil
         FocoArmazem.liberadoApp = nil
         FocoArmazem.pararAgendamento()
+        FocoArmazem.agendarLimite()       // hard end in 16 h, even if the app never opens again
         FocoArmazem.reavaliar()
         FocoArmazem.registrar("inicio")
         call.resolve(Self.retrato())
@@ -136,14 +150,7 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
     /// The DEFCON ended, or the emergency exit: everything unblocked, nothing scheduled.
     @objc func encerrar(_ call: CAPPluginCall) {
         guard #available(iOS 16.0, *) else { call.resolve(["disponivel": false]); return }
-        FocoArmazem.ativo = false
-        FocoArmazem.liberadoAte = nil
-        FocoArmazem.pedidoAcesso = nil
-        FocoArmazem.pedidoApp = nil
-        FocoArmazem.liberadoApp = nil
-        FocoArmazem.pararAgendamento()
-        FocoArmazem.reavaliar()
-        FocoArmazem.registrar(call.getString("motivo") == "emergencia" ? "saida_emergencia" : "fim")
+        FocoArmazem.encerrarTudo(call.getString("motivo") == "emergencia" ? "saida_emergencia" : "fim")
         call.resolve(Self.retrato())
     }
 

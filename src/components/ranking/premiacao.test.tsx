@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 // o número do prêmio conta de 0 até o valor (requestAnimationFrame): no teste, chega na hora
 vi.stubGlobal("requestAnimationFrame", (cb: (t: number) => void) => { cb(performance.now() + 10_000); return 1; });
 vi.stubGlobal("cancelAnimationFrame", () => {});
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { lerAba, premioDaAba, rotuloSemana } from "./premiacao";
 import { RankingAbas } from "./RankingAbas";
 
@@ -23,18 +23,16 @@ describe("ranking semanal + premiação de novembro", () => {
     expect(premioDaAba("semanal", "2026-10-29")?.antes).toBe(true);
     expect(premioDaAba("semanal", "2026-12-01")).toBeNull();
   });
-  it("as abas trocam e o semanal mostra o período", () => {
-    const onAba = vi.fn();
-    const { rerender } = render(<RankingAbas aba="mensal" onAba={onAba} hoje="2026-11-03" periodoSemana="Semana 1 · 01/11 a 07/11" fimSemana="2026-11-07" />);
+  it("01/12: só o mensal — sem barra Mensal | Semanal", () => {
+    render(<RankingAbas aba="mensal" hoje="2026-11-03" />);
     act(() => {});
     expect(screen.getByText(/R\$ 500/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("tab", { name: "Semanal" }));
-    expect(onAba).toHaveBeenCalledWith("semanal");
-    rerender(<RankingAbas aba="semanal" onAba={onAba} hoje="2026-11-03" periodoSemana="Semana 1 · 01/11 a 07/11" fimSemana="2026-11-07" />);
-    act(() => {});
-    expect(screen.getByText(/R\$ 50\b/)).toBeTruthy();
-    expect(screen.getByText(/SEMANA 1/)).toBeTruthy();
-    expect(screen.getByText(/01\/11 a 07\/11/)).toBeTruthy();
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.queryByText("Semanal")).toBeNull();
+  });
+  it("fora da janela de prêmio o painel não aparece (nada de aba sozinha)", () => {
+    const { container } = render(<RankingAbas aba="mensal" hoje="2026-12-01" />);
+    expect(container.textContent).toBe("");
   });
 });
 

@@ -9,6 +9,7 @@ import { useAcaoFoco, useEstadoFoco } from "../api/use-foco";
 import { pronto, resumoEscolha } from "../lib/regras";
 import { definirFocoLigado, focoLigado } from "../lib/sessao";
 import { FocoAppsAndroid } from "./foco-apps-android";
+import { AvisoDemo } from "./aviso-demo";
 
 const ROT = "text-[11px] font-black tracking-[.14em] uppercase";
 
@@ -34,21 +35,23 @@ export function FocoConfigurar({ aberta, onFechar, conta }: { aberta: boolean; o
   const acao = useAcaoFoco();
   const [ligado, setLigado] = useState(() => focoLigado(conta));
   const [lista, setLista] = useState(false);
-  const android = Capacitor.getPlatform() === "android";
+  const usaLista = Capacitor.getPlatform() === "android" || e?.demo === true;  // no Apple picker: our own list
+  const android = Capacitor.getPlatform() === "android" && !e?.demo;
   const autorizado = e?.autorizacao === "aprovado";
   const escolha = resumoEscolha(e);
   const permissaoSub = autorizado ? "Liberado" : android
     ? `${e?.usoLiberado ? "✓" : "•"} Acesso ao uso  ${e?.sobreposicaoLiberada ? "✓" : "•"} Sobrepor apps`
-    : e?.autorizacao === "negado" ? "Negado · libere em Ajustes > Tempo de Uso" : "Tempo de Uso do iPhone";
+    : e?.demo ? "Toque para simular a permissão" : e?.autorizacao === "negado" ? "Negado · libere em Ajustes > Tempo de Uso" : "Tempo de Uso do iPhone";
 
   return (
     <Folha aberta={aberta} onFechar={onFechar} titulo="VANT Focus" sub="Bloqueia os apps que tiram seu foco enquanto o DEFCON roda.">
+      {e?.demo && <AvisoDemo />}
       <Cartao className="py-1">
         <Passo n={1} feito={autorizado} titulo="Permissão" sub={permissaoSub} acao={autorizado ? "Ver" : "Permitir"}
           ocupado={acao.isPending} onClick={() => acao.mutate({ tipo: "autorizar" })} />
         <div className="border-t" style={{ borderColor: "rgba(255,255,255,.06)" }} />
         <Passo n={2} feito={!!escolha} titulo="Apps para bloquear" sub={escolha || "Nenhum escolhido"} acao={escolha ? "Trocar" : "Escolher"}
-          ocupado={acao.isPending || !autorizado} onClick={() => (android ? setLista(true) : acao.mutate({ tipo: "escolherApps" }))} />
+          ocupado={acao.isPending || !autorizado} onClick={() => (usaLista ? setLista(true) : acao.mutate({ tipo: "escolherApps" }))} />
       </Cartao>
 
       <Cartao>
@@ -71,7 +74,7 @@ export function FocoConfigurar({ aberta, onFechar, conta }: { aberta: boolean; o
         <li>O acesso dura de 5 a 30 minutos e o bloqueio volta sozinho.</li>
         <li>A saída de emergência desliga o bloqueio até o fim do DEFCON.</li>
       </ul>
-      {android && <FocoAppsAndroid aberta={lista} onFechar={() => setLista(false)} />}
+      {usaLista && <FocoAppsAndroid aberta={lista} onFechar={() => setLista(false)} />}
     </Folha>
   );
 }

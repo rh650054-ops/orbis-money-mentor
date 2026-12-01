@@ -17,6 +17,9 @@ public enum FocoArmazem {
     public static let grupo = "group.app.vant.vendas"
     public static let loja = ManagedSettingsStore(named: ManagedSettingsStore.Name("vant.focus"))
     public static let pausa = DeviceActivityName("vant.focus.pausa")
+    /// 01/12: the session's hard end, scheduled when it starts. The system calls the monitor extension
+    /// when it ends even with the app closed or after a restart, so no shield outlives duracaoMaxima.
+    public static let limite = DeviceActivityName("vant.focus.limite")
 
     private static var padroes: UserDefaults? { UserDefaults(suiteName: grupo) }
     private enum Chave {
@@ -143,4 +146,30 @@ public enum FocoArmazem {
     }
 
     public static func pararAgendamento() { DeviceActivityCenter().stopMonitoring([pausa]) }
+
+    /// Schedules the hard end of a session (duracaoMaxima from now). If iOS refuses it, the session still
+    /// runs: the 16 h check in reavaliar() and the DEFCON end keep working, and the refusal is logged.
+    public static func agendarLimite(agora: Date = Date()) {
+        let centro = DeviceActivityCenter()
+        centro.stopMonitoring([limite])
+        let cal = Calendar.current
+        let campos: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
+        do {
+            try centro.startMonitoring(limite, during: DeviceActivitySchedule(
+                intervalStart: cal.dateComponents(campos, from: agora),
+                intervalEnd: cal.dateComponents(campos, from: agora.addingTimeInterval(duracaoMaxima)),
+                repeats: false))
+        } catch { registrar("limite_recusado") }
+    }
+
+    public static func pararLimite() { DeviceActivityCenter().stopMonitoring([limite]) }
+
+    /// Ends the session with everything unblocked (DEFCON end, emergency exit, hard end, permission
+    /// revoked). Safe from the app and from any extension.
+    public static func encerrarTudo(_ evento: String) {
+        ativo = false; liberadoAte = nil; liberadoApp = nil; pedidoAcesso = nil; pedidoApp = nil
+        DeviceActivityCenter().stopMonitoring([pausa, limite])
+        loja.clearAllSettings()
+        registrar(evento)
+    }
 }

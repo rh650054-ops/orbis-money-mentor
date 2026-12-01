@@ -37,7 +37,7 @@ export function FocoAoVivo({ sessao }: { sessao: string | null }) {
       ) : (
         <button type="button" onClick={() => setAberta(true)}
           className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-primary/40 bg-primary/10 text-xs font-bold text-primary active:scale-[.97]">
-          <Lock className="w-3.5 h-3.5" />Apps bloqueados · Liberar
+          <Lock className="w-3.5 h-3.5" />{e.demo ? "Focus (demo) · Liberar" : "Apps bloqueados · Liberar"}
         </button>
       )}
       <FocoLiberar aberta={aberta} onFechar={() => setAberta(false)} sessao={sessao} />

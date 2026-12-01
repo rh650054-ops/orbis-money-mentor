@@ -6,6 +6,7 @@ import { Folha } from "@/shared/components/vant-ui";
 import { Barra, Cartao, Chip, COR, haptic } from "@/components/financas/planejar/ui";
 import { useAcaoFoco, useEstadoFoco } from "../api/use-foco";
 import { DURACOES_MIN, esperaDoPedido } from "../lib/regras";
+import { AvisoDemo } from "./aviso-demo";
 import { abrirPedido, gravarSessao, lerSessao, type SessaoFoco } from "../lib/sessao";
 
 const relogio = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -13,7 +14,8 @@ const textoEspera = (s: number) => (s < 60 ? `${s} segundos` : s === 60 ? "1 min
 
 export function FocoLiberar({ aberta, onFechar, sessao }: { aberta: boolean; onFechar: () => void; sessao: string | null }) {
   const acao = useAcaoFoco();
-  const umApp = useEstadoFoco().data?.pedidoUmApp === true;
+  const est = useEstadoFoco().data;
+  const umApp = est?.pedidoUmApp === true;
   const [s, setS] = useState<SessaoFoco>(() => lerSessao(sessao));
   const [agora, setAgora] = useState(Date.now());
   const [minutos, setMinutos] = useState<number>(10);
@@ -42,6 +44,7 @@ export function FocoLiberar({ aberta, onFechar, sessao }: { aberta: boolean; onF
   return (
     <Folha aberta={aberta} onFechar={onFechar} titulo={emergencia ? "Saída de emergência" : "Liberar apps"}
       sub={emergencia ? "Desliga o bloqueio até o fim deste DEFCON." : `Pedido ${s.pedidos} deste DEFCON · o próximo espera ${textoEspera(proxima)}`}>
+      {est?.demo && <AvisoDemo curto />}
       {emergencia ? (
         <>
           <Cartao><p className="text-[14px]" style={{ color: COR.sub }}>Seus apps ficam liberados até você encerrar o DEFCON. O próximo DEFCON bloqueia de novo.</p></Cartao>

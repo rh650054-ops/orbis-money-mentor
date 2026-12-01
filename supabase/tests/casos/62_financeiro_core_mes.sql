@@ -50,8 +50,9 @@ select t.verdade('A5 a transfer between own accounts is neither a purchase nor a
 insert into public.defcon_sales (user_id, amount, method) select pg_temp.u('c'), 15, 'dinheiro' from generate_series(1, 10);
 insert into public.extrato_lancamentos (user_id, data, descricao, descricao_norm, valor, tipo, categoria, esfera)
 values (pg_temp.u('c'), t.dia(0), 'ATACADO', 'atacado', -80, 'saida', 'mercadoria', 'corre');
-select t.verdade('C1 no cost known: "sem_custos", no margin, the whole faturamento marked as without cost',
-  pg_temp.f('c') ->> 'status' = 'sem_custos' and pg_temp.f('c') -> 'margem' = 'null'::jsonb
+-- 30/11 (fluxo simplificado): "sem_custos" became "incompleto"; a bank purchase is never an estimate of the CMV
+select t.verdade('C1 no cost known: "incompleto", no margin, the whole faturamento marked as without cost',
+  pg_temp.f('c') ->> 'status' = 'incompleto' and pg_temp.f('c') -> 'margem' = 'null'::jsonb
   and (pg_temp.f('c') ->> 'faturamento_sem_custo')::numeric = 150 and (pg_temp.f('c') -> 'sem_custo' ->> 'sem_produto')::numeric = 150);
 select t.igual('C2 the merchandise bought in the bank never becomes the CMV', (pg_temp.f('c') ->> 'cmv')::numeric, 0);
 
@@ -61,7 +62,10 @@ insert into public.personal_expenses (user_id, category, name, amount, date) val
   (pg_temp.u('d'), 'Transporte', 'Ônibus', 20, t.dia(0)), (pg_temp.u('d'), 'Mercadoria', 'Atacado', 50, t.dia(0));
 select t.igual('D1 transport is an operating expense', (pg_temp.f('d') ->> 'despesas_operacionais')::numeric, 20);
 select t.igual('D2 "Mercadoria" typed by hand is a purchase, not an expense', (pg_temp.f('d') -> 'compras' ->> 'manuais')::numeric, 50);
-select t.verdade('D3 no cost known: never a reliable margin', pg_temp.f('d') ->> 'status' = 'sem_custos' and pg_temp.f('d') -> 'margem' = 'null'::jsonb);
+-- 30/11 (fluxo simplificado, Rick): a seller without automatic cost may use the merchandise bought as the
+-- ESTIMATE of the period: estimado, CMV 50, profit 150 - 50 - 20 = 80
+select t.verdade('D3 no automatic cost, merchandise typed: estimado by the purchase (CMV 50, profit 80), never "completo"',
+  pg_temp.f('d') ->> 'status' = 'estimado' and (pg_temp.f('d') ->> 'cmv')::numeric = 50 and (pg_temp.f('d') ->> 'lucro_operacional')::numeric = 80);
 
 -- Incomplete: one sale with cost, one without product, one product without cost.
 insert into public.products (id, user_id, name, cost, sale_price) values (pg_temp.u('pi1'), pg_temp.u('inc'), 'Com custo', 4, 10), (pg_temp.u('pi2'), pg_temp.u('inc'), 'Sem custo', 0, 10);

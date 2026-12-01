@@ -16,7 +16,7 @@ const { estado, ponte } = vi.hoisted(() => {
 };
   return { estado, ponte };
 });
-vi.mock("../api/ponte", () => ({ vantFocus: ponte }));
+vi.mock("../api/ponte", () => ({ vantFocus: ponte, definirContaFoco: () => {} }));
 import { FocoLiberar } from "./foco-liberar";
 import { FocoLinhaInicio } from "./foco-linha-inicio";
 import { useFocoDefcon } from "../hooks/use-foco-defcon";

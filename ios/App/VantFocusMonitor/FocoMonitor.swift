@@ -7,6 +7,8 @@ import Foundation
 final class FocoMonitor: DeviceActivityMonitor {
     override func intervalDidEnd(for activity: DeviceActivityName) {
         super.intervalDidEnd(for: activity)
+        // 01/12: the session's hard end (16 h): everything unblocked, even with the app closed
+        if activity == FocoArmazem.limite { FocoArmazem.encerrarTudo("expirou"); return }
         guard activity == FocoArmazem.pausa else { return }
         FocoArmazem.reavaliar(agora: .distantFuture)
     }

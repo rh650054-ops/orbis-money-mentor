@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { CONTAS_DEMO, criarDemo } from "./demo";
 
 /* VANT Focus, native side (base of 29/11/2026): iOS ios/App/App/VantFocusPlugin.swift (Screen Time:
    FamilyControls / ManagedSettings / DeviceActivity) and Android android/.../VantFocusPlugin.java
@@ -10,6 +11,8 @@ export type Autorizacao = "aprovado" | "negado" | "pendente";
 
 export interface EstadoFoco {
   disponivel: boolean;
+  /** demonstration: the screens and flows work, NO app is really blocked (no native blocker in this build) */
+  demo?: boolean;
   autorizacao?: Autorizacao;
   /** how many apps / categories / sites are chosen (iOS: opaque Apple tokens) */
   apps?: number;
@@ -50,12 +53,30 @@ export interface AppAndroid { pacote: string; nome: string; sistema: boolean; es
 
 const INDISPONIVEL: EstadoFoco = { disponivel: false };
 let plugin: PluginFoco | null | undefined;
+let conta: string | null = null;
+let demo: { conta: string; p: PluginFoco } | null = null;
+
+/** The signed-in account. Only Rick's and the homologation account see VANT Focus (01/12, real-blocker
+    homologation): every other account gets nothing, even in a build that carries the native blocker. */
+export function definirContaFoco(c: string | null) { conta = c; }
+
+/** 01/12 (Rick): the real blocker no longer depends on the demonstration. With the native plugin in the
+    build, the authorized accounts use it. Without it (a build made without the blocker) the demonstration
+    stands in only when VITE_FOCUS_DEMO=1 was set for that build; otherwise Focus does not show, so a
+    missing native blocker is never mistaken for a working one. */
+const demoLigada = () => import.meta.env.VITE_FOCUS_DEMO === "1";
+
 const nativo = (): PluginFoco | null => {
+  const p = Capacitor.getPlatform();
+  if (p !== "ios" && p !== "android") return null;
+  if (!conta || !CONTAS_DEMO.has(conta)) return null;          // restricted to the two accounts
   if (plugin === undefined) {
-    const p = Capacitor.getPlatform();
-    plugin = (p === "ios" || p === "android") && Capacitor.isPluginAvailable("VantFocus") ? registerPlugin<PluginFoco>("VantFocus") : null;
+    plugin = Capacitor.isPluginAvailable("VantFocus") ? registerPlugin<PluginFoco>("VantFocus") : null;
   }
-  return plugin;
+  if (plugin) return plugin;
+  if (!demoLigada()) return null;
+  if (demo?.conta !== conta) demo = { conta, p: criarDemo(conta) };
+  return demo.p;
 };
 
 async function seguro<T>(f: (p: PluginFoco) => Promise<T>, padrao: T): Promise<T> {
@@ -78,5 +99,5 @@ export const vantFocus = {
   listarApps: () => seguro((p) => p.listarApps().then((r) => r.apps), [] as AppAndroid[]),
   definirApps: (pacotes: string[]) => seguro((p) => p.definirApps({ pacotes }), INDISPONIVEL),
   /** test hook */
-  _reiniciar: () => { plugin = undefined; },
+  _reiniciar: () => { plugin = undefined; demo = null; conta = null; },
 };

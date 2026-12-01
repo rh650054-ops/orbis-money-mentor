@@ -5,6 +5,7 @@ import { useTheme } from "next-themes";
 import { Card, CardContent } from "@/shared/ui/card";
 import { useAuth } from "@/hooks/useAuth";
 import { EditPlanningModal } from "@/components/EditPlanningModal";
+import { IndicaAtalho } from "@/features/indica";
 
 interface MenuItem {
   icon: React.ElementType;
@@ -106,6 +107,8 @@ export default function Profile() {
 
 
       <div className="space-y-3">
+        {/* VANT Indica (30/11/2026): first tool, gold */}
+        <IndicaAtalho />
         {menuItems.map((item) => {
           const Icon = item.icon;
           return (

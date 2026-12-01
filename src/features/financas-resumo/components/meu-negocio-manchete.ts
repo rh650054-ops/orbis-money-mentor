@@ -38,7 +38,11 @@ export function manchete(f: FinanceiroMes, leituraAntiga: { selo: string | null;
     const menos = e.minimo != null && e.minimo < e.valor ? Math.round(e.valor - e.minimo) : 0;
     const semCusto = (r.falta ?? []).find((x) => x.tipo === "vendas_sem_custo");
     const nota = [semCusto ? `${reais(semCusto.valor)} vendidos sem custo` : null, menos ? `pode ser até ${reais(menos)} menor` : null].filter(Boolean).join(" · ");
-    return { titulo: "Lucro do mês", texto: valor(Math.round(e.valor)), cor: COR.texto, selo: "Estimado", nota: nota || "falta confirmar um gasto" };
+    // 30/11: "estimado" = a cost the seller informed by approximation (merchandise bought)
+    const porCompra = f.status === "estimado" ? "custo estimado pelo gasto com mercadoria" : null;
+    return { titulo: "Lucro do mês", texto: valor(Math.round(e.valor)), cor: COR.texto, selo: "Estimado", nota: porCompra || nota || "falta confirmar um gasto" };
   }
-  return { titulo: "Lucro do mês", texto: "—", cor: COR.mute, selo: "Incompleto", nota: "informe o custo dos produtos para calcular" };
+  // 30/11: unknown cost is never a 100% margin: no profit, and what is missing
+  const nota = f.faturamento_sem_custo > 0 ? `${reais(f.faturamento_sem_custo)} vendidos sem custo · confirme no fechamento` : "informe o custo dos produtos para calcular";
+  return { titulo: "Lucro do mês", texto: "—", cor: COR.mute, selo: "Incompleto", nota };
 }

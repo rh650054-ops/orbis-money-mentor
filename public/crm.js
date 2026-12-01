@@ -242,6 +242,10 @@ function aplicarAjustes(){
 }
 
 /* ===== CARREGADOR ===== */
+/* assinatura de pé = ativa, ou com a renovação atrasada (ainda tem acesso). "Começou e não pagou",
+   encerrada e cancelada não pagam nada hoje (Alex Junio, 30/11: o CRM mostrava R$ 418,80 "por mês"
+   e "1 cobrança feita" para um Pix anual que nunca foi pago). */
+const assinaturaDePe=h=>/^(assinatura ativa|pagamento atrasado)$/i.test(String(h&&h.situacao||"").trim());
 function hotDe(c){
   const mail=(c.email||"").toLowerCase().trim();
   const zap=(c.whatsapp||"").replace(/\D/g,"");
@@ -344,7 +348,8 @@ async function carregarTudo(){
           atrasado:!!(h&&/atrasad/i.test(h.situacao||"")),
           // data da próxima cobrança: a da Hotmart manda; a da Vant é reserva
           renova:(h&&h.cobra_em?deBR(h.cobra_em):null)||c.period_end||null,
-          pago:h&&h.valor?Number(h.valor):null, notas:c.notas||"",
+          // só quem tem assinatura de pé (ativa ou com renovação atrasada) "paga"; quem começou e não pagou, encerrou ou cancelou, não
+          pago:h&&h.valor&&assinaturaDePe(h)?Number(h.valor):null, anual:!!(h&&/anual/i.test(h.plano||"")), notas:c.notas||"",
           feitasBanco:c.feitas||[], hot:h, faz:c.faz||null, parceiro:c.parceiro||null, resp:c.responsavel||null});
       }catch(e){ PROBLEMAS.push("cartão "+(c&&c.id)+": "+(e.message||e)); }
     }
@@ -456,7 +461,7 @@ function avaliar(f){
  if(f.c==="acabou"){u=100;d=55;
   p=`<b>Travado há ${f.trava} dias e sem motivo registrado.</b> O teste acabou e ninguém falou com essa pessoa. Enquanto o motivo não for escrito, ela conta como <b>lead sem contato</b> nas suas métricas.`;}
  else if(f.c==="renova"){const k=dias(f.renova);u=k<=3?100:95;d=95;
-  p=`Renova em <b>${k} dia${k===1?"":"s"}</b> e paga <b>${brl(f.pago)}</b> por mês. Avisar antes custa uma mensagem; recuperar depois falha em 88% dos casos.`;}
+  p=`Renova em <b>${k} dia${k===1?"":"s"}</b> e paga <b>${brl(f.pago)}</b> por ${f.anual?"ano":"mês"}. Avisar antes custa uma mensagem; recuperar depois falha em 88% dos casos.`;}
  else if(f.e==="perdido"&&f.atrasado){u=95;d=85;
   p=`<b>Pagamento atrasado, não cancelou.</b> A renovação de <b>${brl(f.pago)}</b> no Pix não foi paga e ele ainda está com acesso por poucos dias. É lembrar de pagar o Pix — não é resgate.`;}
  else if(f.e==="perdido"){u=f.d<=7?85:f.d<=15?50:22;d=80;
@@ -917,7 +922,7 @@ function sinaisHTML(f){
  if(f.vendas!==undefined) sins.push({k:"Vendas no app",v:f.vendas,q:f.vendas>=10});
  if(f.faturou!==undefined) sins.push({k:"Faturou testando",v:brl(f.faturou),q:f.faturou>=100});
  if(kFim!==null) sins.push({k:"Teste acaba",v:kFim<=0?"hoje":kFim+"d",q:kFim<=1});
- if(f.pago) sins.push({k:"Paga por mês",v:brl(f.pago),q:false});
+ if(f.pago) sins.push({k:f.anual?"Paga por ano":"Paga por mês",v:brl(f.pago),q:false});
  if(f.atrasado) sins.push({k:"Renovação",v:"atrasada",q:true});
  else if(f.renova) sins.push({k:"Renova em",v:dias(f.renova)+"d",q:dias(f.renova)<=3});
  sins.push({k:"Mensagens",v:conv.length||"—",q:false});
@@ -1038,7 +1043,7 @@ function alertas(){
    ds:`Depois disso ele vira mais um dos 298 que testaram e ninguém procurou.`});
   if(et==="renova"&&dias(f.renova)<=3) A.push({p:2,ic:"💳",cor:"warn",f,
    tt:`${f.n} renova em ${dias(f.renova)} dias`,
-   ds:`${brl(f.pago)} por mês. Se o cartão falhar sem aviso, vira inadimplente — e 85% de quem atrasa não volta.`});
+   ds:`${brl(f.pago)} por ${f.anual?"ano":"mês"}. Se o cartão falhar sem aviso, vira inadimplente — e 85% de quem atrasa não volta.`});
   if(travaDe(f)>=1) A.push({p:2,ic:"🔒",cor:"warn",f,
    tt:`${f.n} travado há ${travaDe(f)} dia${travaDe(f)===1?"":"s"}`,
    ds:`A atividade da etapa não foi feita, então a ficha não avançou. Ele está parado esperando você.`});
@@ -1378,7 +1383,7 @@ function abrir(id,foco){
     ${f.email?`<div class="kv"><span class="k">E-mail</span><span class="v">${esc(f.email)}</span></div>`:""}
     ${f.cidade?`<div class="kv"><span class="k">Cidade</span><span class="v">${esc(f.cidade)}</span></div>`:""}
     ${f.entrou?`<div class="kv"><span class="k">Entrou em</span><span class="v">${dbr(f.entrou)}</span></div>`:""}
-    ${f.pago?`<div class="kv"><span class="k">Paga por mês</span><span class="v">${brl(f.pago)}</span></div>`:""}
+    ${f.pago?`<div class="kv"><span class="k">${f.anual?"Paga por ano":"Paga por mês"}</span><span class="v">${brl(f.pago)}</span></div>`:""}
     ${f.atrasado?`<div class="kv"><span class="k">Renovação</span><span class="v" style="color:var(--bad)">não pagou o Pix${f.renova?" · Hotmart tenta de novo "+dbr(f.renova):""}</span></div>`
       :f.renova?`<div class="kv"><span class="k">Renova em</span><span class="v">${dbr(f.renova)} · ${dias(f.renova)}d</span></div>`:""}
     ${f.fim?`<div class="kv"><span class="k">Teste acaba em</span><span class="v">${dbr(f.fim)} · ${dias(f.fim)}d</span></div>`:""}
@@ -1389,7 +1394,7 @@ function abrir(id,foco){
     <div class="kv"><span class="k">Situação</span><span class="v">${esc(f.hot.situacao||"—")}</span></div>
     ${f.hot.plano?`<div class="kv"><span class="k">Plano</span><span class="v">${esc(f.hot.plano)}</span></div>`:""}
     ${f.hot.valor?`<div class="kv"><span class="k">Valor</span><span class="v">${brl(f.hot.valor)}</span></div>`:""}
-    ${f.hot.recorrencia?`<div class="kv"><span class="k">Cobranças já feitas</span><span class="v num">${f.hot.recorrencia}</span></div>`:""}
+    ${f.hot.recorrencia&&assinaturaDePe(f.hot)?`<div class="kv"><span class="k">Cobranças já feitas</span><span class="v num">${f.hot.recorrencia}</span></div>`:""}
     ${f.hot.assinou_em?`<div class="kv"><span class="k">Assinou em</span><span class="v">${esc(f.hot.assinou_em)}</span></div>`:""}
     ${f.hot.cobra_em?`<div class="kv"><span class="k">Próxima cobrança</span><span class="v">${esc(f.hot.cobra_em)}${f.hot.dias_pra_cobrar!=null?" · "+f.hot.dias_pra_cobrar+"d":""}</span></div>`:""}
     ${f.hot.pagamento?`<div class="kv"><span class="k">Forma de pagamento</span><span class="v">${esc(f.hot.pagamento)}</span></div>`:""}
@@ -1962,9 +1967,18 @@ function renderParceiros(){
  el.innerHTML=kitHTML(); ligarKit(el); ligarCopiar(el);
 }
 /* aba Afiliados (09/10): antes ficava escondida no fim de Parceiros e só pro dono */
+/* VANT Indica (30/11/2026): a segunda visão da aba, em crm-indica.js (indicadores, saques, alertas, kit) */
+let AFIL_VISAO="antigos";
 function renderAfiliados(){
  const el=document.getElementById("p-afiliados"); if(!el)return;
- el.innerHTML=afiliadosHTML(); ligarAfiliados(el); ligarCopiar(el);
+ const troca=`<div style="display:flex;gap:6px;margin-bottom:10px"><button class="btn ${AFIL_VISAO==="antigos"?"win":"ghost"}" data-afil-visao="antigos">Afiliados e influenciadores</button><button class="btn ${AFIL_VISAO==="indica"?"win":"ghost"}" data-afil-visao="indica">VANT Indica</button></div>`;
+ if(AFIL_VISAO==="indica" && window.CRMIndica){
+  el.innerHTML=troca+'<div id="p-indica"></div>';
+  window.CRMIndica.render(el.querySelector("#p-indica"),{sb,toast,esc,brl});
+ } else {
+  el.innerHTML=troca+afiliadosHTML(); ligarAfiliados(el); ligarCopiar(el);
+ }
+ el.querySelectorAll("[data-afil-visao]").forEach(b=>b.addEventListener("click",()=>{AFIL_VISAO=b.dataset.afilVisao; renderAfiliados();}));
 }
 
 
