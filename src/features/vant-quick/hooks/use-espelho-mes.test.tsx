@@ -5,7 +5,7 @@ const salvos: unknown[] = [];
 vi.mock("../api/ponte", () => ({ temQuick: () => true, quick: { salvarMes: async (m: unknown) => { salvos.push(m); } } }));
 vi.mock("../api/mes", () => ({
   useDadosMes: (conta: string | null) => ({
-    data: conta ? { hoje: "2026-12-02", meta: 6000, diasTrabalho: ["monday", "saturday"], vendidoPorDia: { "2026-12-01": 1215, "2026-12-02": 25 } } : undefined,
+    data: conta ? { hoje: "2026-12-02", missao: null, meta: 6000, diasTrabalho: ["monday", "saturday"], vendidoPorDia: { "2026-12-01": 1215, "2026-12-02": 25 } } : undefined,
   }),
 }));
 import { useEspelhoMes } from "./use-espelho-mes";

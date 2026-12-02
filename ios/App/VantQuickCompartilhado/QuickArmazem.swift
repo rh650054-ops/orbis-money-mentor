@@ -55,6 +55,10 @@ enum QuickArmazem {
         let conta: String, mes: String, dia: String
         let ateOntem: Double, doDia: Double, meta: Double
         let diasTrabalho: [Int]       // Calendar weekdays, 1 = Sunday ... 7 = Saturday
+        /// 02/12: with an active profit mission, its work dates (YYYY-MM-DD) from the day written on,
+        /// which replace the weekdays, and its profit target (the goal is then the mission's revenue)
+        var datasTrabalho: [String]? = nil
+        var lucroAlvo: Double? = nil
         let atualizadoEm: Double
     }
 
@@ -230,6 +234,7 @@ enum QuickArmazem {
 struct MesConta {
     let vendido: Double, meta: Double, restante: Double, progresso: Double
     let diasRestantes: Int, ritmo: Double?, acima: Double
+    let lucroAlvo: Double?
     let atualizado: Bool
 
     static func calcular(_ m: QuickArmazem.Mes, hojeAoVivo: Double?, agora: Date) -> MesConta? {
@@ -239,11 +244,13 @@ struct MesConta {
         // the larger). An older day is past now: it counts whole, and today is the live figure alone.
         let vendido = m.dia == hoje ? m.ateOntem + max(m.doDia, hojeAoVivo ?? 0) : m.ateOntem + m.doDia + (hojeAoVivo ?? 0)
         let restante = max(0, m.meta - vendido)
-        let dias = diasDeTrabalho(desde: agora, semana: Set(m.diasTrabalho))
+        // the mission's own work days when there is one (same as the app's month card), else the weekdays
+        let dias = m.datasTrabalho.map { ds in ds.filter { $0 >= hoje }.count } ?? diasDeTrabalho(desde: agora, semana: Set(m.diasTrabalho))
+        // per day rounded to R$ 10, like the month card ("precisa por dia"); never R$ 0 while something is left
+        let ritmo = restante > 0 ? max(10, (restante / Double(max(1, dias)) / 10).rounded() * 10) : nil
         return MesConta(vendido: vendido, meta: m.meta, restante: restante,
                         progresso: m.meta > 0 ? min(1, vendido / m.meta) : 0, diasRestantes: dias,
-                        ritmo: restante > 0 ? restante / Double(max(1, dias)) : nil,
-                        acima: max(0, vendido - m.meta), atualizado: m.dia == hoje)
+                        ritmo: ritmo, acima: max(0, vendido - m.meta), lucroAlvo: m.lucroAlvo, atualizado: m.dia == hoje)
     }
 
     static func diaNoBrasil(_ agora: Date) -> String {

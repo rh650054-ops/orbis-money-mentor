@@ -39,9 +39,12 @@ export function atividadeDoBloco(d: {
 const SEMANA = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
 /** Month goal widget payload. `vendidoPorDia` = sold per Brazil date of THIS month (YYYY-MM-DD → R$).
-    Working days come from the profile (`working_days`); none set = every day, like the Home. */
+    Working days come from the profile (`working_days`); none set = every day, like the Home.
+    02/12 (Rick): with an active profit mission ("lucro no bolso") the goal is the revenue the mission
+    asks for and the days are the mission's work days — the same swap the month card does (mesPelaMissao). */
 export function mesDoWidget(d: { conta: string; hoje: string; meta: number | null; diasTrabalho: string[] | null;
-  vendidoPorDia: Record<string, number>; agora: number }): Mes {
+  vendidoPorDia: Record<string, number>; agora: number;
+  missao?: { faturamento: number; alvo: number; folgas: Map<string, boolean> } | null }): Mes {
   const mes = d.hoje.slice(0, 7);
   let ateOntem = 0, doDia = 0;
   for (const [dia, v] of Object.entries(d.vendidoPorDia)) {
@@ -51,7 +54,12 @@ export function mesDoWidget(d: { conta: string; hoje: string; meta: number | nul
   const dias = (d.diasTrabalho ?? []).map((n) => SEMANA.indexOf(n) + 1).filter((n) => n >= 1);
   return {
     conta: d.conta, mes, dia: d.hoje, ateOntem: reais(ateOntem), doDia: reais(doDia),
-    meta: reais(Math.max(0, d.meta ?? 0)), diasTrabalho: dias.length ? [...new Set(dias)].sort() : [1, 2, 3, 4, 5, 6, 7],
+    meta: reais(Math.max(0, d.missao ? d.missao.faturamento : d.meta ?? 0)),
+    diasTrabalho: dias.length ? [...new Set(dias)].sort() : [1, 2, 3, 4, 5, 6, 7],
+    ...(d.missao ? {
+      datasTrabalho: [...d.missao.folgas.entries()].filter(([dia, t]) => t && dia >= d.hoje).map(([dia]) => dia).sort(),
+      lucroAlvo: reais(d.missao.alvo),
+    } : {}),
     atualizadoEm: d.agora,
   };
 }

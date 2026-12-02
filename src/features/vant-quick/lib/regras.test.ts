@@ -47,3 +47,19 @@ describe("mesDoWidget (Meta do mês, 02/12)", () => {
     expect(m.ateOntem).toBe(0);
   });
 });
+
+describe("mesDoWidget with a profit mission (lucro no bolso, 02/12)", () => {
+  it("goal = the revenue the mission asks for; days = its work dates from today; profit target carried", () => {
+    const folgas = new Map<string, boolean>([["2026-12-01", true], ["2026-12-02", true], ["2026-12-03", false], ["2026-12-04", true]]);
+    const m = mesDoWidget({ conta: "c", hoje: "2026-12-02", meta: 6000, diasTrabalho: ["friday"], vendidoPorDia: {}, agora: 1,
+      missao: { faturamento: 14205, alvo: 10000, folgas } });
+    expect(m.meta).toBe(14205);
+    expect(m.datasTrabalho).toEqual(["2026-12-02", "2026-12-04"]);
+    expect(m.lucroAlvo).toBe(10000);
+  });
+  it("no mission: profile goal and weekdays, no mission fields", () => {
+    const m = mesDoWidget({ conta: "c", hoje: "2026-12-02", meta: 6000, diasTrabalho: ["friday"], vendidoPorDia: {}, agora: 1, missao: null });
+    expect(m.meta).toBe(6000);
+    expect(m.datasTrabalho).toBeUndefined();
+  });
+});

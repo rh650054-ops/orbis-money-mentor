@@ -82,7 +82,10 @@ struct MesVista: View {
             }
             Text(Estilo.reaisCurto(c.vendido)).font(.system(size: pequeno ? 26 : 32, weight: .black, design: .rounded))
                 .foregroundStyle(Estilo.texto).minimumScaleFactor(0.6).lineLimit(1)
-            Text("meta do mês \(Estilo.reaisCurto(c.meta))").font(.system(size: 12, weight: .bold)).foregroundStyle(Estilo.apagado)
+            // profit mission ("lucro no bolso"): the goal is the revenue it asks for, and says what for
+            Text(c.lucroAlvo.map { !pequeno ? "meta do mês \(Estilo.reaisCurto(c.meta)) · lucro \(Estilo.reaisCurto($0))" : "meta \(Estilo.reaisCurto(c.meta))" }
+                 ?? "meta do mês \(Estilo.reaisCurto(c.meta))")
+                .font(.system(size: 12, weight: .bold)).foregroundStyle(Estilo.apagado)
                 .lineLimit(1).minimumScaleFactor(0.8)
             BarraOuro(valor: c.progresso)
             if c.restante > 0 {
@@ -95,7 +98,7 @@ struct MesVista: View {
                     Spacer()
                     VStack(alignment: .trailing, spacing: 1) {
                         Text(pequeno ? "Por dia" : "Ritmo pra bater").font(.system(size: 10, weight: .bold)).foregroundStyle(Estilo.apagado)
-                        Text("\(Estilo.reaisBotao((c.ritmo ?? 0).rounded(.up)))/dia").font(.system(size: 15, weight: .black)).foregroundStyle(Estilo.ouro)
+                        Text("\(Estilo.reaisBotao(c.ritmo ?? 0))/dia").font(.system(size: 15, weight: .black)).foregroundStyle(Estilo.ouro)
                             .lineLimit(1).minimumScaleFactor(0.7)
                     }
                 }

@@ -42,6 +42,10 @@ export interface Mes {
   meta: number;
   /** working weekdays, Calendar style: 1 = Sunday ... 7 = Saturday */
   diasTrabalho: number[];
+  /** with an active profit mission (02/12): its work dates (YYYY-MM-DD) from today on, which replace
+      the weekdays, and its profit target (the goal above is then the revenue the mission asks for) */
+  datasTrabalho?: string[];
+  lucroAlvo?: number | null;
   /** ms since epoch */
   atualizadoEm: number;
 }

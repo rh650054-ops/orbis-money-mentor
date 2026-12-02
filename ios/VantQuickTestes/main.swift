@@ -208,7 +208,7 @@ do {
     let a = MesConta.calcular(mes(ateOntem: 1215, doDia: 25), hojeAoVivo: 25, agora: quarta)!
     checar("14a today written and live are the same day: counted once", abs(a.vendido - 1240) < 0.001 && abs(a.restante - 4760) < 0.001)
     checar("14b Mon-Sat from 02/12 to 31/12 = 26 working days (4 Sundays out)", a.diasRestantes == 26)
-    checar("14c pace = left / working days left", abs((a.ritmo ?? 0) - 4760.0 / 26) < 0.001)
+    checar("14c pace = left / working days left, rounded to R$ 10 like the month card", a.ritmo == 180)
     let b = MesConta.calcular(mes(ateOntem: 1215, doDia: 25), hojeAoVivo: 40, agora: quarta)!
     checar("14d a Quick-button sale (live > recorded) counts at once", abs(b.vendido - 1255) < 0.001)
     let c = MesConta.calcular(mes(dia: "2026-12-01", ateOntem: 1000, doDia: 200), hojeAoVivo: 50, agora: quarta)!
@@ -217,6 +217,13 @@ do {
     let d = MesConta.calcular(mes(ateOntem: 6100, doDia: 25), hojeAoVivo: nil, agora: quarta)!
     checar("14g goal reached: nothing left, no pace, shows the amount above", d.restante == 0 && d.ritmo == nil && abs(d.acima - 125) < 0.001)
     checar("14h every day set: 30 days left", MesConta.calcular(mes(ateOntem: 0, doDia: 0, semana: [1, 2, 3, 4, 5, 6, 7]), hojeAoVivo: nil, agora: quarta)!.diasRestantes == 30)
+    // 14j profit mission (Rick 02/12): goal = mission revenue, days = the mission's work dates from today
+    var comMissao = mes(ateOntem: 0, doDia: 25, meta: 14205)
+    comMissao.datasTrabalho = (1...21).map { String(format: "2026-12-%02d", $0) }   // 01/12 is past; 20 from today
+    comMissao.lucroAlvo = 10000
+    let e = MesConta.calcular(comMissao, hojeAoVivo: 25, agora: quarta)!
+    checar("14j mission: goal is its revenue, profit target carried", abs(e.meta - 14205) < 0.001 && e.lucroAlvo == 10000 && abs(e.restante - 14180) < 0.001)
+    checar("14k mission: days are its work dates from today (past ones out), pace per those days", e.diasRestantes == 20 && e.ritmo == 710)
     let ultimo = ISO8601DateFormatter().date(from: "2026-12-31T15:00:00Z")!
     checar("14i last day of the month (a working day) = 1 day, pace = all that is left",
            MesConta.diasDeTrabalho(desde: ultimo, semana: [2, 3, 4, 5, 6, 7]) == 1)
