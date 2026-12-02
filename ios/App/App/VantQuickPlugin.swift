@@ -125,8 +125,14 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func salvarPainel(_ call: CAPPluginCall) {
-        // interactive: the server's panel is the one shown (the screen may not know a widget sale yet)
-        if QuickArmazem.interativo { return call.resolve() }
+        // interactive: the server's panel is the one shown (the screen may not know a widget sale yet), so
+        // the app's numbers are not stored; but a change on the screen (a sale, an ended and reset DEFCON)
+        // asks the server again at once, or the widgets kept the last answer until the next pull (02/12)
+        if QuickArmazem.interativo {
+            call.resolve()
+            Task { await VantQuickPlugin.puxarDoServidor() }
+            return
+        }
         guard let bruto = call.getObject("painel"), let dados = try? JSONSerialization.data(withJSONObject: bruto),
               let painel = try? JSONDecoder().decode(QuickArmazem.Painel.self, from: dados),
               painel.conta == QuickArmazem.conta else { return call.resolve() }

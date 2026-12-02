@@ -23,16 +23,25 @@ struct MesProvedor: TimelineProvider {
         completion(context.isPreview ? placeholder(in: context) : agora())
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<MesEntrada>) -> Void) {
-        // the app reloads it when its numbers change; this refreshes the pace after midnight and every 30 min
-        let proxima = min(Date().addingTimeInterval(30 * 60), MesProvedor.proximaMeiaNoite())
-        completion(Timeline(entries: [agora()], policy: .after(proxima)))
+        // the app reloads it when its numbers change; this refreshes the pace after midnight and every 15 min.
+        // Interactive: ask the server first (display only), like the Hoje widget: today's sales (or a reset
+        // DEFCON) show here even when the Hoje widget is not on the screen (02/12)
+        let proxima = min(Date().addingTimeInterval(15 * 60), MesProvedor.proximaMeiaNoite())
+        guard QuickArmazem.interativo, let conta = QuickArmazem.conta else {
+            return completion(Timeline(entries: [agora()], policy: .after(proxima)))
+        }
+        Task {
+            if case .confirmada(let p) = await QuickServidor.enviar(acao: "painel", id: nil, origem: "widget"), let p, QuickArmazem.conta == conta {
+                QuickArmazem.guardarPainelServidor(conta: conta, p)
+            }
+            completion(Timeline(entries: [agora()], policy: .after(proxima)))
+        }
     }
     private func agora() -> MesEntrada {
         let conta = QuickArmazem.conta
         let m = QuickArmazem.mes.flatMap { $0.conta == conta ? $0 : nil }
-        // today's live figure: the same choice as the "Hoje" widget
-        let p = QuickArmazem.interativo ? (QuickArmazem.painelServidor.flatMap { $0.conta == conta ? daServidor($0) : nil } ?? QuickArmazem.painel) : QuickArmazem.painel
-        let hoje = p.flatMap { $0.conta == conta && $0.data == Estilo.hojeNoBrasil() ? $0.faturamento : nil }
+        // today's live figure: the same choice as the "Hoje" widget (no DEFCON today = nothing added)
+        let hoje = painelDeHoje(conta: conta).flatMap { $0.conta == conta && $0.data == Estilo.hojeNoBrasil() ? $0.faturamento : nil }
         return MesEntrada(date: Date(), conta: conta, mes: m, hojeAoVivo: hoje)
     }
     static func proximaMeiaNoite() -> Date {
