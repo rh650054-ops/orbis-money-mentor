@@ -27,7 +27,8 @@ enum QuickArmazem {
         static let conta = "conta", painel = "painel", config = "config"
         static let pendentes = "pendentes", ultima = "ultima", leitura = "leitura"
         static let servidor = "servidor", interativo = "interativo", painelServidor = "painel-servidor", duvida = "duvida"
-        static let todas = [conta, painel, config, pendentes, ultima, leitura, servidor, interativo, painelServidor, duvida]
+        static let mes = "mes"
+        static let todas = [conta, painel, config, pendentes, ultima, leitura, servidor, interativo, painelServidor, duvida, mes]
     }
 
     /// One tap on the widget. It carries no amount: the app uses its own configuration.
@@ -47,6 +48,15 @@ enum QuickArmazem {
     }
 
     struct Config: Codable { let valor: Double; let rotulo: String }
+
+    /// "Meta do mês" widget (Rick, 02/12/2026), written by the app: the month as the app knows it on
+    /// `dia`. The widget adds today's live figure (the "Hoje" panel), so a Quick-button sale counts at once.
+    struct Mes: Codable {
+        let conta: String, mes: String, dia: String
+        let ateOntem: Double, doDia: Double, meta: Double
+        let diasTrabalho: [Int]       // Calendar weekdays, 1 = Sunday ... 7 = Saturday
+        let atualizadoEm: Double
+    }
 
     /// What the quick sale widget says about the last tap.
     struct Ultima: Codable {
@@ -110,6 +120,7 @@ enum QuickArmazem {
     }
     static var painel: Painel? { get { ler(Painel.self, Chave.painel) } set { gravar(newValue, Chave.painel) } }
     static var config: Config? { get { ler(Config.self, Chave.config) } set { gravar(newValue, Chave.config) } }
+    static var mes: Mes? { get { ler(Mes.self, Chave.mes) } set { gravar(newValue, Chave.mes) } }
     static var ultima: Ultima? { get { ler(Ultima.self, Chave.ultima) } set { gravar(newValue, Chave.ultima) } }
     static var leitura: Leitura? { get { ler(Leitura.self, Chave.leitura) } set { gravar(newValue, Chave.leitura) } }
     static var pendentes: [Acao] { ler([Acao].self, Chave.pendentes) ?? [] }
@@ -211,5 +222,47 @@ enum QuickArmazem {
         QuickCofre.apagar()
         let antigo = UserDefaults(suiteName: grupo)
         for c in ["quick.conta", "quick.painel", "quick.config", "quick.pendentes", "quick.ultima"] { antigo?.removeObject(forKey: c) }
+    }
+}
+
+/// The month figures the "Meta do mês" widget shows (02/12/2026). Pure, here in the shared file so the
+/// plain-Swift tests on CI (ios/VantQuickTestes) run the same code the widget does.
+struct MesConta {
+    let vendido: Double, meta: Double, restante: Double, progresso: Double
+    let diasRestantes: Int, ritmo: Double?, acima: Double
+    let atualizado: Bool
+
+    static func calcular(_ m: QuickArmazem.Mes, hojeAoVivo: Double?, agora: Date) -> MesConta? {
+        let hoje = diaNoBrasil(agora)
+        guard m.mes == String(hoje.prefix(7)) else { return nil }
+        // the day the app wrote is today: its recorded figure and the live one are the same day (take
+        // the larger). An older day is past now: it counts whole, and today is the live figure alone.
+        let vendido = m.dia == hoje ? m.ateOntem + max(m.doDia, hojeAoVivo ?? 0) : m.ateOntem + m.doDia + (hojeAoVivo ?? 0)
+        let restante = max(0, m.meta - vendido)
+        let dias = diasDeTrabalho(desde: agora, semana: Set(m.diasTrabalho))
+        return MesConta(vendido: vendido, meta: m.meta, restante: restante,
+                        progresso: m.meta > 0 ? min(1, vendido / m.meta) : 0, diasRestantes: dias,
+                        ritmo: restante > 0 ? restante / Double(max(1, dias)) : nil,
+                        acima: max(0, vendido - m.meta), atualizado: m.dia == hoje)
+    }
+
+    static func diaNoBrasil(_ agora: Date) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "America/Sao_Paulo"); f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: agora)
+    }
+
+    /// Working days left in this month, today included (Brazil time).
+    static func diasDeTrabalho(desde agora: Date, semana: Set<Int>) -> Int {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/Sao_Paulo")!
+        guard let fim = cal.range(of: .day, in: .month, for: agora)?.count else { return 0 }
+        let hoje = cal.component(.day, from: agora)
+        let inicio = cal.startOfDay(for: agora)
+        return (0...(fim - hoje)).reduce(0) { n, k in
+            guard let d = cal.date(byAdding: .day, value: k, to: inicio) else { return n }
+            return semana.contains(cal.component(.weekday, from: d)) ? n + 1 : n
+        }
     }
 }

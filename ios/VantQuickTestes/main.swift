@@ -198,5 +198,29 @@ QuickArmazem.limpar()
 checar("13f sign-out wipes every cached answer", QuickArmazem.painelServidor == nil)
 try? FileManager.default.removeItem(at: pastaTeste)
 
+// ---- 14. "Meta do mês" widget (02/12/2026): month total, what is left and the pace per working day ----
+do {
+    let quarta = ISO8601DateFormatter().date(from: "2026-12-02T15:00:00Z")!   // Wed 02/12, 12:00 in Brazil
+    func mes(dia: String = "2026-12-02", mes: String = "2026-12", ateOntem: Double, doDia: Double, meta: Double = 6000,
+             semana: [Int] = [2, 3, 4, 5, 6, 7]) -> QuickArmazem.Mes {
+        .init(conta: "c", mes: mes, dia: dia, ateOntem: ateOntem, doDia: doDia, meta: meta, diasTrabalho: semana, atualizadoEm: 0)
+    }
+    let a = MesConta.calcular(mes(ateOntem: 1215, doDia: 25), hojeAoVivo: 25, agora: quarta)!
+    checar("14a today written and live are the same day: counted once", abs(a.vendido - 1240) < 0.001 && abs(a.restante - 4760) < 0.001)
+    checar("14b Mon-Sat from 02/12 to 31/12 = 26 working days (4 Sundays out)", a.diasRestantes == 26)
+    checar("14c pace = left / working days left", abs((a.ritmo ?? 0) - 4760.0 / 26) < 0.001)
+    let b = MesConta.calcular(mes(ateOntem: 1215, doDia: 25), hojeAoVivo: 40, agora: quarta)!
+    checar("14d a Quick-button sale (live > recorded) counts at once", abs(b.vendido - 1255) < 0.001)
+    let c = MesConta.calcular(mes(dia: "2026-12-01", ateOntem: 1000, doDia: 200), hojeAoVivo: 50, agora: quarta)!
+    checar("14e written yesterday: yesterday counts whole, plus today's live", abs(c.vendido - 1250) < 0.001 && !c.atualizado)
+    checar("14f another month: nothing shown (open the app)", MesConta.calcular(mes(mes: "2026-11", ateOntem: 5000, doDia: 0), hojeAoVivo: nil, agora: quarta) == nil)
+    let d = MesConta.calcular(mes(ateOntem: 6100, doDia: 25), hojeAoVivo: nil, agora: quarta)!
+    checar("14g goal reached: nothing left, no pace, shows the amount above", d.restante == 0 && d.ritmo == nil && abs(d.acima - 125) < 0.001)
+    checar("14h every day set: 30 days left", MesConta.calcular(mes(ateOntem: 0, doDia: 0, semana: [1, 2, 3, 4, 5, 6, 7]), hojeAoVivo: nil, agora: quarta)!.diasRestantes == 30)
+    let ultimo = ISO8601DateFormatter().date(from: "2026-12-31T15:00:00Z")!
+    checar("14i last day of the month (a working day) = 1 day, pace = all that is left",
+           MesConta.diasDeTrabalho(desde: ultimo, semana: [2, 3, 4, 5, 6, 7]) == 1)
+}
+
 print("\n\(total - falhas)/\(total) ok")
 exit(falhas == 0 ? 0 : 1)

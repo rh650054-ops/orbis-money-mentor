@@ -17,6 +17,7 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "definirConta", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "salvarConfig", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "salvarPainel", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "salvarMes", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "guardarCredencial", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "definirInterativo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "atividade", returnType: CAPPluginReturnPromise),
@@ -53,6 +54,7 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
     private func recarregarPainelAgora() {
         ultimoRecarregarPainel = Date()
         WidgetCenter.shared.reloadTimelines(ofKind: "VantPainel")
+        WidgetCenter.shared.reloadTimelines(ofKind: "VantMes")   // the month adds today's figure
     }
 
     private func recarregarPainel() {
@@ -130,6 +132,17 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
               painel.conta == QuickArmazem.conta else { return call.resolve() }
         QuickArmazem.painel = painel
         DispatchQueue.main.async { [weak self] in self?.recarregarPainel() }
+        call.resolve()
+    }
+
+    /// "Meta do mês" widget (02/12): the month as the app knows it. Written for interactive accounts too
+    /// (unlike the day panel): the server has no month figure; the widget adds the server's today.
+    @objc func salvarMes(_ call: CAPPluginCall) {
+        guard let bruto = call.getObject("mes"), let dados = try? JSONSerialization.data(withJSONObject: bruto),
+              let mes = try? JSONDecoder().decode(QuickArmazem.Mes.self, from: dados),
+              mes.conta == QuickArmazem.conta else { return call.resolve() }
+        QuickArmazem.mes = mes
+        DispatchQueue.main.async { WidgetCenter.shared.reloadTimelines(ofKind: "VantMes") }
         call.resolve()
     }
 

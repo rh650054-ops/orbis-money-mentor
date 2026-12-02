@@ -4,11 +4,13 @@ import { formatCurrency } from "@/shared/lib/utils";
 import { quick, temQuick } from "../api/ponte";
 import { revogarComToken } from "../api/credencial";
 import { useCredencialQuick } from "../hooks/use-credencial-quick";
+import { useEspelhoMes } from "../hooks/use-espelho-mes";
 import { esquecerConta, idDoAparelho, lerConfig } from "../lib/memoria";
 
 /** VANT Quick's guard, for the whole app (iPhone only):
     - stamps the signed-in account in the App Group (the widgets show only its numbers);
     - keeps the device credential as the server allows (useCredencialQuick);
+    - feeds the "Meta do mês" widget (useEspelhoMes);
     - leaving or switching account: the credential is revoked on the server and wiped from the
       Keychain, the widgets' data is wiped, the Live Activity ends, the quick memory is forgotten. */
 export function VigiaQuick() {
@@ -19,6 +21,7 @@ export function VigiaQuick() {
   // to tell the server to revoke that account's device credential
   const acesso = useRef<string | null>(null);
   useCredencialQuick(temQuick() ? conta : null);
+  useEspelhoMes(temQuick() ? conta : null);   // "Meta do mês" widget (02/12)
 
   useEffect(() => {
     if (!temQuick() || loading) return;

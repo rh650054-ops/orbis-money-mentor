@@ -27,6 +27,7 @@
 		A7C0DE000000000000000016 /* QuickIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000006 /* QuickIntents.swift */; };
 		A7C0DE000000000000000017 /* VantQuickBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000007 /* VantQuickBundle.swift */; };
 		A7C0DE000000000000000018 /* PainelWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000008 /* PainelWidget.swift */; };
+		A7C0DE0000000000000000F1 /* MesWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE0000000000000000F0 /* MesWidget.swift */; };
 		A7C0DE000000000000000019 /* VendaRapidaWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000009 /* VendaRapidaWidget.swift */; };
 		A7C0DE00000000000000001A /* DefconAtividade.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE00000000000000000A /* DefconAtividade.swift */; };
 		A7C0DE00000000000000001B /* Estilo.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE00000000000000000B /* Estilo.swift */; };
@@ -71,6 +72,7 @@
 		A7C0DE000000000000000006 /* QuickIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickIntents.swift; sourceTree = "<group>"; };
 		A7C0DE000000000000000007 /* VantQuickBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VantQuickBundle.swift; sourceTree = "<group>"; };
 		A7C0DE000000000000000008 /* PainelWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PainelWidget.swift; sourceTree = "<group>"; };
+		A7C0DE0000000000000000F0 /* MesWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MesWidget.swift; sourceTree = "<group>"; };
 		A7C0DE000000000000000009 /* VendaRapidaWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VendaRapidaWidget.swift; sourceTree = "<group>"; };
 		A7C0DE00000000000000000A /* DefconAtividade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DefconAtividade.swift; sourceTree = "<group>"; };
 		A7C0DE00000000000000000B /* Estilo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Estilo.swift; sourceTree = "<group>"; };
@@ -203,6 +205,7 @@
 			children = (
 				A7C0DE000000000000000007 /* VantQuickBundle.swift */,
 				A7C0DE000000000000000008 /* PainelWidget.swift */,
+				A7C0DE0000000000000000F0 /* MesWidget.swift */,
 				A7C0DE000000000000000009 /* VendaRapidaWidget.swift */,
 				A7C0DE00000000000000000A /* DefconAtividade.swift */,
 				A7C0DE00000000000000000B /* Estilo.swift */,
@@ -484,6 +487,7 @@
 				A7C0DE000000000000000016 /* QuickIntents.swift in Sources */,
 				A7C0DE000000000000000017 /* VantQuickBundle.swift in Sources */,
 				A7C0DE000000000000000018 /* PainelWidget.swift in Sources */,
+				A7C0DE0000000000000000F1 /* MesWidget.swift in Sources */,
 				A7C0DE000000000000000019 /* VendaRapidaWidget.swift in Sources */,
 				A7C0DE00000000000000001A /* DefconAtividade.swift in Sources */,
 				A7C0DE00000000000000001B /* Estilo.swift in Sources */,

@@ -6,6 +6,7 @@ import WidgetKit
 struct VantQuickBundle: WidgetBundle {
     var body: some Widget {
         PainelWidget()
+        MesWidget()
         VendaRapidaWidget()
         DefconAtividade()
     }

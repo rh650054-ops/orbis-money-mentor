@@ -43,8 +43,8 @@ struct PainelProvedor: TimelineProvider {
     }
 }
 
-/// The server's panel in the widget's own shape (no DEFCON today = nil).
-private func daServidor(_ ps: QuickArmazem.PainelDoServidor) -> QuickArmazem.Painel? {
+/// The server's panel in the widget's own shape (no DEFCON today = nil). Also used by MesWidget.
+func daServidor(_ ps: QuickArmazem.PainelDoServidor) -> QuickArmazem.Painel? {
     let p = ps.painel
     guard p.sessao != nil, let fat = p.faturamento, let meta = p.meta else { return nil }
     return .init(conta: ps.conta, data: Estilo.hojeNoBrasil(Date(timeIntervalSince1970: ps.quando / 1000)), faturamento: fat, meta: meta,
