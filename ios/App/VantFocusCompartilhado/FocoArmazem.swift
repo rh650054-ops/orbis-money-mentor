@@ -32,6 +32,8 @@ public enum FocoArmazem {
         static let liberadoApp = "focus.liberadoApp"
         static let eventos = "focus.eventos"
         static let jaAprovado = "focus.jaAprovado"
+        static let avisos = "focus.avisos"   // read by the shield (VantFocusEscudo) by this literal key
+        static let nomes = "focus.nomes"     // written by the shield: token (base64 JSON) -> app name
     }
 
     /// 01/12: the Screen Time permission was approved at least once on this phone. iOS says "denied"
@@ -77,6 +79,20 @@ public enum FocoArmazem {
     public static var pedidoAcesso: Date? {
         get { padroes?.object(forKey: Chave.pedidoAcesso) as? Date }
         set { if let d = newValue { padroes?.set(d, forKey: Chave.pedidoAcesso) } else { padroes?.removeObject(forKey: Chave.pedidoAcesso) } }
+    }
+
+    /// Build 41: whether VANT notifications can show. The shield's "ask for access" depends on one, so with
+    /// them off the shield says to ask inside the app instead. Unknown (never checked) counts as on.
+    public static var avisosLigados: Bool {
+        get { padroes?.object(forKey: Chave.avisos) as? Bool ?? true }
+        set { padroes?.set(newValue, forKey: Chave.avisos) }
+    }
+
+    /// The app name the shield showed for this token, for the notification title. The action extension only
+    /// gets the token, never the name; nil when the shield could not record it (then a generic title).
+    public static func nome(de t: ApplicationToken?) -> String? {
+        guard let t, let d = try? JSONEncoder().encode(t) else { return nil }
+        return (padroes?.dictionary(forKey: Chave.nomes) as? [String: String])?[d.base64EncodedString()]
     }
 
     /// The app whose shield got "ask for access" (Rick, 19:20: one app per request when possible).

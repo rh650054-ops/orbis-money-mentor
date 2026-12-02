@@ -52,6 +52,10 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
         if FocoArmazem.ativo && AuthorizationCenter.shared.authorizationStatus != .approved {
             FocoArmazem.encerrarTudo("permissao_revogada")
         }
+        // Build 41: keep the shield's "ask for access" honest about notifications (on load / foreground).
+        UNUserNotificationCenter.current().getNotificationSettings { cfg in
+            FocoArmazem.avisosLigados = [UNAuthorizationStatus.authorized, .provisional, .ephemeral].contains(cfg.authorizationStatus)
+        }
     }
 
     @available(iOS 16.0, *)

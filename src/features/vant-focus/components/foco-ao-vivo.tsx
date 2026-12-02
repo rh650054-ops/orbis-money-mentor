@@ -3,12 +3,13 @@
    temporary access (until HH:MM, block now), switched off in this DEFCON, permission taken away (fix in
    Settings). It opens the access request by itself when the seller came from the shield. */
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Lock, LockOpen, ShieldAlert } from "lucide-react";
+import { ChevronRight, LockOpen, ShieldAlert } from "lucide-react";
 import { haptic } from "@/components/financas/planejar/ui";
 import { useAcaoFoco, useEstadoFoco } from "../api/use-foco";
 import { vantFocus } from "../api/ponte";
 import { liberadoAte, quantosApps, seloFoco } from "../lib/regras";
 import { focoLigado, lerSessao } from "../lib/sessao";
+import { FocoEmblema } from "./foco-emblema";
 import { FocoLiberar } from "./foco-liberar";
 import { OURO } from "./foco-tela";
 
@@ -51,7 +52,7 @@ export function FocoAoVivo({ sessao }: { sessao: string | null }) {
       ) : (
         <button type="button" onClick={() => { haptic(); setAberta(true); }} className={SELO}
           style={{ background: "rgba(245,184,0,.08)", border: "1px solid rgba(245,184,0,.32)", color: OURO }}>
-          <Lock className="w-4 h-4" strokeWidth={2.6} />
+          <span className="-ml-1.5 -my-1"><FocoEmblema tamanho={26} /></span>
           <span className="text-foreground">Focus ativo</span>
           {quantosApps(e) && <span className="text-muted-foreground font-semibold">· {quantosApps(e)}</span>}
           <ChevronRight className="w-4 h-4 opacity-70" />

@@ -62,6 +62,7 @@ describe("access request 2.0: scope, reflection wait, 5-30 min, emergency exit",
     expect(screen.getByText(/o próximo espera 1 minuto/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Todos os apps bloqueados/ }));
     expect(screen.getByText(/alcançar sua meta/)).toBeTruthy();
+    expect(document.querySelector('img[src="/vant-focus-emblema.png"]')).toBeTruthy();
     const botao = screen.getByRole("button", { name: /Aguarde 0:05/ });
     expect((botao as HTMLButtonElement).disabled).toBe(true);
     await act(async () => { vi.advanceTimersByTime(5600); });
@@ -111,6 +112,7 @@ describe("DEFCON seal and setup", () => {
     envolver(<FocoAoVivo sessao="u1:2026-12-01" />);
     expect(await screen.findByText("Focus ativo")).toBeTruthy();
     expect(screen.getByText(/2 apps/)).toBeTruthy();
+    expect(document.querySelector('img[src="/vant-focus-emblema.png"]')).toBeTruthy();  // same mark as the shield
   });
   it("permission taken away while Focus is on for the account → seal sends to Settings", async () => {
     Object.assign(estado, { ativo: false, autorizacao: "revogado" });

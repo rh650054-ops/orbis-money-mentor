@@ -26,14 +26,23 @@ final class FocoAcao: ShieldActionDelegate {
             FocoArmazem.registrar("voltou")
             fim(.close)
         case .secondaryButtonPressed:
-            FocoArmazem.pedidoAcesso = Date()
-            FocoArmazem.pedidoApp = app
-            FocoArmazem.registrar("pediu_acesso")
-            let c = UNMutableNotificationContent()
-            c.title = "VANT Focus"
-            c.body = "Toque para pedir acesso no VANT Focus."
-            c.userInfo = ["vantFocus": "pedidoAcesso"]
-            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "vant.focus.pedido", content: c, trigger: nil)) { _ in fim(.close) }
+            // Build 41: the shield stays up and is redrawn (.defer) with the result of the tap: "Pedido
+            // enviado · veja a notificação", or "Peça acesso no app VANT" when notifications are off (the
+            // request would reach nobody). The unlock itself is still decided in the app, as before.
+            UNUserNotificationCenter.current().getNotificationSettings { cfg in
+                let ok = [UNAuthorizationStatus.authorized, .provisional, .ephemeral].contains(cfg.authorizationStatus)
+                FocoArmazem.avisosLigados = ok
+                guard ok else { FocoArmazem.registrar("pedido_sem_aviso"); fim(.defer); return }
+                FocoArmazem.pedidoAcesso = Date()
+                FocoArmazem.pedidoApp = app
+                FocoArmazem.registrar("pediu_acesso")
+                let c = UNMutableNotificationContent()
+                c.title = "Pedido de acesso · \(FocoArmazem.nome(de: app) ?? "VANT Focus")"
+                c.body = "Toque para abrir o VANT e decidir se libera."
+                c.sound = .default
+                c.userInfo = ["vantFocus": "pedidoAcesso"]
+                UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "vant.focus.pedido", content: c, trigger: nil)) { _ in fim(.defer) }
+            }
         @unknown default:
             fim(.close)
         }

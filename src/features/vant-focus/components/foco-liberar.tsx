@@ -11,6 +11,7 @@ import { useAcaoFoco, useEstadoFoco } from "../api/use-foco";
 import { DURACOES_MIN, esperaDoPedido } from "../lib/regras";
 import { abrirPedido, gravarSessao, lerSessao, type SessaoFoco } from "../lib/sessao";
 import { FocoAnel } from "./foco-anel";
+import { FocoEmblema } from "./foco-emblema";
 import { BotaoOuro, FocoTela, OURO } from "./foco-tela";
 
 type Etapa = "escopo" | "reflexao" | "duracao" | "emergencia";
@@ -74,7 +75,8 @@ export function FocoLiberar({ aberta, onFechar, sessao }: { aberta: boolean; onF
         </div>
       )}
       {etapa === "reflexao" && (
-        <div className="flex-1 flex flex-col items-center justify-center gap-8 text-center">
+        <div className="flex-1 flex flex-col items-center justify-center gap-6 text-center">
+          <FocoEmblema tamanho={64} />
           <FocoAnel pct={total ? 1 - falta / total : 1} centro={pronto ? "✓" : relogio(falta)} />
           <div>
             <h1 className="text-[26px] font-black leading-tight">Isso ajuda você a<br />alcançar sua meta?</h1>
