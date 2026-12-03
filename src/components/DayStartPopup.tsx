@@ -165,7 +165,7 @@ export const DayStartPopup = ({ userId, onStart, onEditPlanning }: DayStartPopup
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) markSeenToday(); setIsOpen(open); }}>
       <DialogContent
-        className="w-[90vw] max-w-[380px] max-h-[92dvh] p-0 gap-0 overflow-hidden rounded-[26px] border shadow-[0_30px_80px_-24px_rgba(0,0,0,.95)]"
+        className="w-[90vw] max-w-[380px] max-h-[92dvh] p-0 gap-0 overflow-y-auto overscroll-contain rounded-[26px] border shadow-[0_30px_80px_-24px_rgba(0,0,0,.95)]"
         style={{ borderColor: tom.borda, background: tom.fundo }}
         onOpenAutoFocus={(e) => e.preventDefault()}
       >

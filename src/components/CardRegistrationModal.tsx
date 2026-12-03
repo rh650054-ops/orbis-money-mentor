@@ -40,7 +40,7 @@ function CardRegistrationModalVenda({ isOpen, onClose }: CardRegistrationModalPr
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[420px] rounded-3xl border-primary/30 p-0 overflow-hidden">
+      <DialogContent className="sm:max-w-[420px] rounded-3xl border-primary/30 p-0 overflow-y-auto overscroll-contain">
         {/* Topo com brilho */}
         <div className="relative px-6 pt-8 pb-5 text-center bg-gradient-to-b from-primary/15 to-transparent">
           <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_top,hsl(var(--primary)/0.25),transparent_65%)]" />
