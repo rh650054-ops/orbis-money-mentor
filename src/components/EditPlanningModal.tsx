@@ -257,7 +257,7 @@ export function EditPlanningModal({ userId, isOpen, onClose, onSalvo, isRequired
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="w-[calc(100vw-1.5rem)] max-w-[420px] sm:max-w-[440px] p-0 gap-0 bg-card border border-border rounded-2xl overflow-hidden"
+        className="w-[calc(100vw-1.5rem)] max-w-[420px] sm:max-w-[440px] p-0 gap-0 bg-card border border-border rounded-2xl overflow-y-auto overscroll-contain"
       >
         <DialogHeader className="px-5 pt-5 pb-3">
           <DialogTitle className="text-lg font-bold text-primary leading-tight">
