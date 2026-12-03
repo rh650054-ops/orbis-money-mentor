@@ -50,6 +50,12 @@ verify_jwt = false   # link de 1 clique vindo do e-mail; a prova e o token (sha2
 [functions.hotmart-simular]
 verify_jwt = false
 
+[functions.hotmart-ler]
+verify_jwt = false
+
+[functions.hotmart-cancelar-duplicada]
+verify_jwt = false
+
 # Importar historico (Financas): so usuario logado, e so com a autorizacao de IA no texto atual.
 [functions.import-financial-pdf]
 verify_jwt = true

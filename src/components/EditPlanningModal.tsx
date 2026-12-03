@@ -36,7 +36,6 @@ export function EditPlanningModal({ userId, isOpen, onClose, onSalvo, isRequired
   const qc = useQueryClient();
   const [monthlyGoal, setMonthlyGoal] = useState(4200);
   const [workHours, setWorkHours] = useState(8);
-  const [workDaysPerWeek, setWorkDaysPerWeek] = useState(5);
   // Dias da semana que ele TRABALHA (folga = fora da lista). Alimenta profiles.working_days,
   // que o streak/constância já lê: folga marcada não quebra a sequência.
   const DIAS = [
@@ -44,12 +43,17 @@ export function EditPlanningModal({ userId, isOpen, onClose, onSalvo, isRequired
     { k: "friday", l: "S" }, { k: "saturday", l: "S" }, { k: "sunday", l: "D" },
   ] as const;
   const [workingDays, setWorkingDays] = useState<string[]>(["monday", "tuesday", "wednesday", "thursday", "friday"]);
+  // 03/12 (Rick): ONE source of truth — the marked days ARE the days per week. Before, "Dias/semana"
+  // was typed apart and could contradict the chips (7 typed, 6 marked → daily goal R$357 instead of
+  // R$416). Now the number is derived and can't disagree.
+  const workDaysPerWeek = workingDays.length;
+  // what the profile said before opening, when it disagrees with its own marked days (old accounts)
+  const [diasAntigos, setDiasAntigos] = useState<number | null>(null);
   const toggleDia = (k: string) => {
     setWorkingDays((prev) => {
       const next = prev.includes(k) ? prev.filter((d) => d !== k) : [...prev, k];
       if (next.length === 0) return prev; // pelo menos 1 dia de trabalho
-      setWorkDaysPerWeek(next.length);   // "Dias/semana" acompanha a escolha
-      return next;
+      return DIAS.map((d) => d.k).filter((d) => next.includes(d));
     });
   };
   const [loading, setLoading] = useState(false);
@@ -71,9 +75,17 @@ export function EditPlanningModal({ userId, isOpen, onClose, onSalvo, isRequired
     if (profile) {
       setMonthlyGoal(profile.monthly_goal || 4200);
       setWorkHours(profile.goal_hours || 8);
-      setWorkDaysPerWeek(profile.weekly_work_days || 5);
+      const semana = Number(profile.weekly_work_days) || 5;
       const wd = (profile as { working_days?: string[] | null }).working_days;
-      if (Array.isArray(wd) && wd.length > 0) setWorkingDays(wd);
+      const validos = Array.isArray(wd) ? DIAS.map((d) => d.k).filter((d) => wd.includes(d)) : [];
+      if (validos.length > 0) {
+        setWorkingDays(validos);
+        setDiasAntigos(semana !== validos.length ? semana : null);
+      } else {
+        // account without marked days: mark the first N days from Monday, keeping its count
+        setWorkingDays(DIAS.slice(0, Math.min(7, Math.max(1, semana))).map((d) => d.k));
+        setDiasAntigos(null);
+      }
     }
   };
 
@@ -257,7 +269,7 @@ export function EditPlanningModal({ userId, isOpen, onClose, onSalvo, isRequired
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="w-[calc(100vw-1.5rem)] max-w-[420px] sm:max-w-[440px] p-0 gap-0 bg-card border border-border rounded-2xl overflow-hidden"
+        className="w-[calc(100vw-1.5rem)] max-w-[420px] sm:max-w-[440px] p-0 gap-0 bg-card border border-border rounded-2xl overflow-y-auto overscroll-contain"
       >
         <DialogHeader className="px-5 pt-5 pb-3">
           <DialogTitle className="text-lg font-bold text-primary leading-tight">
@@ -311,13 +323,10 @@ export function EditPlanningModal({ userId, isOpen, onClose, onSalvo, isRequired
                 <Input
                   id="workDays"
                   type="number"
-                  inputMode="numeric"
-                  value={workDaysPerWeek || ''}
-                  onChange={(e) => setWorkDaysPerWeek(e.target.value === '' ? 0 : Number(e.target.value))}
-                  onFocus={(e) => { if (e.target.value === '0') e.target.value = ''; }}
-                  min={1}
-                  max={7}
-                  placeholder="5"
+                  value={workDaysPerWeek}
+                  readOnly
+                  tabIndex={-1}
+                  aria-describedby="workDaysOrigem"
                   className="h-10 rounded-lg border-border bg-input focus-visible:border-primary focus-visible:ring-primary/20"
                 />
               </div>
@@ -368,9 +377,14 @@ export function EditPlanningModal({ userId, isOpen, onClose, onSalvo, isRequired
                 );
               })}
             </div>
-            <p className="text-[11px] text-muted-foreground">
+            <p id="workDaysOrigem" className="text-[11px] text-muted-foreground">
               {7 - workingDays.length === 0 ? "Sem folga marcada — cuidado com o fôlego 😅" : `${7 - workingDays.length} ${7 - workingDays.length === 1 ? "dia" : "dias"} de folga por semana. Folga não quebra sua sequência.`}
             </p>
+            {diasAntigos !== null && (
+              <p className="text-[11px] text-primary">
+                Seu planejamento estava com {diasAntigos} {diasAntigos === 1 ? "dia" : "dias"}/semana, mas {workDaysPerWeek} {workDaysPerWeek === 1 ? "dia marcado" : "dias marcados"}. Agora vale o que está marcado — confira a meta e salve.
+              </p>
+            )}
           </div>
 
           {/* Resumo compacto */}
