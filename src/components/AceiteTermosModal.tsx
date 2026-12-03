@@ -92,10 +92,13 @@ export default function AceiteTermosModal({ userId }: { userId: string }) {
     // e MORTO: o vendedor via "Li e aceito", clicava, e nada. Preso entre os
     // dois. Reativar os cliques so' nesta camada resolve sem mexer no paywall.
     <div
-      className="fixed inset-0 z-[95] bg-background/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
+      className="fixed inset-0 z-[95] bg-background/85 backdrop-blur-sm flex flex-col items-center p-4 overflow-y-auto overscroll-contain"
       style={{ pointerEvents: "auto" }}
     >
-      <div className="w-full max-w-md rounded-2xl bg-card border border-border p-5 space-y-4 shadow-2xl">
+      {/* 03/12: the card used to be pinned to the bottom with no scroll, so on a short screen (or
+          after "Ver o que é enviado") its top — the Termos links and the AI checkbox — went off-screen.
+          mt-auto keeps it at the bottom when it fits and lets the page scroll when it does not. */}
+      <div className="w-full max-w-md mt-auto sm:my-auto shrink-0 rounded-2xl bg-card border border-border p-5 space-y-4 shadow-2xl">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
             <ShieldCheck className="w-5 h-5 text-primary" />
