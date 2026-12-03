@@ -29,13 +29,42 @@ select t.verdade('A2 a confirmed wave is refused while the shadow mode has not a
 select t.verdade('A3 the dry run still answers, and lists who would enter',
   (public.vant_quick_liberar_onda(1, 5) -> 'contas') = jsonb_build_array(left(pg_temp.u('pro1')::text, 8), left(pg_temp.u('pro2')::text, 8))
   and (public.vant_quick_liberar_onda(1, 5) ->> 'confirmado')::boolean = false);
--- 3 days, 30 sessions, all equal: approved; then one unexplained divergence: closed again
+-- 03/12 (Rick): the gate measures the sessions that really use Quick (server totals) and needs real
+-- use of the native buttons. 10 fictional sellers x 3 days = 30 server-total sessions, all equal.
+insert into auth.users (id) select pg_temp.u('q' || i) from generate_series(1, 10) i on conflict do nothing;
+insert into public.challenge_sessions (user_id, date, daily_goal, status, total_blocks)
+select pg_temp.u('q' || i), t.dia(d), 300, 'completed', 2 from generate_series(1, 10) i, generate_series(1, 3) d;
+begin;
+select set_config('vant.recalculando', '1', true);  -- fixture only: mark them as server-total sessions
+update public.challenge_sessions set totais_servidor = true where user_id in (select pg_temp.u('q' || i) from generate_series(1, 10) i);
+commit;
 insert into public.defcon_sombra (data, session_id, user_id, item, gravado, derivado, diferenca, classe)
-select t.dia(1 + (i % 3)), gen_random_uuid(), gen_random_uuid(), 'total_sessao', 100, 100, 0, 'igual' from generate_series(1, 30) i;
-select t.verdade('A4 3 days and 30 sessions without divergence: the gate opens', (public.vant_quick_sombra_ok() ->> 'ok')::boolean);
+select cs.date, cs.id, cs.user_id, 'total_sessao', 100, 100, 0, 'igual'
+  from public.challenge_sessions cs where cs.totais_servidor;
+select t.verdade('A4 30 Quick sessions with no divergence but NO native button use: still closed (absence of use is not stability)',
+  public.vant_quick_sombra_ok() ->> 'motivo' = 'criterio_reprovado'
+  and exists (select 1 from jsonb_array_elements(public.vant_quick_sombra_ok() -> 'criterios') c
+               where c ->> 'criterio' = 'sessoes com registro pelos botoes nativos' and not (c ->> 'ok')::boolean));
+-- native registrations (Live Activity / widget) in 10 sessions of 4 sellers
+insert into public.defcon_abordagens (id, user_id, session_id, block_index, origem, criado_em)
+select gen_random_uuid(), x.user_id, x.id, 0, 'atividade', now()
+  from (select cs.* from public.challenge_sessions cs
+         where cs.totais_servidor and cs.user_id in (select pg_temp.u('q' || i) from generate_series(1, 4) i)
+         order by cs.user_id, cs.date limit 10) x;
+select t.verdade('A4b with real use of the native buttons (10 sessions, 4 sellers): the gate opens',
+  (public.vant_quick_sombra_ok() ->> 'ok')::boolean);
+-- an OLD-app session (the phone adds up) with an unexplained day-total divergence
 insert into public.defcon_sombra (data, session_id, user_id, item, gravado, derivado, diferenca, classe)
-values (t.dia(1), gen_random_uuid(), gen_random_uuid(), 'dinheiro_do_bloco', 120, 100, 20, 'nao_explicada');
-select t.verdade('A5 one unexplained money divergence closes it (criterio_reprovado)',
+values (t.dia(1), gen_random_uuid(), gen_random_uuid(), 'total_sessao', 630, 677, -47, 'nao_explicada');
+select t.verdade('A4c an old-app divergence does not decide the Quick gate, but stays reported under "legado"',
+  (public.vant_quick_sombra_ok() ->> 'ok')::boolean
+  and exists (select 1 from jsonb_array_elements(public.vant_quick_sombra_ok() -> 'legado') c
+               where c ->> 'criterio' like 'divergencias financeiras nao explicadas (total do dia)%' and not (c ->> 'ok')::boolean));
+-- an unexplained money divergence in a QUICK session
+insert into public.defcon_sombra (data, session_id, user_id, item, gravado, derivado, diferenca, classe)
+select cs.date, cs.id, cs.user_id, 'dinheiro_do_bloco', 120, 100, 20, 'nao_explicada'
+  from public.challenge_sessions cs where cs.totais_servidor order by cs.date limit 1;
+select t.verdade('A5 one unexplained money divergence in a Quick session closes it (criterio_reprovado)',
   public.vant_quick_sombra_ok() ->> 'motivo' = 'criterio_reprovado'
   and t.erro('select public.vant_quick_liberar_onda(1, 5, null, true)') like '%sombra_nao_aprovada: criterio_reprovado%');
 delete from public.defcon_sombra where classe = 'nao_explicada';
