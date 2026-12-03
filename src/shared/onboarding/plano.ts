@@ -41,6 +41,21 @@ export function calcularPlano(p: PlanoDoCorre): PlanoCalculado {
 
 const chaveLocal = (userId: string) => `orbis_plano_corre_${userId}`;
 
+/** Os dias da semana na ordem do "Editar Planejamento" (segunda primeiro). */
+export const DIAS_DA_SEMANA = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
+
+/** 03/12 (Rick): o cadastro gravava "N dias por semana" e deixava os dias marcados no padrão do
+ *  banco (segunda a sexta), então quem escolhia 6 dias ficava com 5 marcados — 317+ contas
+ *  contraditórias. Agora o cadastro grava também QUAIS dias: os N primeiros a partir de segunda,
+ *  a mesma regra do "Editar Planejamento". Se a conta já tem exatamente N dias marcados (escolha
+ *  do próprio vendedor), eles ficam como estão. Dá pra conferir e trocar depois no planejamento. */
+export function diasDeTrabalho(diasSemana: number, marcados?: readonly string[] | null): string[] {
+  const n = Math.min(7, Math.max(1, Math.round(Number(diasSemana) || 0)));
+  const atuais = DIAS_DA_SEMANA.filter((d) => (marcados ?? []).includes(d));
+  if (atuais.length === n) return atuais;
+  return DIAS_DA_SEMANA.slice(0, n);
+}
+
 /** Grava o plano em DOIS lugares: localStorage (resposta imediata,
  *  funciona offline) e banco (fonte de verdade, cross-device).
  *  Se o banco falhar (sem rede na rua), o local segura a onda e o
@@ -52,12 +67,15 @@ export async function salvarPlano(userId: string, plano: PlanoDoCorre): Promise<
   // enxergam o plano do onboarding sem nenhum código extra.
   try {
     const calc = calcularPlano(plano);
+    const { data: atual } = await supabase.from("profiles").select("working_days").eq("user_id", userId).maybeSingle();
+    const dias = diasDeTrabalho(plano.diasSemana, (atual as { working_days?: string[] | null } | null)?.working_days);
     const hoje = new Date();
     const dataBR = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
     const { error } = await supabase.from("profiles").update({
       monthly_goal: plano.metaMensal,
       goal_hours: plano.horasDia,
-      weekly_work_days: plano.diasSemana,
+      weekly_work_days: dias.length,
+      working_days: dias,
       base_daily_goal: calc.diaria,
       weekly_goal: calc.semana,
       week_start_date: dataBR,
