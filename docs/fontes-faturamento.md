@@ -31,5 +31,5 @@ Physical cash is entered only through #3, #4, #5 and #6. Reversals and correctio
 Since 04/12 every row follows one rule: **caiu + faltou = vendido; only a sale raises vendido.**
 Kinds of money kept apart: revenue (caiu), receipt of an older sale (lowers that day's faltou),
 bank sales (count), bank money above the tolerance (`banco_excedente_dia`, pending confirmation), adjustments (re-split, never new money).
-Open (FAT-01, pre-existing): a morning Pix paying an older sale is counted on the day it arrives by the bank reconciliation, while the Financial Core gives it to the sale's day.
+FAT-01 (fixed 04/12): a Pix is linked to an older sale only with evidence — the payer is the customer written down as "vai pagar no Pix" (`defcon_clients`, every word of a 2+ word name) within 30 days, and it fits what that customer owed. Linked: lowers the sale day's faltou (reconciliation and Financial Core alike) and is not a sale of the arrival day; the bank keeps the real date. Not linked: stays an entry of the day it arrived.
 Each row has its own test in `src/test/fontes-faturamento.test.ts` (and SQL case 81 for #10–#12).

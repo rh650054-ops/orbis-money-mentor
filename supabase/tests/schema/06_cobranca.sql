@@ -111,4 +111,8 @@ begin
 
   return jsonb_build_object('ok', true, 'valor', v_valor, 'abateu', true, 'user_id', v_cob.user_id);
 end;
-$function$
+$function$;
+
+-- 04/12/2026: customers the seller wrote down as "vai pagar no Pix" (FAT-01 evidence). Production columns.
+create table if not exists public.defcon_clients (id uuid not null default gen_random_uuid() primary key, user_id uuid not null, session_id uuid, date date not null,
+  amount numeric not null, method text not null, customer_name text, customer_phone text, notes text, created_at timestamptz not null default now());

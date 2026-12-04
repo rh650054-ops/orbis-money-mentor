@@ -62,10 +62,25 @@ select t.pix(:'ca', t.hora(12, '10:00'), 60, 'CLIENTE DOZE');
 select t.foco(:'a', 11, '09:00', '17:00', 50, 0);
 select t.pix(:'ca', t.hora(11, '07:30'), 40, 'CLIENTE DOZE B');
 select t.pix(:'ca', t.hora(11, '12:00'), 50, 'CLIENTE ONZE');
+-- the seller wrote down that "Cliente Doze B" would pay R$ 40 by Pix (the evidence FAT-01 needs)
+insert into public.defcon_clients (user_id, date, amount, method, customer_name) values (:'a', t.dia(12), 40, 'pix', 'Cliente Doze B');
+-- S11 no evidence: a morning Pix from someone nobody wrote down stays a bank entry of the day it arrived
+select t.foco(:'a', 14, '08:00', '17:00', 100, 0);
+select t.pix(:'ca', t.hora(14, '10:00'), 70, 'CLIENTE CATORZE');
+select t.foco(:'a', 13, '09:00', '17:00', 50, 0);
+select t.pix(:'ca', t.hora(13, '07:30'), 30, 'JOSE DESCONHECIDO');
+select t.pix(:'ca', t.hora(13, '12:00'), 50, 'CLIENTE TREZE');
+-- S12 evidence by name but the payment does not fit what the customer owed: not linked
+select t.foco(:'a', 16, '08:00', '17:00', 100, 0);
+select t.pix(:'ca', t.hora(16, '10:00'), 80, 'CLIENTE DEZESSEIS');
+insert into public.defcon_clients (user_id, date, amount, method, customer_name) values (:'a', t.dia(16), 20, 'pix', 'Maria Souza');
+select t.foco(:'a', 15, '09:00', '17:00', 60, 0);
+select t.pix(:'ca', t.hora(15, '07:30'), 50, 'MARIA SOUZA LIMA');
+select t.pix(:'ca', t.hora(15, '12:00'), 60, 'CLIENTE QUINZE');
 commit;
 select set_config('request.jwt.claim.sub', :'a', false);
 select public.pix_dia_manual(t.dia(5), true);
-select public.banco_reconciliar(:'a', t.dia(13));
+select public.banco_reconciliar(:'a', t.dia(17));
 
 create or replace function pg_temp.d(p_user uuid, p_dia int) returns public.daily_sales language sql as $$ select * from public.daily_sales where user_id = p_user and date = t.dia(p_dia) $$;
 select t.igual('S1 a sale found only by the bank counts (100 tapped + 60 found)', (pg_temp.d(:'a', 1)).total_profit, 160);
@@ -83,11 +98,18 @@ select t.igual('S7 partial receipt: 70 received, 30 still to receive', (pg_temp.
 select t.igual('S7b ... vendido stays 100', (pg_temp.d(:'a', 7)).total_profit + (pg_temp.d(:'a', 7)).total_debt, 100);
 select t.igual('S8 a cash sale is untouched by the bank', (pg_temp.d(:'a', 8)).total_profit, 80);
 select t.igual('S9 a personal transfer is not a sale', (pg_temp.d(:'a', 9)).total_profit, 100);
--- Known, pre-existing (same with the old rule): banco_entradas_detalhe puts a morning Pix on the SAME
--- day (20261102040000_pix_manha_mesmo_dia), so the bank reconciliation counts it as a sale of day 11,
--- while the Financial Core's calote reading (relatorio_calote_banco) gives it to day 12. Decision pending.
-select t.pendente('FAT-01', 'S10 receipt of an older sale through the bank goes to the day of the sale', (pg_temp.d(:'a', 12)).total_profit, 100);
-select t.pendente('FAT-01', 'S10b ... and is not a new sale of the next day', (pg_temp.d(:'a', 11)).total_profit, 50);
+-- FAT-01 fixed (04/12): the payer is the customer written down as "vai pagar no Pix" on day 12
+select t.igual('S10 a proven payment of an older sale completes the day of the sale', (pg_temp.d(:'a', 12)).total_profit, 100);
+select t.igual('S10b ... and is not a new sale of the day it arrived', (pg_temp.d(:'a', 11)).total_profit, 50);
+select t.verdade('S10c ... the entry keeps the real date it came in (bank)', (select bool_and(transaction_date = t.dia(11)) from public.auto_detected_sales where user_id = :'a' and amount = 40 and description like '%DOZE B%'));
+select t.igual('S10d Financial Core: the same payment is the recovered calote of day 12', coalesce((select sum(recuperado) from public.calote_banco_de(:'a', t.dia(12), t.dia(12))), 0), 40);
+select t.igual('S10e bank reading of day 11 (ranking, Raio-X, Resumo): the payment is not a sale of day 11', (select total from public.banco_entradas_por_dia(:'a', t.dia(11), t.dia(11))), 50);
+select t.igual('S11 no evidence: the morning Pix stays an entry of the day it arrived (not pinned to an older sale)', (pg_temp.d(:'a', 13)).total_profit, 80);
+select t.igual('S11b ... and the older day keeps what was missing', (pg_temp.d(:'a', 14)).total_debt, 30);
+select t.igual('S12 a name match that does not fit what was owed is not linked', (pg_temp.d(:'a', 16)).total_debt, 20);
+select t.igual('S12b ... the entry stays on the day it arrived', (pg_temp.d(:'a', 15)).total_profit, 110);
+select t.verdade('S13 single-word names are never enough evidence', cardinality(public.banco_nome_chave('Maria')) < 2);
+select t.verdade('S13b accents and case do not matter', public.banco_nome_chave('José da Silva') = public.banco_nome_chave('JOSE SILVA'));
 
 -- profiles: a seller with no bank (all manual) is never touched
 begin;
