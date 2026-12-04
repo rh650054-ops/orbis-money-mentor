@@ -103,6 +103,25 @@
 }
 .orbis-card-in { animation: orbis-card-in var(--dur-enter) var(--ease-orbis) backwards; }
 
+/* RESUMO · abertura do saldo (04/12): a eclipse dourada nasce do canto, a borda acende,
+   e o saldo e as pílulas sobem em cascata. Uma vez por sessão (saldo-hero.tsx). */
+@keyframes vant-eclipse-nasce {
+  from { opacity: 0; transform: translate(48px, -48px) scale(.9); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes vant-eclipse-acende {
+  0%   { filter: brightness(.35); }
+  55%  { filter: brightness(1.35); }
+  100% { filter: brightness(1); }
+}
+@keyframes vant-saldo-sobe {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+.vant-eclipse-nasce  { animation: vant-eclipse-nasce 1100ms var(--ease-orbis) backwards; }
+.vant-eclipse-acende { animation: vant-eclipse-acende 1500ms ease-out 250ms backwards; }
+.vant-saldo-sobe     { animation: vant-saldo-sobe 600ms var(--ease-orbis) backwards; }
+
 /* ---- barras que enchem: transição no width/stroke ---- */
 .orbis-fill { transition: width 600ms var(--ease-orbis); }
 .orbis-ring-arc { transition: stroke-dashoffset 700ms var(--ease-orbis); }
@@ -118,7 +137,8 @@
 
 /* ---- acessibilidade: quem pediu menos movimento vê tudo instantâneo ---- */
 @media (prefers-reduced-motion: reduce) {
-  .orbis-page-enter, .orbis-page-back, .orbis-card-in, .orbis-victory { animation: none !important; }
+  .orbis-page-enter, .orbis-page-back, .orbis-card-in, .orbis-victory,
+  .vant-eclipse-nasce, .vant-eclipse-acende, .vant-saldo-sobe { animation: none !important; }
   .orbis-fill, .orbis-ring-arc, .orbis-cta, .orbis-press { transition: none !important; }
 }
 

@@ -77,4 +77,11 @@ describe("SaldoHero (Resumo premium)", () => {
     montar(casa({ contas: [{ id: "a", banco: "Alfa", papel: "trabalho", saldo: 12345678.9 }] }), [conexao({ id: "a" })]);
     expect(screen.getAllByText(/12\.345\.678,90/)[0]).toHaveStyle({ fontSize: "28px" });
   });
+
+  it("the opening plays once per session, not on every return to the tab", () => {
+    // earlier tests in this file already mounted the hero once
+    const { container } = render(<SaldoHero h={casa()} c={consolidar(casa(), ligadas)} oculto={false} onOcultar={vi.fn()} onVerBancos={vi.fn()} />);
+    expect(container.querySelector(".vant-saldo-sobe")).toBeNull();
+    expect(container.querySelector(".vant-eclipse-nasce")).toBeNull();
+  });
 });
