@@ -48,3 +48,8 @@ language sql stable security definer set search_path to 'public' as $$
      and not exists (select 1 from public.hotmart_eventos x where x.purchase_id = p.purchase_id and x.event_type in ('PURCHASE_APPROVED','PURCHASE_COMPLETE'))
    order by p.gerado_em desc limit 1;
 $$;
+-- 04/12/2026: charges to customers (Cobrador). Columns copied from the production catalog; no real data.
+create table if not exists public.cobrancas (id uuid not null default gen_random_uuid() primary key, user_id uuid, provedor text default 'mercadopago', cliente_nome text,
+  cliente_telefone text, valor numeric, descricao text, status text default 'pendente', link_url text, pix_copia_cola text, qr_base64 text, provider_payment_id text,
+  external_ref text, defcon_client_id uuid, data date default ((now() at time zone 'America/Sao_Paulo'))::date, expira_em timestamptz, criada_em timestamptz default now(),
+  enviada_em timestamptz, paga_em timestamptz, valor_pago numeric, lancada boolean default false, abate_calote boolean default true, lembrar_em timestamptz);

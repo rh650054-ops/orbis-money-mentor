@@ -7,6 +7,7 @@ import { useToast } from "@/shared/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { syncLeaderboardRevenue } from "@/utils/syncDailySales";
 import { formatCurrency, cn } from "@/shared/lib/utils";
+import { receberDepois } from "@/shared/lib/faturamento-regra";
 
 export type MetodoRecebimento = "dinheiro" | "pix" | "cartao";
 
@@ -72,21 +73,21 @@ export function RegistrarRecebimentoModal({ open, onOpenChange, userId, date, fa
         toast({ title: `Nada faltando cair em ${prettyDate(date)}`, description: "Esse dia já fechou com tudo recebido. O que caiu depois não vira venda nova.", variant: "destructive" });
         return;
       }
-      const aplicado = Math.min(v, faltava);
+      const conta = receberDepois(row ? { caiu: Number(row.total_profit) || 0, faltou: faltava, metodo: Number(row[col]) || 0 } : null, v);
+      const aplicado = conta.aplicado;
 
       if (row) {
-        const r = row;
         const { error: updErr } = await supabase
           .from("daily_sales")
           .update({
-            total_profit: (Number(r.total_profit) || 0) + aplicado,
-            [col]: (Number(r[col]) || 0) + aplicado,
             // O que caiu depois era parte do que FALTAVA cair: "caiu" sobe, "faltou" desce,
-            // "era pra cair" (vendido) continua igual.
-            total_debt: Math.max(0, (Number(r.total_debt) || 0) - aplicado),
+            // "era pra cair" (vendido) continua igual (regra única, faturamento-regra.ts).
+            total_profit: conta.caiu,
+            [col]: conta.metodo,
+            total_debt: conta.faltou,
             updated_at: new Date().toISOString(),
           } as never)
-          .eq("id", r.id);
+          .eq("id", row.id);
         if (updErr) throw updErr;
       }
 
