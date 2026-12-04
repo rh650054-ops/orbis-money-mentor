@@ -22,5 +22,7 @@ select t.verdade('R6 history is untouched: the old lead keeps its stored code',
 select t.verdade('R7 the panel now counts both spellings under one code',
   (select count(*) from public.leads where upper(public.ref_limpo(ref)) = 'ALEFF59') = 2);
 select t.verdade('R8 the panel reads every affiliate code through the same cleaning',
-  (select (length(prosrc) - length(replace(prosrc, 'ref_limpo(', ''))) / length('ref_limpo(') from pg_proc where proname = 'orbis_painel_periodo') = 3
+  (select (length(prosrc) - length(replace(prosrc, 'ref_limpo(', ''))) / length('ref_limpo(') from pg_proc where proname = 'orbis_painel_periodo') = 5
   and (select prosrc not like '%trim(l.ref)%' and prosrc not like '%trim(code)%' from pg_proc where proname = 'orbis_painel_periodo'));
+select t.verdade('R9 the panel counts subscribers by unique customer and add-ons apart',
+  (select prosrc like '%assinantes_unicos%' and prosrc like '%adicionais_clientes%' and prosrc like '%count(distinct a.pessoa)%' from pg_proc where proname = 'orbis_painel_periodo'));

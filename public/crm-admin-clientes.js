@@ -139,6 +139,9 @@
     const L = S.loadingPeriodo;
     const porRef = Array.isArray(p.por_ref) ? p.por_ref : [];
     const ativas = separarAtivas(p.ativas_por_plano);
+    // unique customers from the server when it sends them (a customer with two plan contracts counts once)
+    if (p.assinantes_unicos != null) ativas.assinantes = Number(p.assinantes_unicos) || 0;
+    if (p.adicionais_clientes != null) ativas.adicionaisClientes = Number(p.adicionais_clientes) || 0;
     const porDia = Array.isArray(p.por_dia) ? p.por_dia : [];
     box.innerHTML = `<div class="box" style="padding:14px">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -164,7 +167,8 @@
         <div class="stat" style="border-color:var(--c1)"><div class="k">Comissão a pagar</div><div class="v" style="color:var(--c1)">${L ? "—" : reais(p.comissao_total)}</div><div class="s">1ª compra: valor do parceiro · anual: 40% do líquido · upgrade e reembolso não pagam</div></div>
         <div class="stat"><div class="k">Assinantes agora (Hotmart)</div><div class="v">${L ? "—" : U.esc(ativas.assinantes)}</div>
           <div class="s">${ativas.planos.map(([k, n]) => `${U.esc(k)} ${U.esc(n)}`).join(" · ")}</div>
-          ${ativas.adicionais > 0 ? `<div class="s">+ ${U.esc(ativas.adicionais)} adicional(is): ${ativas.extras.map(([k, n]) => `${U.esc(k)} ${U.esc(n)}`).join(" · ")}</div>` : ""}</div>
+          <div class="s">clientes únicos</div>
+          ${ativas.adicionais > 0 ? `<div class="s">+ ${U.esc(ativas.adicionais)} adicional(is) Open Finance: ${ativas.extras.map(([k, n]) => `${U.esc(k)} ${U.esc(n)}`).join(" · ")}</div>` : ""}</div>
         <div class="stat"><div class="k">Leads (link VANT)</div><div class="v">${L ? "—" : U.esc(p.leads ?? 0)}</div><div class="s">${isoBR(S.ini)} a ${isoBR(S.fim)}</div></div>
       </div>
       ${porRef.length ? `

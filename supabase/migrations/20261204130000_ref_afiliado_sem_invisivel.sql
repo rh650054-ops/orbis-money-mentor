@@ -7,7 +7,9 @@
 -- History is NOT touched here (5 old leads): that is a separate, explicitly authorised step.
 -- The panel (orbis_painel_periodo) reads codes through the same cleaning, so the 5 old leads stored
 -- with the invisible character are counted for their affiliate without rewriting them. The body is
--- production's current one (= 20261022130000 without comments); only the three code reads change.
+-- production's current one (= 20261022130000 without comments); only the code reads change (leads, sign-up origin, partner codes, Hotmart coupon and affiliate)
+-- and two keys are added: subscribers by unique customer, add-ons apart. 04/12 check: no coupon,
+-- affiliate, partner or sign-up code in production has an invisible character, so no commission changes.
 -- Rollback: drop the two triggers and the two trigger functions, then re-run the panel function of
 -- 20261022130000_painel_sem_reembolso.sql; ref_limpo can stay.
 
@@ -67,8 +69,8 @@ begin
            coalesce(e.valor, 0) as valor,
            coalesce((select sum((c->>'value')::numeric) from jsonb_array_elements(coalesce(e.payload #> '{data,commissions}', '[]'::jsonb)) c
                       where c->>'source' = 'PRODUCER'), e.valor * 0.85, 0) as liquido,
-           upper(trim(coalesce(e.payload #>> '{data,purchase,offer,name}', ''))) as cupom,
-           upper(trim(coalesce(e.afiliado_codigo, ''))) as afil
+           upper(coalesce(public.ref_limpo(e.payload #>> '{data,purchase,offer,name}'), '')) as cupom,
+           upper(coalesce(public.ref_limpo(e.afiliado_codigo), '')) as afil
       from public.hotmart_eventos e
      where upper(coalesce(e.event_type, '')) in ('PURCHASE_APPROVED', 'PURCHASE_COMPLETE', 'SUBSCRIPTION_RENEWAL')
        -- 22/10/2026: compra reembolsada ou com chargeback não é venda e não paga comissão
@@ -122,6 +124,11 @@ begin
     select coalesce(nullif(plano, ''), 'Outro') as plano, count(*) as n
       from public.orbis_hotmart_assinatura where status_hotmart = 'ACTIVE' group by 1
   ),
+  ativas_pessoas as (
+    select coalesce(h.user_id::text, lower(h.email), h.cpf, h.assinante_codigo, h.subscription_id) as pessoa,
+           coalesce(h.plano, '') ~* 'open\s*finance' as adicional
+      from public.orbis_hotmart_assinatura h where h.status_hotmart = 'ACTIVE'
+  ),
   por_dia as (
     select d::date as dia,
       (select count(*) from cadastros_periodo c where (c.created_at at time zone 'America/Sao_Paulo')::date = d::date) as cadastros,
@@ -156,6 +163,11 @@ begin
         select coalesce(nullif(plano, ''), 'Outro') as plano, count(*) as n from com_comissao where tipo <> 'renovacao' group by 1) x), '{}'::jsonb),
     'assinaturas_ativas_agora', coalesce((select sum(n) from ativas), 0),
     'ativas_por_plano', coalesce((select jsonb_object_agg(plano, n) from ativas), '{}'::jsonb),
+    -- 04/12: subscribers counted by unique customer; the Open Finance add-on apart
+    'assinantes_unicos', (select count(distinct a.pessoa) from ativas_pessoas a where not a.adicional),
+    'adicionais_contratos', (select count(*) from ativas_pessoas a where a.adicional),
+    'adicionais_clientes', (select count(distinct a.pessoa) from ativas_pessoas a where a.adicional),
+    'clientes_pagantes_unicos', (select count(distinct a.pessoa) from ativas_pessoas a),
     'sem_origem', (select count(*) from com_comissao where tipo = 'primeira' and ref is null),
     'por_dia', coalesce((select jsonb_agg(jsonb_build_object('dia', dia, 'cadastros', cadastros, 'assinaturas', assinaturas, 'renovacoes', renovacoes) order by dia) from por_dia), '[]'::jsonb),
     'por_ref', coalesce((select jsonb_agg(jsonb_build_object(
