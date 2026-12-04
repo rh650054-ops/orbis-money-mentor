@@ -48,17 +48,58 @@ create trigger defcon_sales_desfeita before delete on public.defcon_sales
 
 create or replace function public.defcon_venda_restaurar(p_id uuid) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare d public.defcon_vendas_desfeitas%rowtype;
+-- Puts an undone sale back exactly as it was, once. Stock, flavour, loadout, recipe ingredients and
+-- the day's cost come back through the defcon_sales stock trigger. The money:
+--  * ledger session (totais_servidor): the recalculation trigger derives every total from the sales;
+--  * older session: the app had taken the sale out of the block, the session total, the counts and
+--    the day, so they are given back here by exactly the sale's amount (never re-summed).
+declare
+  d public.defcon_vendas_desfeitas%rowtype;
+  v public.defcon_sales%rowtype;
+  s record; v_bloco uuid; v_venda boolean;
 begin
   if not (public.is_orbis_admin() or coalesce(auth.jwt() ->> 'role', '') = 'service_role') then
     raise exception 'apenas admin';
   end if;
   select * into d from public.defcon_vendas_desfeitas where id = p_id for update;
   if not found then return jsonb_build_object('ok', false, 'motivo', 'nao_encontrada'); end if;
-  if d.restaurada_em is not null or exists (select 1 from public.defcon_sales s where s.id = p_id) then
+  if d.restaurada_em is not null or exists (select 1 from public.defcon_sales x where x.id = p_id) then
     return jsonb_build_object('ok', true, 'motivo', 'ja_restaurada');
   end if;
-  insert into public.defcon_sales select * from jsonb_populate_record(null::public.defcon_sales, d.linha);
+  v := jsonb_populate_record(null::public.defcon_sales, d.linha);
+  insert into public.defcon_sales select v.*;
+
+  select cs.id, cs.date, coalesce(cs.totais_servidor, false) as servidor into s
+    from public.challenge_sessions cs where cs.id = v.session_id for update;
+  if found and not s.servidor then
+    v_venda := not coalesce(v.late, false) and coalesce(v.method, '') <> 'gorjeta';
+    v_bloco := public.defcon_bloco_do_plano(v.session_id, coalesce(v.block_index, 0));
+    if v_bloco is not null then
+      update public.hourly_goal_blocks set
+        valor_dinheiro = round(coalesce(valor_dinheiro, 0) + case when coalesce(v.method, 'dinheiro') = 'dinheiro' then v.amount else 0 end, 2),
+        valor_pix      = round(coalesce(valor_pix, 0) + case when v.method = 'pix' then v.amount else 0 end, 2),
+        valor_cartao   = round(coalesce(valor_cartao, 0) + case when v.method = 'cartao' then v.amount else 0 end, 2),
+        valor_gorjeta  = round(coalesce(valor_gorjeta, 0) + case when v.method = 'gorjeta' then v.amount else 0 end, 2),
+        achieved_amount = round(coalesce(achieved_amount, 0) + case when v.method = 'gorjeta' then 0 else v.amount end, 2),
+        approaches_count = coalesce(approaches_count, 0) + case when v_venda then 1 else 0 end
+       where id = v_bloco;
+    end if;
+    update public.challenge_sessions set total_sold = round(coalesce(total_sold, 0) + v.amount, 2) where id = v.session_id;
+    if v_venda then
+      insert into public.challenge_blocks (session_id, user_id, block_index, approaches_count, sales_count)
+      values (v.session_id, v.user_id, coalesce(v.block_index, 0), 1, 1)
+      on conflict (session_id, block_index) do update
+        set approaches_count = coalesce(challenge_blocks.approaches_count, 0) + 1, sales_count = coalesce(challenge_blocks.sales_count, 0) + 1;
+    end if;
+    update public.daily_sales set
+      cash_sales = round(coalesce(cash_sales, 0) + case when coalesce(v.method, 'dinheiro') = 'dinheiro' then v.amount else 0 end, 2),
+      pix_sales  = round(coalesce(pix_sales, 0) + case when v.method = 'pix' then v.amount else 0 end, 2),
+      card_sales = round(coalesce(card_sales, 0) + case when v.method = 'cartao' then v.amount else 0 end, 2),
+      tip_sales  = round(coalesce(tip_sales, 0) + case when v.method = 'gorjeta' then v.amount else 0 end, 2),
+      total_profit = round(coalesce(total_profit, 0) + case when v.method = 'gorjeta' then 0 else v.amount end, 2)
+     where user_id = v.user_id and date = s.date;
+  end if;
+
   update public.defcon_vendas_desfeitas set restaurada_em = now(), restaurada_por = auth.uid() where id = p_id;
   return jsonb_build_object('ok', true, 'motivo', 'restaurada');
 end $$;
