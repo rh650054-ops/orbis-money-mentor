@@ -148,7 +148,7 @@ end $function$;
 
 revoke all on function public.banco_reconciliar(uuid, date) from public, anon, authenticated;
 
-create or replace function public.cobranca_registrar_paga(p_id uuid, p_valor numeric, p_pago_em timestamp with time zone, p_payment_id text)
+create or replace function public.cobranca_registrar_paga(p_id uuid, p_valor numeric default null::numeric, p_pago_em timestamp with time zone default now(), p_payment_id text default null::text)
 returns jsonb language plpgsql security definer set search_path to 'public' as $function$
 declare
   v_cob public.cobrancas%rowtype;
