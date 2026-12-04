@@ -19,7 +19,7 @@ the "cash adjustment moved money to Pix and the cash stayed" pattern.
 | 7 | Pix that arrived later (no bank) | `pix-depois` + `faturamento-regra.ts` | `src/components/defcon/foco/pix-depois.tsx` | no — lowers "faltou" up to what was missing (it used to add the full value and could create a day) | fixed 04/12 |
 | 8 | Payment received later | `RegistrarRecebimentoModal` + `faturamento-regra.ts` | `src/components/relatorio/RegistrarRecebimentoModal.tsx` | no — capped at "faltou" (same shared rule) | ok |
 | 9 | Unpaid marked at closing | `FechamentoDoDia` | `src/components/relatorio/FechamentoDoDia.tsx` | no — caiu ↓, faltou ↑ | ok |
-| 10 | Pix imported by Open Finance | `banco_reconciliar` | SQL | no — capped at sold minus cash (was + R$ 500); the rest goes to `banco_excedente_dia`; seller-confirmed excess (`banco_excesso_ok`) still counts; from 04/12 on | fixed 04/12 |
+| 10 | Pix imported by Open Finance | `banco_reconciliar` | SQL | bank-found sales count (as before, up to + R$ 500); the cash moved from Pix is not counted twice; above the tolerance waits in `banco_excedente_dia` until confirmed (`banco_excesso_ok`, which never re-counts moved cash); from 04/12 on | fixed 04/12 |
 | 11 | Pix of the day typed manually | `pix_dia_manual` | SQL | writes no money, only the flag that keeps the bank off that day | ok (tested) |
 | 12 | Paid charge (Cobrador) | `cobranca_registrar_paga` | SQL | no — lowers "faltou" of the sale day up to what was missing (it used to add the full value and could create a day) | fixed 04/12 |
 | 13 | Admin correction | `admin_corrigir_resultado_dia` | SQL | admin only | ok (audited) |
@@ -30,5 +30,6 @@ the "cash adjustment moved money to Pix and the cash stayed" pattern.
 Physical cash is entered only through #3, #4, #5 and #6. Reversals and corrections go through #7–#9 and #13.
 Since 04/12 every row follows one rule: **caiu + faltou = vendido; only a sale raises vendido.**
 Kinds of money kept apart: revenue (caiu), receipt of an older sale (lowers that day's faltou),
-bank balance above what was sold (`banco_excedente_dia`), adjustments (re-split, never new money).
+bank sales (count), bank money above the tolerance (`banco_excedente_dia`, pending confirmation), adjustments (re-split, never new money).
+Open (FAT-01, pre-existing): a morning Pix paying an older sale is counted on the day it arrives by the bank reconciliation, while the Financial Core gives it to the sale's day.
 Each row has its own test in `src/test/fontes-faturamento.test.ts` (and SQL case 81 for #10–#12).

@@ -19,42 +19,92 @@ end $$;
 begin;
 select t.vendedor('Rec A') as a \gset
 insert into public.open_finance_lancado values (:'a');
-select t.conexao(:'a', 'Nubank', t.hora(10, '09:00')) as ca \gset
--- A: sold 100 in Pix; the bank shows 100 + 60 that no sale explains
+select t.conexao(:'a', 'Nubank', t.hora(20, '09:00')) as ca \gset
+-- S1 a sale found only by the bank: tapped 100, the bank shows 100 + 60 from another customer
 select t.foco(:'a', 1, '08:00', '17:00', 100, 0);
 select t.pix(:'ca', t.hora(1, '10:00'), 100, 'CLIENTE UM');
-select t.pix(:'ca', t.hora(1, '15:00'), 60, 'OUTRA PESSOA');
--- B: sold 100 in Pix; only 70 reached the bank
+select t.pix(:'ca', t.hora(1, '15:00'), 60, 'CLIENTE NAO REGISTRADO');
+-- S2 a tapped sale later seen by the bank: counted once
 select t.foco(:'a', 2, '08:00', '17:00', 100, 0);
-select t.pix(:'ca', t.hora(2, '10:00'), 70, 'CLIENTE DOIS');
--- C: sold 100 tapped as Pix, then the seller said 30 was cash (what AjustarDinheiro writes)
+select t.pix(:'ca', t.hora(2, '10:00'), 100, 'CLIENTE DOIS');
+-- S3 cash adjustment: tapped 100 as Pix, the seller said 30 was cash; the bank shows the 100 Pix
 select t.foco(:'a', 3, '08:00', '17:00', 100, 0);
 update public.daily_sales set cash_sales = 30, pix_sales = 70, total_profit = 100 where user_id = :'a' and date = t.dia(3);
 select t.pix(:'ca', t.hora(3, '10:00'), 100, 'CLIENTE TRES');
--- D: like A, but the seller confirmed the extra was sales
+-- S4 the same, and the seller confirmed the extra as sales: the moved cash still is not counted twice
 select t.foco(:'a', 4, '08:00', '17:00', 100, 0);
+update public.daily_sales set cash_sales = 30, pix_sales = 70, total_profit = 100 where user_id = :'a' and date = t.dia(4);
 select t.pix(:'ca', t.hora(4, '10:00'), 100, 'CLIENTE QUATRO');
-select t.pix(:'ca', t.hora(4, '15:00'), 60, 'CLIENTE QUATRO B');
+select t.pix(:'ca', t.hora(4, '15:00'), 50, 'CLIENTE QUATRO B');
 insert into public.banco_excesso_ok (user_id, dia) values (:'a', t.dia(4));
--- H: the seller says the Pix of this day is manual: the bank must not touch it
+-- S5 manual Pix day: the bank does not touch it
 select t.foco(:'a', 5, '08:00', '17:00', 100, 0);
 select t.pix(:'ca', t.hora(5, '10:00'), 40, 'CLIENTE CINCO');
+-- S6 bank far above what was sold (ten Pix of R$ 60 more): up to the usual R$ 500 counts, the rest waits for the seller
+select t.foco(:'a', 6, '08:00', '17:00', 100, 0);
+select t.pix(:'ca', t.hora(6, '10:00'), 100, 'CLIENTE SEIS');
+select t.pix(:'ca', t.hora(6, '11:00') + make_interval(mins => g * 10), 60, (array['ANA','BETO','CAIO','DORA','EDU','FABI','GIL','HUGO','IVO','JUCA'])[g] || ' SILVA') from generate_series(1, 10) g;
+-- S7 partial receipt: tapped 100, only 70 arrived (the rest is "faltou")
+select t.foco(:'a', 7, '08:00', '17:00', 100, 0);
+select t.pix(:'ca', t.hora(7, '10:00'), 70, 'CLIENTE SETE');
+-- S8 cash sale tapped as cash: the bank never sees cash, nothing changes
+select t.foco(:'a', 8, '08:00', '17:00', 0, 80);
+-- S9 personal transfer: the seller sends money to himself; it is not a sale
+select t.foco(:'a', 9, '08:00', '17:00', 100, 0);
+select t.pix(:'ca', t.hora(9, '10:00'), 100, 'CLIENTE NOVE');
+select t.pix(:'ca', t.hora(9, '15:00'), 300, 'EU MESMO');
+update public.auto_detected_sales set own_transfer = true where user_id = :'a' and pagador_nome is null and amount = 300;
+update public.auto_detected_sales set own_transfer = true where user_id = :'a' and description like '%EU MESMO%';
+-- S10 receipt of an older sale through the bank: sold 100 on day 12, 60 came that day, 40 the next
+-- morning before the next DEFCON; day 11 sold 50, all received
+select t.foco(:'a', 12, '08:00', '17:00', 100, 0);
+select t.pix(:'ca', t.hora(12, '10:00'), 60, 'CLIENTE DOZE');
+select t.foco(:'a', 11, '09:00', '17:00', 50, 0);
+select t.pix(:'ca', t.hora(11, '07:30'), 40, 'CLIENTE DOZE B');
+select t.pix(:'ca', t.hora(11, '12:00'), 50, 'CLIENTE ONZE');
 commit;
 select set_config('request.jwt.claim.sub', :'a', false);
 select public.pix_dia_manual(t.dia(5), true);
-select public.banco_reconciliar(:'a');
+select public.banco_reconciliar(:'a', t.dia(13));
 
-select t.igual('R1 bank above what was sold: revenue stays at what was sold', (select total_profit from public.daily_sales where user_id = :'a' and date = t.dia(1)), 100);
-select t.igual('R2 ... and the extra is kept apart, not lost', (select valor from public.banco_excedente_dia where user_id = :'a' and dia = t.dia(1)), 60);
-select t.igual('R3 bank below what was sold: the difference is "faltou"', (select total_debt from public.daily_sales where user_id = :'a' and date = t.dia(2)), 30);
-select t.verdade('R4 ... and nothing is kept apart', not exists (select 1 from public.banco_excedente_dia where user_id = :'a' and dia = t.dia(2)));
-select t.igual('R5 cash adjustment survives the bank: cash 30 + Pix 70 = 100 sold', (select cash_sales + pix_sales from public.daily_sales where user_id = :'a' and date = t.dia(3)), 100);
-select t.igual('R6 ... the Pix the seller moved to cash is not counted twice', (select total_profit from public.daily_sales where user_id = :'a' and date = t.dia(3)), 100);
-select t.igual('R7 confirmed as sales: the bank raises the day above what was tapped', (select total_profit from public.daily_sales where user_id = :'a' and date = t.dia(4)), 160);
-select t.igual('R8 manual Pix day: the bank does not touch it', (select pix_sales from public.daily_sales where user_id = :'a' and date = t.dia(5)), 100);
-select t.verdade('R9 pix_dia_manual writes no money, only the flag', (select pix_manual and total_profit = 100 and total_debt = 0 from public.daily_sales where user_id = :'a' and date = t.dia(5)));
-select t.verdade('R10 every reconciled day: caiu + faltou = vendido (unless confirmed as sales)',
-  (select bool_and(abs(total_profit + total_debt - 100) < 0.01) from public.daily_sales where user_id = :'a' and date in (t.dia(1), t.dia(2), t.dia(3), t.dia(5))));
+create or replace function pg_temp.d(p_user uuid, p_dia int) returns public.daily_sales language sql as $$ select * from public.daily_sales where user_id = p_user and date = t.dia(p_dia) $$;
+select t.igual('S1 a sale found only by the bank counts (100 tapped + 60 found)', (pg_temp.d(:'a', 1)).total_profit, 160);
+select t.verdade('S1b ... it is a sale: caiu + faltou = vendido, nothing pending', (pg_temp.d(:'a', 1)).total_debt = 0 and not exists (select 1 from public.banco_excedente_dia where user_id = :'a' and dia = t.dia(1)));
+select t.igual('S2 a tapped sale later seen by the bank is counted once', (pg_temp.d(:'a', 2)).total_profit, 100);
+select t.igual('S3 cash adjustment survives the bank: cash 30 + Pix 70', (pg_temp.d(:'a', 3)).cash_sales + (pg_temp.d(:'a', 3)).pix_sales, 100);
+select t.igual('S3b ... the moved cash is not counted again as Pix (no inflation)', (pg_temp.d(:'a', 3)).total_profit, 100);
+select t.igual('S4 confirmed as sales: the real extra counts (100 + 50)', (pg_temp.d(:'a', 4)).total_profit, 150);
+select t.igual('S4b ... but the moved cash is never re-counted by the confirmation', (pg_temp.d(:'a', 4)).cash_sales, 30);
+select t.igual('S5 manual Pix day: the bank does not touch it', (pg_temp.d(:'a', 5)).pix_sales, 100);
+select t.verdade('S5b pix_dia_manual writes no money, only the flag', (pg_temp.d(:'a', 5)).pix_manual and (pg_temp.d(:'a', 5)).total_profit = 100);
+select t.igual('S6 far above: up to the usual R$ 500 counts as sales', (pg_temp.d(:'a', 6)).total_profit, 600);
+select t.igual('S6b ... the rest waits for the seller, visible, not lost', (select valor from public.banco_excedente_dia where user_id = :'a' and dia = t.dia(6)), 100);
+select t.igual('S7 partial receipt: 70 received, 30 still to receive', (pg_temp.d(:'a', 7)).total_debt, 30);
+select t.igual('S7b ... vendido stays 100', (pg_temp.d(:'a', 7)).total_profit + (pg_temp.d(:'a', 7)).total_debt, 100);
+select t.igual('S8 a cash sale is untouched by the bank', (pg_temp.d(:'a', 8)).total_profit, 80);
+select t.igual('S9 a personal transfer is not a sale', (pg_temp.d(:'a', 9)).total_profit, 100);
+-- Known, pre-existing (same with the old rule): banco_entradas_detalhe puts a morning Pix on the SAME
+-- day (20261102040000_pix_manha_mesmo_dia), so the bank reconciliation counts it as a sale of day 11,
+-- while the Financial Core's calote reading (relatorio_calote_banco) gives it to day 12. Decision pending.
+select t.pendente('FAT-01', 'S10 receipt of an older sale through the bank goes to the day of the sale', (pg_temp.d(:'a', 12)).total_profit, 100);
+select t.pendente('FAT-01', 'S10b ... and is not a new sale of the next day', (pg_temp.d(:'a', 11)).total_profit, 50);
+
+-- profiles: a seller with no bank (all manual) is never touched
+begin;
+select t.vendedor('Manual', 12, true) as m \gset
+select t.foco(:'m', 1, '08:00', '17:00', 50, 70);
+commit;
+select t.igual('P1 manual seller (no bank): the reconciliation changes nothing', public.banco_reconciliar(:'m', t.dia(10)), 0);
+select t.igual('P1b ... the day stays as he registered it', (pg_temp.d(:'m', 1)).total_profit, 120);
+-- profile: Open Finance only (no DEFCON): the bank days count in his results, the reconciliation does not rewrite them
+begin;
+select t.vendedor('So banco') as o \gset
+select t.conexao(:'o', 'Nubank', t.hora(20, '09:00')) as co \gset
+select t.pix(:'co', t.hora(1, '10:00'), 45, 'CLIENTE BANCO');
+select t.pix(:'co', t.hora(1, '11:00'), 35, 'CLIENTE BANCO 2');
+commit;
+select t.igual('P2 Open Finance only: the bank shows the day''s sales', (select total from public.banco_entradas_por_dia(:'o', t.dia(1), t.dia(1))), 80);
+select t.igual('P2b ... and no stored day is rewritten (nothing to cap)', public.banco_reconciliar(:'o', t.dia(10)), 0);
 
 -- old days keep the old rule (no past day is recalculated)
 create or replace function public.faturamento_regra_desde() returns date language sql stable set search_path = '' as $$ select ((now() at time zone 'America/Sao_Paulo')::date) $$;

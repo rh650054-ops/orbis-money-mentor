@@ -1,21 +1,21 @@
 -- One revenue rule for every writer (Rick, 04/12/2026 — Phase 3, docs/fontes-faturamento.md).
 --
--- Revenue of a day ("caiu") is what was RECEIVED FOR THAT DAY'S SALES. It never goes above what was
--- sold ("vendido" = caiu + faltou). Money that arrives without a sale behind it is not revenue:
---   * bank money above what was sold  -> banco_excedente_dia (kept, visible, never lost);
---   * a later payment of an older sale -> lowers that older day's "faltou", never creates a sale;
---   * the seller can still say "this extra was sales" (banco_excesso_ok), which is the only way the
---     bank raises a day above what was sold.
+-- A day: vendido = caiu + faltou. Only a SALE raises vendido — a sale tapped in DEFCON, typed by the
+-- seller, or FOUND BY THE BANK (a bank sale is a sale even if it was never tapped). Not sales:
+--   * a receipt of an older sale -> lowers that older day's "faltou" (never a new sale);
+--   * the cash the seller moved from Pix ("Ajustar dinheiro") -> the bank still shows it as Pix, but
+--     it is the same sale, already counted as cash;
+--   * bank money above the usual R$ 500 tolerance -> waits in banco_excedente_dia until the seller
+--     confirms it was sales (banco_excesso_ok); visible, never lost.
 --
 -- Changes:
---   1. banco_reconciliar: the cap is what was sold minus cash (it was + R$ 500). This also fixes a
---      cash adjustment being undone: moving R$ 60 from Pix to cash no longer brings the Pix back on
---      top of the cash. Only days from faturamento_regra_desde() (04/12/2026) on: no past day is
---      recalculated.
+--   1. banco_reconciliar: removes the cash double count; above the tolerance is kept pending instead
+--      of silently dropped. Bank sales within the tolerance count exactly as before. Only days from
+--      faturamento_regra_desde() (04/12/2026) on: no past day is recalculated.
 --   2. cobranca_registrar_paga: a paid charge lowers the sale day's "faltou" up to what was missing;
 --      it no longer adds revenue above it, and no longer creates a day out of nothing.
--- pix_dia_manual writes no money (only the manual flag) and the "Ajustar dia" modal is fixed in the
--- app; both are covered by tests.
+-- pix_dia_manual writes no money (only the manual flag); the "Ajustar dia" modal and the late Pix are
+-- fixed in the app; all covered by tests.
 -- Rollback: re-run banco_reconciliar from 20261117230000_mp_liberacao_de_dinheiro.sql and
 -- cobranca_registrar_paga from supabase/producao-recuperado/sql/funcoes-integracoes-diretas.sql.
 
@@ -41,6 +41,7 @@ declare
   hoje date := (now() at time zone 'America/Sao_Paulo')::date;
   r record; e record;
   v_lanc numeric; v_teto numeric; v_exced numeric;
+  v_base numeric; v_excesso numeric; v_dtap numeric; v_duplicado numeric; v_extra numeric; v_ok boolean;
   v_card numeric; v_pix numeric; v_debt numeric;
   v_plan uuid; v_tot numeric;
   v_ligou date;
@@ -70,19 +71,31 @@ begin
 
     v_lanc := public.banco_lancado_dia(p_user, r.date);
     if v_lanc <= 0 then v_lanc := r.vend; end if;
-    -- 04/12 (Rick): from faturamento_regra_desde() on, what the bank shows above what was sold
-    -- (minus cash) is NOT revenue of the day: it is kept apart in banco_excedente_dia (a payment of
-    -- an older sale, a sale not registered yet, a transfer). Only a day the seller confirmed as
-    -- sales (banco_excesso_ok) goes above what was sold. Days before the rule keep the old +R$ 500.
-    v_teto := case when exists (select 1 from public.banco_excesso_ok o where o.user_id = p_user and o.dia = r.date) then null
-                   when r.date >= public.faturamento_regra_desde() then greatest(v_lanc - r.din, 0)
-                   else greatest(v_lanc - r.din, 0) + 500 end;
+    v_ok := exists (select 1 from public.banco_excesso_ok o where o.user_id = p_user and o.dia = r.date);
+    if r.date >= public.faturamento_regra_desde() then
+      -- 04/12 (Rick): a sale the bank found counts, even if it was never tapped. What does NOT count:
+      --  * the money the seller moved from Pix/card to cash ("Ajustar dinheiro"): the bank still shows
+      --    it as Pix, but it is the same sale already counted as cash (it inflated 37 days);
+      --  * bank money above the usual tolerance (R$ 500) until the seller confirms it was sales:
+      --    it waits in banco_excedente_dia (visible, never lost). Confirming never re-counts the
+      --    moved cash.
+      v_base := greatest(v_lanc - r.din, 0);
+      v_excesso := greatest(e.pix + e.maq - v_base, 0);
+      select coalesce(sum(ds.amount), 0) into v_dtap
+        from public.challenge_sessions cs join public.defcon_sales ds on ds.session_id = cs.id and not coalesce(ds.late, false) and ds.method = 'dinheiro'
+       where cs.user_id = p_user and cs.date = r.date;
+      v_duplicado := least(v_excesso, greatest(r.din - v_dtap, 0));
+      v_extra := case when v_ok then v_excesso - v_duplicado else least(v_excesso - v_duplicado, 500) end;
+      v_teto := v_base + v_extra;
+    else
+      v_teto := case when v_ok then null else greatest(v_lanc - r.din, 0) + 500 end;
+    end if;
     v_card := round(case when v_teto is null then e.maq else least(e.maq, v_teto) end, 2);
     v_pix  := round(case when v_teto is null then e.pix else least(e.pix, greatest(v_teto - v_card, 0)) end, 2);
     v_debt := round(greatest(v_lanc - r.din - v_card - v_pix, 0), 2);
 
     if r.date >= public.faturamento_regra_desde() then
-      v_exced := round(greatest(e.pix + e.maq - v_card - v_pix, 0), 2);
+      v_exced := round(greatest(v_excesso - v_duplicado - v_extra, 0), 2);
       if v_exced > 0 then
         insert into public.banco_excedente_dia (user_id, dia, valor, atualizado_em) values (p_user, r.date, v_exced, now())
         on conflict (user_id, dia) do update set valor = excluded.valor, atualizado_em = now()
