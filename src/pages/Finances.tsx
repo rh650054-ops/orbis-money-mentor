@@ -2339,7 +2339,7 @@ export default function Finances() {
           <SecaoResumo titulo="Meu negócio" lado={mesDoResumo()} />
           {coreQ.data ? (
             <>
-              <MeuNegocioCore f={coreQ.data} hoje={{ vendidoHoje: summary.grossToday, fiadoHoje: summary.debtToday }} />
+              <MeuNegocioCore f={coreQ.data} userId={user?.id} hoje={{ vendidoHoje: summary.grossToday, fiadoHoje: summary.debtToday }} />
               <ResultadoCaixa f={coreQ.data} />
             </>
           ) : (

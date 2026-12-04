@@ -88,3 +88,14 @@ export function paraSalvar(e: FechamentoCustos, r: Respostas) {
 
 export const respondeu = (r: Respostas) =>
   r.metodo != null || Object.keys(r.sobraram).length + Object.keys(r.perdas).length + Object.keys(r.vendidas).length > 0 || r.todos != null || r.valor != null;
+
+/** Every sale of the day has a known cost with the answers on screen: only then a profit is shown
+ *  (an unknown cost is never zero). Same coverage rule as the server (fechamento_cobertura_dia). */
+export function cobertoNaPrevia(e: FechamentoCustos, r: Respostas): boolean {
+  if (!e.precisa_perguntar) return true;
+  const m = metodoDe(e, r);
+  if (m === "quantidade") return e.tem_carga ? faltamResponder(e, r).length === 0 : (r.todos ?? e.todos_informados);
+  if (m === "custo_manual") return (r.valor ?? (r.metodo ? null : e.custo_manual) ?? 0) > 0;
+  if (m === "gasto_mercadoria") return (r.valor ?? (r.metodo ? null : e.gasto_mercadoria) ?? 0) > 0;
+  return e.coberto;
+}
