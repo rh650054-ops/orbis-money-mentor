@@ -11,7 +11,7 @@ create or replace function pg_temp.ativar(u uuid, sub text, tx text, fim timesta
   select public.hotmart_acesso_aplicar(u, 'ativar', sub, tx, fim, complete) $$;
 create or replace function pg_temp.fim(u uuid) returns timestamptz language sql as $$ select current_period_end from public.subscriptions where user_id = u $$;
 create or replace function pg_temp.dias(a timestamptz, b timestamptz) returns numeric language sql as $$ select round(extract(epoch from b - a) / 86400) $$;
-insert into f select k, t.vendedor(k) from unnest(array['em_dia', 'atrasado', 'anual', 'zero', 'dupla', 'outra']) k;
+insert into f select k, t.vendedor(k) from unnest(array['em_dia', 'atrasado', 'tolerancia', 'anual', 'parcelado', 'zero', 'dupla', 'outra']) k;
 select set_config('request.jwt.claims', '{"role":"service_role"}', false);
 
 -- S1 renewal paid ON TIME (due in 2 days; Hotmart's next charge = the same day next month): same as before
@@ -22,17 +22,17 @@ select (select current_period_end + interval '1 month' from public.subscriptions
 select pg_temp.ativar(pg_temp.id('em_dia'), 'SUB-1', 'HP-1', :'prox'::timestamptz);
 select t.verdade('S1 on time: ends exactly on Hotmart''s next charge (the fixed due day)', pg_temp.fim(pg_temp.id('em_dia')) = :'prox'::timestamptz);
 
--- S2 renewal paid 10 days LATE: the next charge is in 20 days -> before, only 20 days; now a full month
+-- S2 renewal paid 10 days late, access BLOCKED (grace over): before, only the 20 days left; now a full month
 insert into public.subscriptions (user_id, provider, status, current_period_end, grace_until, hotmart_subscription_id)
-values (pg_temp.id('atrasado'), 'hotmart', 'past_due', now() - interval '10 days', now() - interval '7 days', 'SUB-2');
+values (pg_temp.id('atrasado'), 'hotmart', 'expired', now() - interval '10 days', now() - interval '7 days', 'SUB-2');
 select pg_temp.pago('HP-2', 'SUB-2');
 select pg_temp.ativar(pg_temp.id('atrasado'), 'SUB-2', 'HP-2', now() + interval '20 days') as r \gset
-select t.verdade('S2 late payment: a full month from the payment (not the 20 days left)',
+select t.verdade('S2 paid after the block: a full month from the payment (not the 20 days left)',
   :'r' = 'ativada' and pg_temp.fim(pg_temp.id('atrasado')) between now() + interval '28 days' and now() + interval '31 days 1 hour');
 select pg_temp.fim(pg_temp.id('atrasado')) as fim_atrasado \gset
 -- S3 the NEXT payment, on time (Hotmart charges on the fixed day, 20 days from now): never loses the 10 days
 select pg_temp.pago('HP-3', 'SUB-2');
-select pg_temp.ativar(pg_temp.id('atrasado'), 'SUB-2', 'HP-3', now() + interval '50 days');
+select pg_temp.ativar(pg_temp.id('atrasado'), 'SUB-2', 'HP-3', now() + interval '30 days');
 select t.verdade('S3 next payment: a full month after the period already paid',
   pg_temp.fim(pg_temp.id('atrasado')) >= :'fim_atrasado'::timestamptz + interval '28 days');
 select t.verdade('S3b ... and the 3-day block moves with it', (select grace_until = current_period_end + interval '3 days' from public.subscriptions where user_id = pg_temp.id('atrasado')));
@@ -40,16 +40,32 @@ select t.verdade('S3b ... and the 3-day block moves with it', (select grace_unti
 -- S4 the same charge sent again (APPROVED, then RENEWAL, then a resent webhook): applied once
 select pg_temp.fim(pg_temp.id('atrasado')) as antes \gset
 select t.verdade('S4 the same charge again changes nothing (ja_aplicada)',
-  pg_temp.ativar(pg_temp.id('atrasado'), 'SUB-2', 'HP-3', now() + interval '50 days') = 'ja_aplicada'
+  pg_temp.ativar(pg_temp.id('atrasado'), 'SUB-2', 'HP-3', now() + interval '30 days') = 'ja_aplicada'
   and pg_temp.fim(pg_temp.id('atrasado')) = :'antes'::timestamptz);
 select t.igual('S4b one row per charge', (select count(*) from public.hotmart_periodos_aplicados where transacao = 'HP-3'), 1);
 
--- S5 annual plan paid late: one year from the payment
+-- S2c paid 2 days late, still WITHIN the 3-day grace: keeps the usual due day
 insert into public.subscriptions (user_id, provider, status, current_period_end, grace_until, hotmart_subscription_id)
-values (pg_temp.id('anual'), 'hotmart', 'past_due', now() - interval '5 days', now() - interval '2 days', 'SUB-5');
+values (pg_temp.id('tolerancia'), 'hotmart', 'past_due', now() - interval '2 days', now() + interval '1 day', 'SUB-T');
+select (now() - interval '2 days' + interval '1 month') as prox_t \gset
+select pg_temp.pago('HP-T', 'SUB-T');
+select pg_temp.ativar(pg_temp.id('tolerancia'), 'SUB-T', 'HP-T', :'prox_t'::timestamptz);
+select t.verdade('S2c within the grace: the usual due day (no extra days)', abs(extract(epoch from pg_temp.fim(pg_temp.id('tolerancia')) - :'prox_t'::timestamptz)) < 2);
+
+-- S5 annual plan paid after the block: keeps Hotmart's date (annual is not changed)
+insert into public.subscriptions (user_id, provider, status, current_period_end, grace_until, hotmart_subscription_id)
+values (pg_temp.id('anual'), 'hotmart', 'expired', now() - interval '5 days', now() - interval '2 days', 'SUB-5');
 select pg_temp.pago('HP-5', 'SUB-5', 399);
 select pg_temp.ativar(pg_temp.id('anual'), 'SUB-5', 'HP-5', now() + interval '360 days');
-select t.verdade('S5 annual paid late: a full year', pg_temp.fim(pg_temp.id('anual')) >= now() + interval '364 days');
+select t.igual('S5 annual: Hotmart''s date, unchanged', pg_temp.dias(now(), pg_temp.fim(pg_temp.id('anual'))), 360);
+
+-- S5b an instalment (parcelamento) paid after the block: keeps Hotmart's date
+insert into public.subscriptions (user_id, provider, status, current_period_end, grace_until, hotmart_subscription_id)
+values (pg_temp.id('parcelado'), 'hotmart', 'expired', now() - interval '10 days', now() - interval '7 days', 'SUB-P');
+insert into public.hotmart_eventos (event_type, purchase_id, subscription_id, valor, payload)
+values ('PURCHASE_APPROVED', 'HP-P', 'SUB-P', 34.99, '{"data":{"purchase":{"payment":{"installments_number":12}}}}');
+select pg_temp.ativar(pg_temp.id('parcelado'), 'SUB-P', 'HP-P', now() + interval '20 days');
+select t.igual('S5b instalments: Hotmart''s date, unchanged', pg_temp.dias(now(), pg_temp.fim(pg_temp.id('parcelado'))), 20);
 
 -- S6 a charge of R$ 0 (or an event the webhook could not store) keeps Hotmart's date
 select pg_temp.pago('HP-6', 'SUB-6', 0);

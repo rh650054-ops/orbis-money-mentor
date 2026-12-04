@@ -1,19 +1,18 @@
 -- Subscriptions (Rick, 04/12/2026): renewal after a late payment, a full monthly period per payment,
 -- and safe linking of payments to accounts.
 --
--- 1) Full period per payment. Until now the access ended on Hotmart's next charge date (the fixed
---    due day): a renewal paid late got only what was left until the next due day. Production, last
---    90 days: 33 of 276 approved payments gave less than 27 days of access (average 15.6, minimum 2).
---    Now each payment (each Hotmart transaction) adds one full period:
---        end = greatest(Hotmart's next charge, greatest(now, end already paid) + one period)
---    * paid on time            -> same as before (the next due day);
---    * paid late               -> a full month from the payment;
---    * the next payment, on time -> a full month after the period already paid (never lost).
---    The period is one year when Hotmart's next charge is more than 200 days ahead, else one month.
---    Only a paid charge (hotmart_eventos.valor > 0, stored by the webhook first) adds a period.
---    One transaction is applied once (hotmart_periodos_aplicados): APPROVED, RENEWAL and a resent
---    webhook of the same charge never add twice. Cancellations, refunds and the 3-day block are
---    unchanged. Nobody's current period is shortened.
+-- 1) Full period after a blocked access (policy of 01/12/2026). Until now the access ended on
+--    Hotmart's next charge date (the fixed due day): a renewal paid late got only what was left until
+--    the next due day. Production, last 90 days: 33 of 276 approved payments gave less than 27 days of
+--    access (average 15.6, minimum 2). Now, monthly plans only:
+--    * paid on time or within the 3-day grace -> the usual due day (unchanged);
+--    * paid after the access was blocked      -> a full month from the payment;
+--    * the next payments                      -> a full month after the end already paid (never lost).
+--    Annual plans and instalments keep Hotmart's date. Only a paid charge (hotmart_eventos.valor > 0,
+--    stored by the webhook first) counts. One transaction is applied once (hotmart_periodos_aplicados):
+--    APPROVED, RENEWAL and a resent webhook of the same charge never add twice. Cancellations, refunds,
+--    PURCHASE_COMPLETE and the 3-day block are unchanged. Hotmart's own due day is never changed, and
+--    nothing is applied in bulk: the rule acts from each account's next payment on.
 -- 2) Safe linking (orbis_achar_usuario): a CPF in profiles only links when ONE account has it.
 --    (The webhook now trusts the app's checkout link, xcod, before CPF/e-mail: see hotmart-webhook.)
 -- Rollback: re-run hotmart_acesso_aplicar from 20261127120000 and orbis_achar_usuario as it was;
@@ -59,12 +58,19 @@ begin
       return 'outra_assinatura_paga_mais_longe';
     end if;
     -- 04/12: one full period per payment, counted from the payment or from the end already paid
-    -- (only a real paid charge, stored by the webhook before this call, adds a period: a charge of
-    -- R$ 0 or an event that is not stored keeps Hotmart's date, as before)
+    -- Policy of 01/12 (Rick): only a renewal paid AFTER the access was blocked starts a full month
+    -- from the payment; paying on time or within the 3-day grace keeps the usual due day; the next
+    -- payments continue from the end already paid (the days are never lost). Monthly plans only:
+    -- annual plans and instalments keep Hotmart's date. Only a real paid charge, stored by the
+    -- webhook before this call, counts (a R$ 0 charge or an event not stored keeps Hotmart's date).
     v_fim := p_fim;
-    if v_tx is not null and exists (select 1 from public.hotmart_eventos e where e.purchase_id = v_tx and coalesce(e.valor, 0) > 0) then
-      v_periodo := case when p_fim > now() + interval '200 days' then interval '1 year' else interval '1 month' end;
-      v_base := greatest(now(), case when v_dono and s.status in ('active', 'past_due') then coalesce(s.current_period_end, now()) else now() end);
+    if v_tx is not null and p_fim <= now() + interval '45 days'
+       and exists (select 1 from public.hotmart_eventos e where e.purchase_id = v_tx and coalesce(e.valor, 0) > 0
+                     and coalesce((e.payload -> 'data' -> 'purchase' -> 'payment' ->> 'installments_number')::int, 1) <= 1) then
+      v_periodo := interval '1 month';
+      v_base := case when v_dono and s.status in ('active', 'past_due') and coalesce(s.grace_until, s.current_period_end) >= now()
+                     then s.current_period_end   -- not blocked: from the end already paid (= the usual due day)
+                     else now() end;             -- blocked (or no access): from the payment
       v_fim := greatest(p_fim, v_base + v_periodo);
     end if;
     if v_tx is not null then
