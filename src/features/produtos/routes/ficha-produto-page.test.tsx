@@ -4,6 +4,8 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { Ficha } from "../lib/ficha";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+const porUnidade = vi.hoisted(() => ({ v: false }));
+vi.mock("../api/use-receita-por-unidade", () => ({ useReceitaPorUnidadeDisponivel: () => ({ data: porUnidade.v }) }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
 vi.mock("@/shared/hooks/use-toast", () => ({ toast: vi.fn() }));
 vi.mock("../api/use-produtos-query", () => ({
@@ -45,5 +47,15 @@ describe("ficha do produto", () => {
     expect(enviado.preco).toBe(25);
     expect(enviado.combos).toEqual([{ qty: 2, price: 35 }]);
     expect(enviado.itens[0]).toMatchObject({ nome: "Leite condensado", qtd: 1 });
+  });
+
+  it("25/11: 'Adicionar sabores' abre só os sabores do produto, com um sabor novo aberto; o nome do produto não é editável ali", () => {
+    render(<MemoryRouter initialEntries={["/products/b?sabores=novo"]}><Routes><Route path="/products/:id" element={<FichaProdutoPage />} /></Routes></MemoryRouter>);
+    expect(screen.getByText("SABORES DE")).toBeInTheDocument();
+    expect(screen.getByLabelText("Nome do sabor")).toHaveValue("");
+    expect(screen.queryByText("QUANTO VOCÊ COBRA")).toBeNull();
+    expect(screen.getByText(/Cadastrar outro produto/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText(/ver ficha completa/));
+    expect(screen.getByText("QUANTO VOCÊ COBRA")).toBeInTheDocument();
   });
 });

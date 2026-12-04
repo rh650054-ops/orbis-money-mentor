@@ -19,7 +19,6 @@ import { faltou, sobra } from "@/shared/lib/dinheiro";
 import { CaixinhaMeta } from "@/components/defcon/CaixinhaMeta";
 import { usePixDoBanco, puxarBancoAgora, horaDaLeitura } from "@/components/conectar/banco-pix";
 import { CaiuNoBolso } from "@/components/relatorio/CaiuNoBolso";
-import { usePixDestravado, BotaoDestravar, marcarDiaManual } from "./destravar-pix";
 import { compartilharArquivo, baixarArquivo } from "@/shared/lib/compartilhar";
 
 // Revisitar cada HORA (bloco) do dia: helpers de horário/duração do bloco.
@@ -74,7 +73,6 @@ export function DefconEndScreen({
   // (pluggy-hora) — antes esta tela pedia leitura nova a cada 5 min.
   const { pix: pixBanco, recarregar: relerBanco } = usePixDoBanco(!!userId, 60_000);
   const [lendoBanco, setLendoBanco] = useState(false);
-  const { podeDestravar, destravado, destravar } = usePixDestravado(!!userId && pixBanco.temBanco);
   useEffect(() => {
     if (!userId) return;
     let vivo = true;
@@ -570,8 +568,8 @@ export function DefconEndScreen({
   // Finance) vê só o que CAIU; o que ele lançou e ainda não caiu aparece como
   // "ainda não caiu", não como calote. Sem banco, segue digitando como sempre.
   // 09/10 18:46 (Rick): Pix E maquininha travados pra todo Pro com banco, sem
-  // exceção. Só os sócios destravam, respondendo a pergunta (destravar-pix.tsx).
-  const travado = pixBanco.temBanco && !destravado;
+  // exceção (o "destravar" dos sócios saiu em 01/11 — ninguém usou).
+  const travado = pixBanco.temBanco;
   // Dinheiro do fechamento: sem banco, vem o que foi lançado no Foco; com banco, começa
   // vazio e o vendedor digita quanto recebeu em dinheiro de verdade (Rick, 18/10 23:10).
   useEffect(() => {
@@ -707,7 +705,7 @@ export function DefconEndScreen({
     return "Conversão baixa. Aborde com mais confiança e firmeza.";
   }, [conversionRate, totalApproaches]);
 
-  // Dica do dia com IA (Gemini) — só roda quando o vendedor toca no botão.
+  // Dica do dia com IA — só roda quando o vendedor toca no botão.
   const generateDayTip = async () => {
     setAiTipLoading(true);
     setAiTipError(false);
@@ -1015,8 +1013,6 @@ export function DefconEndScreen({
       if (totalRecebido > 0 || mexeu) {
         await onSaveBreakdown(dinheiroNum, cartaoNum, pixNum);
         await gravarDinheiroInformado(dinheiroNum);
-        // sócio: o dia destravado não é mais refeito pelo banco; travado volta a ser
-        if (podeDestravar) await marcarDiaManual(getBrazilDate(), destravado);
       }
       onExit();
     } finally {
@@ -1140,7 +1136,7 @@ export function DefconEndScreen({
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-bold text-foreground">Pix</p>
                   <p className="text-[11px] text-success font-semibold flex items-center gap-1 truncate">
-                    <Lock className="w-3 h-3 shrink-0" /> o que caiu no banco · {pixBanco.qtd} {pixBanco.qtd === 1 ? "entrada" : "entradas"}
+                    <Lock className="w-3 h-3 shrink-0" /> o que caiu no banco{/* 06/11: qtd also counts the maquininha, so it only shows when there is none (Rick saw "3 entradas" for 2 Pix) */}{pixBanco.maquininha > 0 ? "" : ` · ${pixBanco.qtd} ${pixBanco.qtd === 1 ? "entrada" : "entradas"}`}
                   </p>
                   {/* 17/10 21:28 (Rick): só a hora que o banco foi lido. Sem "lançado", sem "ao vivo", sem aviso de banco lento. */}
                   <p className="text-[10.5px] text-muted-foreground flex items-center gap-1 truncate">
@@ -1183,7 +1179,6 @@ export function DefconEndScreen({
             ) : (
               <PaymentInput emoji="💳" label="Cartão" value={cartao} onChange={(v) => { setMexeu(true); setCartao(v); }} accent="text-muted-foreground" />
             )}
-            {travado && podeDestravar && <BotaoDestravar onDestravar={() => { destravar(); setMexeu(true); }} />}
             <PaymentInput emoji="💵" label="Dinheiro" value={dinheiro} onChange={(v) => { setMexeu(true); setDinheiro(v); }} accent="text-muted-foreground" />
 
             {/* CAIU NO BOLSO — o mesmo bloco do Financeiro (Rick, 17/10 21:29): vendido,

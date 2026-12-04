@@ -8,9 +8,11 @@
    2) foto de cada nota → a IA lê (nota-ler) → ele tira o que não foi mercadoria
       e diz como pagou (dinheiro, cartão, Pix ou dividido) → "tem mais alguma nota?";
    3) custo por unidade = soma ÷ rendimento → salvar (custo_notas_salvar): custo no
-      produto, estoque, custo do dia e a saída do banco marcada como Mercadoria.
+      produto, estoque e custo do dia. A saída do banco só vira Mercadoria quando ele
+      confirma "É essa" (29/11: nunca só pelo valor).
    ============================================================ */
 import { useMarcarPasso } from "@/components/jornada/useJornada";
+import { NotasBancoConferir, notasAConferir, type NotaAConferir } from "@/features/produtos";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Camera, Check, Loader2, Plus, Trash2 } from "lucide-react";
@@ -57,7 +59,7 @@ export default function CustoProduto() {
   const [manual, setManual] = useState<{ loja: string; valor: string } | null>(null);
   const [aberta, setAberta] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
-  const [salvo, setSalvo] = useState<{ custo_unidade: number; conciliados: number } | null>(null);
+  const [salvo, setSalvo] = useState<{ custo_unidade: number; conciliados: number; conferir: NotaAConferir[] } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -118,7 +120,7 @@ export default function CustoProduto() {
         p_product_id: produtoId, p_nome: produtoId ? null : novoNome.trim(), p_rendimento: rend, p_notas: payload,
       });
       if (error) throw error;
-      setSalvo({ custo_unidade: Number(data?.custo_unidade) || res.unidade, conciliados: Number(data?.conciliados) || 0 });
+      setSalvo({ custo_unidade: Number(data?.custo_unidade) || res.unidade, conciliados: Number(data?.conciliados) || 0, conferir: notasAConferir(data) });
       toast({ title: "Custo salvo", description: `${nomeProduto}: ${formatCurrency(Number(data?.custo_unidade) || res.unidade)} por unidade.` });
     } catch (e) {
       avisar.usuario("Não consegui salvar o custo. Tenta de novo.", e, "Custo: salvar");
@@ -302,6 +304,7 @@ export default function CustoProduto() {
               {salvando ? "Salvando…" : "SALVAR ESSE CUSTO"}
             </button>
           )}
+          {salvo && <NotasBancoConferir notas={salvo.conferir} />}
           {salvo && (
             <button type="button" onClick={() => navigate("/products")} className="w-full h-10 rounded-xl text-[12.5px] font-extrabold" style={{ background: "#18181b", border: "1px solid #26262a" }}>
               Ver meus produtos

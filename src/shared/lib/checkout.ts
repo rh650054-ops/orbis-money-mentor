@@ -3,6 +3,7 @@ import { avisar } from "@/shared/lib/avisar";
 import { validateCPF } from "@/shared/lib/cpf-validation";
 import { EVENTO_ASSINATURA_LOJA, modoCobranca } from "./cobranca-loja";
 import { abrirAssinarNoSite } from "./assinar-no-site";
+import { EVENTO_CAMINHO, caminhoDaSessao, precisaDesviar } from "./caminho-assinatura";
 
 // Atribuição de influenciador por cupom, mesmo com o teste grátis no app.
 // Quando a pessoa entra pelo link do influenciador (ex: ".../?cupom=ZECK15"),
@@ -58,6 +59,11 @@ export function getReferralCode(): string | null {
   return storedCoupon();
 }
 
+/** VANT Indica codes: 8 characters without 0/O/1/I/L (none of the 46 old codes has this shape). */
+export function ehCodigoIndica(code: string): boolean {
+  return /^[2-9ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/.test(code);
+}
+
 /** Link do checkout Hotmart já com o cupom do influenciador (se houver). */
 export function getCheckoutUrl(): string {
   const code = storedCoupon();
@@ -65,6 +71,8 @@ export function getCheckoutUrl(): string {
   // O sck viaja até a Hotmart e VOLTA no webhook de venda — é o que fecha a
   // comissão sozinha, mesmo se a pessoa pagar com outro e-mail.
   const url = HOTMART_CHECKOUT_URL.replace("sck=orbis_app", `sck=${encodeURIComponent(code)}`);
+  // VANT Indica codes have no Hotmart coupon: only the sck travels (the account decides anyway)
+  if (ehCodigoIndica(code)) return url;
   const sep = url.includes("?") ? "&" : "?";
   return `${url}${sep}offDiscount=${encodeURIComponent(code)}`;
 }
@@ -171,10 +179,25 @@ export function abrirCheckout(url: string): void {
   // no navegador do celular; "fora" mostra o aviso neutro.
   const modo = modoCobranca();
   if (modo === "link") { marcarCheckoutAberto(); void abrirAssinarNoSite(); return; }
-  if (modo === "fora") {
+  // "apple" (iPhone, native billing): never a link; the overlay shows Apple's plans screen
+  if (modo === "fora" || modo === "apple") {
     window.dispatchEvent(new CustomEvent(EVENTO_ASSINATURA_LOJA));
     return;
   }
+  // 26/11: a logged-in person whose Hotmart subscription is still alive is NOT sent to a new
+  // checkout of the same plan (Hotmart refuses it: "plano já foi comprado"). The right path
+  // (pay the open charge, check a payment, "already active") opens instead. Path not loaded
+  // yet: the sheet loads it and decides, with its own button for a new checkout.
+  const { usuario, caminho } = caminhoDaSessao();
+  if (usuario && (caminho === undefined || precisaDesviar(caminho, url))) {
+    window.dispatchEvent(new CustomEvent(EVENTO_CAMINHO, { detail: { url } }));
+    return;
+  }
+  abrirCheckoutDireto(url);
+}
+
+/** Opens the checkout without asking the renewal path (the path sheet's own "continuar"). */
+export function abrirCheckoutDireto(url: string): void {
   marcarCheckoutAberto();
   let janela: Window | null = null;
   try {

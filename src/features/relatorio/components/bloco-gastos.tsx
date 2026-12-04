@@ -6,10 +6,11 @@ const TONS = [COR.custo, COR.cinzaClaro, COR.cinza, "#2a2a2a"];
 
 /** Seus gastos: one accent only — the biggest category (usually mercadoria) in
  *  cost-red, the rest in greys (Rick, 18/10: v9 "ficou muito colorido"). */
-export function BlocoGastos({ r, peloBanco = false }: { r: Resumo; peloBanco?: boolean }) {
+/** core (29/11): the account reads the VANT Financial Core; "Mercadoria" is the cost of what was sold. */
+export function BlocoGastos({ r, peloBanco = false, core = null }: { r: Resumo; peloBanco?: boolean; core?: { compras: number; aviso: string | null } | null }) {
   const g = r.gastos;
   if (g.total <= 0) return null;
-  const linhas = [...g.linhas].sort((a, b) => b.valor - a.valor);
+  const linhas = [...g.linhas].map((l) => (core && l.chave === "mercadoria" ? { ...l, nome: "Custo dos vendidos" } : l)).sort((a, b) => b.valor - a.valor);
   const maior = linhas[0];
   return (
     <Secao kicker="Seus gastos" right={brl(g.total)}>
@@ -35,6 +36,13 @@ export function BlocoGastos({ r, peloBanco = false }: { r: Resumo; peloBanco?: b
           </span>
           <Chip delta={g.deltaDeCada10} />
         </div>
+        {core && (
+          <Fato>
+            Custo de cada venda pelo custo do produto no dia, mais transporte, comida e outras despesas.
+            {core.compras > 0 ? <> Compras de mercadoria ({brl(core.compras)}) foram para o estoque e não saem do lucro de novo.</> : null}
+            {core.aviso ? <> Resultado {core.aviso}.</> : null}
+          </Fato>
+        )}
         {peloBanco && (
           <Fato>Lido do seu banco: compras de mercadoria (e o que você anotou no Tô no mercado), Uber/99 e comida dos dias de rua. Sem banco, entra o que você anota.</Fato>
         )}

@@ -3,6 +3,7 @@
    preço, vê o custo de cada unidade e se pagou mais caro, e ao concluir o
    estoque sobe na hora e a VANT confere a compra no banco. */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { HistoricoCompras } from "../components/historico-compras";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/shared/hooks/use-toast";
@@ -27,7 +28,7 @@ import { MercadoTotal } from "../components/mercado-total";
 export default function MercadoPage() {
   const navigate = useNavigate();
   // veio do "Tô no mercado" do Foco: voltar e concluir devolvem pro Foco (Rick, 19/10)
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const doFoco = params.get("de") === "foco";
   const { user } = useAuth();
   const { data: base, isLoading, isError, refetch } = useMercadoQuery(user?.id);
@@ -76,7 +77,8 @@ export default function MercadoPage() {
     return <MercadoPronto resultado={feito.r} prontos={feito.prontos} resumo={feito.resumo} onProdutos={voltar}
       faz={base.produtos.filter((p) => p.origem === "faz" || p.recipe_mode === "batch")}
       onEditar={() => { setEditId(feito.r.compra_id); setFeito(null); }}
-      onDia={() => navigate("/daily-goals")} onLigarBanco={() => navigate("/verificar")} />;
+      onDia={() => navigate("/daily-goals")} onLigarBanco={() => navigate("/verificar")}
+      onProduzir={(ids) => navigate(`/products/produzir?p=${ids.join(",")}`)} />;
   }
   if (base.produtos.length === 0) {
     return (
@@ -130,7 +132,7 @@ export default function MercadoPage() {
 
   return (
     <MercadoCasca titulo={editId ? "Editar compra" : "Tô no mercado"}
-      sub={editId ? "Muda o que precisar. Ao concluir, a compra antiga é trocada por esta." : "Anota o que você tá comprando. O estoque sobe sozinho."} onVoltar={voltar}
+      sub={editId ? "Muda o que precisar. Ao concluir, a compra antiga é trocada por esta." : "Anota o que você tá comprando. Os ingredientes entram no estoque; a produção você registra quando fizer."} onVoltar={voltar}
       rodape={(
         <>
           {porItem ? <MercadoTotal total={m.totalCompra} itens={comValor.length} porItem />
@@ -163,6 +165,7 @@ export default function MercadoPage() {
           }))} />
       )}
       {!m.primeiraVez && m.temItem && <MercadoPrevia previa={m.previa} custos={m.custos} />}
+      {!editId && <HistoricoCompras userId={user?.id} onEditar={(id) => { carregou.current = false; setParams({ editar: id }, { replace: true }); setEditId(id); window.scrollTo(0, 0); }} />}
       {perguntando && (
         <MercadoDesconto total={m.totalCompra} inicial={desconto} salvando={concluir.isPending}
           onConcluir={fechar} onFechar={() => setPerguntando(false)} />

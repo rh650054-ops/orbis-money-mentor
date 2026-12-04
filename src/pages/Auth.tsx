@@ -8,15 +8,17 @@ import { Label } from "@/shared/ui/label";
 import { useToast } from "@/shared/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { traduzirErroAuth } from "@/shared/lib/erro-auth";
+import { fimDoTeste3Dias } from "@/shared/lib/teste-gratis";
 import { avisar } from "@/shared/lib/avisar";
 import { LogIn, UserPlus, IdCard, Mail, KeyRound, User, Phone, MapPin } from "lucide-react";
 import { validateCPF, cpfToInternalEmail } from "@/shared/lib/cpf-validation";
 import { getReferralCode } from "@/shared/lib/checkout";
-import { TERMOS_VERSAO } from "@/components/AceiteTermosModal";
+import { TERMOS_VERSAO } from "@/shared/lib/termos";
 import { useBrazilCities } from "@/shared/hooks/use-brazil-cities";
 import { telefoneNormalizado, telefoneValido } from "@/shared/lib/telefone";
 import { zerarSeContaTeste } from "@/components/jornada/conta-teste";
 import { urlPublica } from "@/shared/lib/platform";
+import { demoNoPrimeiroAcesso } from "@/shared/lib/demo-primeiro-acesso";
 
 type LoginMethod = "cpf" | "email";
 
@@ -121,6 +123,12 @@ export default function Auth() {
         if (entrou?.user && await zerarSeContaTeste(entrou.user.id)) {
           cadastrando.current = false;
           toast({ title: "Conta de teste zerada", description: "Começando do zero: onboarding e Dia 0." });
+          navigate("/onboarding-novo", { replace: true });
+          return;
+        }
+        // Conta demo (revisor das lojas) que nunca passou do onboarding: 1º acesso vai pra ele (23/11).
+        if (entrou?.user && await demoNoPrimeiroAcesso(entrou.user.id)) {
+          cadastrando.current = false;
           navigate("/onboarding-novo", { replace: true });
           return;
         }
@@ -231,7 +239,8 @@ export default function Auth() {
 
         toast({
           title: "Conta criada! 🎉",
-          description: "Bem-vindo à Vant. Você ganhou 3 dias de teste grátis.",
+          // 26/11 (Rick): fixed 4 days — today he sets up, then 3 days selling; until 23:59 (Brasília)
+          description: `Hoje você configura e tem mais 3 dias para vender com a VANT grátis: até ${fimDoTeste3Dias()} às 23:59.`,
         });
         // Marca a conta como "Onboarding 2.0" (o Layout não mostra a missão antiga pra ela)
         try { localStorage.setItem(`orbis_onboarding_novo_${userId}`, "1"); } catch (e) { avisar.silencioso("Auth: marcar onboarding 2.0", e); }

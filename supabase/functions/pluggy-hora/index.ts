@@ -16,6 +16,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { pluggyKey, importarEntradas, pedirAtualizacao } from "../_shared/pluggy-entradas.ts";
 import { importarPiloto } from "../_shared/pluggy-piloto.ts";
+import { limparRepetidas } from "../_shared/pluggy-duplicadas.ts";
+import { desligarPausadas } from "../_shared/pluggy-pausa.ts";
+import { buscarItem, importarComCarimbo } from "../_shared/pluggy-cobertura.ts";
+import { conferirEstado } from "../_shared/pluggy-estado.ts";
 import {
   precisaDoVendedor, motivoDeLeitura, contarLeitura, leiturasDeHoje, relogioBRT, orcamentoDaConexao, contarPedido,
   podePedir, diasParaImportar, MAX_POR_RODADA, PEDIDO_MIN_PADRAO_MIN, PRIORIDADE, type Motivo, bancoLento,
@@ -42,9 +46,14 @@ Deno.serve(async (req) => {
     const agora = new Date();
     const { dia: hoje } = relogioBRT(agora);
 
+    // 04/11: the same bank connected several times → keep the oldest, remove the copies
+    const repetidas = await limparRepetidas(admin, pluggyKey).catch((e) => { console.error("pluggy-hora: repetidas", e); return 0; });
+    // 04/11: lost access 7+ days ago → removed on Pluggy; paused ones are not read (below)
+    const desligadas = await desligarPausadas(admin, pluggyKey).catch((e) => { console.error("pluggy-hora: pausadas", e); return 0; });
+
     const { data: cons } = await admin.from("bank_connections")
-      .select("id, item_id, user_id, status, last_synced_at, institution_name, pluggy_pedido_em, leituras_dia, leituras_qtd, pedidos_mes, pedidos_mes_qtd, pedidos_dia, pedidos_dia_qtd")
-      .neq("status", "deleted");
+      .select("id, item_id, user_id, status, last_synced_at, leitura_ok_em, institution_name, pluggy_pedido_em, leituras_dia, leituras_qtd, pedidos_mes, pedidos_mes_qtd, pedidos_dia, pedidos_dia_qtd")
+      .neq("status", "deleted").is("pausado_em", null);
     // deno-lint-ignore no-explicit-any
     const conexoes: any[] = cons ?? [];
     if (conexoes.length === 0) return json({ ok: true, conexoes: 0, lidas: 0 });
@@ -105,11 +114,23 @@ Deno.serve(async (req) => {
     for (const { c, motivo, orc } of rodada) {
       porMotivo[motivo] = (porMotivo[motivo] ?? 0) + 1;
       const ultimaLeitura = c.last_synced_at ? new Date(c.last_synced_at) : null;
+      // A5: the Item as Pluggy has it now — the "before" of the F-02 stamp and the state check
+      const itemAgora = await buscarItem(apiKey, c.item_id);
+      const estado = conferirEstado(c.status, itemAgora);
+      // F-02: "bank read" = Pluggy's last real sync, seen identical before and after our read
+      let carimbo: string | null = null;
       try {
-        const dias = diasParaImportar(ultimaLeitura, new Date(), motivo === "fechamento" ? 2 : 1);
-        const r = await importarEntradas(admin, apiKey, c.item_id, c.user_id, c.id, dias);
-        lidas += r.gravadas;
-        pix += r.pix;
+        // 05/11: the window starts at the last GOOD read, so a failed one is read again
+        const desdeOk = c.leitura_ok_em ? new Date(c.leitura_ok_em) : ultimaLeitura;
+        const dias = diasParaImportar(desdeOk, new Date(), motivo === "fechamento" ? 2 : 1);
+        const lido = await importarComCarimbo({
+          buscar: () => buscarItem(apiKey, c.item_id),
+          importar: () => importarEntradas(admin, apiKey, c.item_id, c.user_id, c.id, dias),
+          atual: c.leitura_ok_em, antes: itemAgora, rotulo: c.id,
+        });
+        lidas += lido.r.gravadas;
+        pix += lido.r.pix;
+        carimbo = lido.carimbo;
       } catch (e) {
         falhas++;
         console.error("pluggy-hora: importar", c.id, (e as Error)?.message);
@@ -131,8 +152,18 @@ Deno.serve(async (req) => {
         leituras_dia: hoje,
         leituras_qtd: contarLeitura(c.leituras_dia, c.leituras_qtd, hoje),
       };
+      // 05/11 (audit #2): only a complete read proves "no Pix that day"
+      if (carimbo) mudar.leitura_ok_em = carimbo;
+      // A5: a lost or late event no longer leaves the state wrong until the next one
+      if (estado.gravar) {
+        mudar.status = estado.gravar;
+        console.log("pluggy-hora: estado corrigido", JSON.stringify({ conexao: c.id, de: c.status ?? null, para: estado.gravar }));
+      } else if (!estado.conferido) {
+        console.log("pluggy-hora: estado nao conferido, a Pluggy nao respondeu", c.id);
+      }
       const ultimoPedido = c.pluggy_pedido_em ? new Date(c.pluggy_pedido_em) : null;
-      if (podePedir(ultimoPedido, orc.disponivelHoje, new Date(), PEDIDO_MIN_MIN, { motivo, restanteMes: orc.restanteMes }) && await pedirAtualizacao(apiKey, c.item_id)) {
+      // A5: no refresh request while Pluggy says, right now, that the bank waits for the seller
+      if (estado.podePedir && podePedir(ultimoPedido, orc.disponivelHoje, new Date(), PEDIDO_MIN_MIN, { motivo, restanteMes: orc.restanteMes }) && await pedirAtualizacao(apiKey, c.item_id)) {
         pedidos++;
         mudar.pluggy_pedido_em = agoraIso;
         Object.assign(mudar, contarPedido(orc));
@@ -150,7 +181,7 @@ Deno.serve(async (req) => {
     }
     const resumo = {
       conexoes: conexoes.length, devidas: devidas.length, lidas_agora: rodada.length,
-      porMotivo, entradas: lidas, pix, pedidos, falhas, piloto, globais: globais + rodada.length,
+      porMotivo, entradas: lidas, pix, pedidos, falhas, piloto, globais: globais + rodada.length, repetidas, desligadas,
     };
     console.log("pluggy-hora", resumo);
     return json({ ok: true, ...resumo });

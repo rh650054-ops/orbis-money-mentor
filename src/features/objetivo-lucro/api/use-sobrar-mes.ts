@@ -6,15 +6,19 @@ import { supabase } from "@/shared/api";
 import { objetivoLucroKeys } from "./use-objetivo-lucro";
 
 const num = z.coerce.number().catch(0);
+// 30/11: null = part of the cost unknown (released accounts): never shown as zero or as 100% margin
+const talvez = z.preprocess((v) => (v == null ? null : Number(v)), z.number().nullable()).catch(0);
 const sobrarSchema = z.object({
   hoje: z.string(),
   vendas_mes: num, unidades_mes: num, dias_mes: num,
-  lucro_unid: num, lucro_mes: num, ticket: num,
+  lucro_unid: num, lucro_mes: talvez, ticket: num,
+  /** 30/11 (released accounts): what the month result is; absent on the old answer */
+  lucro_status: z.enum(["calculado", "estimado", "incompleto"]).nullable().optional().catch(null),
   /** 'sem_custo' = no product cost known → the pocket number is a guess, show "?" */
   fonte_custo: z.enum(["extrato", "receita", "sem_custo"]).catch("sem_custo"),
   produto_nome: z.string().nullable().catch(null),
   custo_corre_dia: num, calote_pct: num, calote_unid: num,
-  missao: z.object({ alvo: num, lucro: num, dia: num, dias: num }).nullable().catch(null),
+  missao: z.object({ alvo: num, lucro: talvez, dia: num, dias: num }).nullable().catch(null),
 });
 export type SobrarMes = z.infer<typeof sobrarSchema>;
 

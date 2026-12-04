@@ -6,9 +6,8 @@ import { Progress } from "@/shared/ui/progress";
 import { cn } from "@/shared/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { useLeaderboard, LeaderboardEntry } from "@/hooks/useLeaderboard";
-import { currentWeekEnd, currentWeekStart, useWeeklyLeaderboard } from "@/hooks/useWeeklyLeaderboard";
 import { RankingAbas } from "@/components/ranking/RankingAbas";
-import { lerAba, rotuloSemana, PREMIO_FIM, PREMIO_INICIO, PREMIO_MES, PREMIO_SEMANA, type Aba } from "@/components/ranking/premiacao";
+import { liderDoPremio, PREMIO_FIM, PREMIO_INICIO, PREMIO_MES, PREMIO_SEMANA, type Aba } from "@/components/ranking/premiacao";
 import { getBrazilDate } from "@/shared/lib/date-utils";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -20,7 +19,7 @@ import { leagueRank } from "@/components/ranking/tier";
 import { LeagueTransition } from "@/components/ranking/LeagueTransition";
 import { useMarcarPasso } from "@/components/jornada/useJornada";
 import { RankingList } from "@/components/ranking/RankingList";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { avisar } from "@/shared/lib/avisar";
 import { toast } from "@/shared/hooks/use-toast";
@@ -85,16 +84,13 @@ export default function Ranking() {
   }, [user]);
 
   const {
-    faturamentoRanking, constanciaRanking, currentUserStats,
+    faturamentoRanking, constanciaRanking, currentUserStats, posicaoFinal,
     isLoading, hasParticipated, loadLeaderboard
   } = useLeaderboard(user?.id);
 
-  // 29/10 (Rick): o Semanal volta ao lado do Mensal — premiação de novembro (R$ 500 no mês,
-  // R$ 50 por semana). A aba vive na URL (?aba=semana), pra dar pra mandar o link direto.
-  const [abaParams, setAbaParams] = useSearchParams();
-  const activeTab: Aba = lerAba(abaParams.get("aba"));
-  const trocarAba = (a: Aba) => { const q = new URLSearchParams(abaParams); if (a === "semanal") q.set("aba", "semana"); else q.delete("aba"); setAbaParams(q, { replace: true }); };
-  const weekly = useWeeklyLeaderboard(user?.id, activeTab === "semanal");
+  // 01/12 (Rick): only the monthly ranking. The weekly tab is gone; an old ?aba=semana link
+  // opens the monthly one. (Weekly history stays in the database.)
+  const activeTab: Aba = "mensal";
   // "Ocultar meu resultado": escolha do vendedor de ficar fora do ranking (padrão: participa).
   const [rankingOculto, setRankingOculto] = useRankingOculto(user?.id);
   const navigate = useNavigate();
@@ -135,15 +131,17 @@ export default function Ranking() {
     setPerfilCarregado(true);
   };
 
+  // only the final position (after the live value) counts — see useLeaderboard.posicaoFinal
   useEffect(() => {
-    if (!currentUserStats) return;
-    const cf = currentUserStats.posicao_faturamento;
+    if (!currentUserStats || posicaoFinal === null) return;
+    const cf = posicaoFinal;
     const cc = currentUserStats.posicao_constancia;
     if (prevFaturamentoPosition.current !== null && cf !== null && cf < prevFaturamentoPosition.current) triggerConfetti();
     if (prevConstanciaPosition.current !== null && cc !== null && cc < prevConstanciaPosition.current) triggerConfetti();
     prevFaturamentoPosition.current = cf;
     prevConstanciaPosition.current = cc;
-  }, [currentUserStats?.posicao_faturamento, currentUserStats?.posicao_constancia]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [posicaoFinal, currentUserStats?.posicao_constancia]);
 
   const triggerConfetti = async () => {
     const confetti = (await import("canvas-confetti")).default;
@@ -164,7 +162,7 @@ export default function Ranking() {
 
   // Anima quando o vendedor SOBE ou CAI de liga (compara com a ultima liga vista)
   useEffect(() => {
-    const pos = currentUserStats?.posicao_faturamento;
+    const pos = posicaoFinal;
     if (!user?.id || !pos) return;
     const rank = leagueRank(pos);
     const key = `orbis_last_league_${user.id}`;
@@ -174,7 +172,7 @@ export default function Ranking() {
       setLeagueTransition({ type: rank > stored ? "up" : "down", position: pos });
     }
     try { localStorage.setItem(key, String(rank)); } catch (e) { avisar.silencioso("Ranking: guardar liga", e); }
-  }, [currentUserStats?.posicao_faturamento, user?.id]);
+  }, [posicaoFinal, user?.id]);
 
   // Recarrega ranking e perfil ao voltar o foco (ex.: retorno do DEFCON 4)
   useRefetchOnFocus(() => {
@@ -269,15 +267,13 @@ export default function Ranking() {
     }
   };
 
-  // Dados do share card: reflete a aba ativa (mensal = mês; semanal = semana).
+  // Dados do share card (só o ranking do mês desde 01/12).
   const shareData = (() => {
-    const stats = isMensal ? currentUserStats : weekly.currentUserStats;
-    const totalParticipants = isMensal ? faturamentoRanking.length : weekly.ranking.length;
+    const stats = currentUserStats;
+    const totalParticipants = faturamentoRanking.length;
     const position = stats?.posicao_faturamento ?? null;
     const primaryValue = formatCurrency(stats?.faturamento_total_mes ?? 0);
-    const secondaryValue = isMensal
-      ? `${currentUserStats?.constancia_streak_atual ?? 0} dias seguidos 🔥`
-      : `${weekly.currentUserStats?.dias_trabalhados_mes ?? 0} dias esta semana`;
+    const secondaryValue = `${currentUserStats?.constancia_streak_atual ?? 0} dias seguidos 🔥`;
     return {
       league: "faturamento" as const,
       position,
@@ -286,7 +282,7 @@ export default function Ranking() {
       avatarUrl: userProfile.avatar || stats?.avatar_url || null,
       primaryValue,
       secondaryValue,
-      monthLabel: isMensal ? currentMonth : "Esta semana",
+      monthLabel: currentMonth,
     };
   })();
 
@@ -321,13 +317,14 @@ export default function Ranking() {
       </div>
 
       <p className="text-center text-xs text-muted-foreground">
-        {activeTab === "mensal" ? "Maiores vendedores do mês · ofensiva 🔥 incluída" : "Maiores vendedores da semana · domingo a sábado"}
+        Maiores vendedores do mês · ofensiva 🔥 incluída
       </p>
 
-      <RankingAbas aba={activeTab} onAba={trocarAba} hoje={getBrazilDate()} periodoSemana={rotuloSemana(currentWeekStart(), currentWeekEnd())} fimSemana={currentWeekEnd()}
-        posicao={(isMensal ? currentUserStats : weekly.currentUserStats)?.posicao_faturamento ?? null}
-        meuValor={Number((isMensal ? currentUserStats : weekly.currentUserStats)?.faturamento_total_mes ?? 0)}
-        faltaPro1={(() => { const lista = isMensal ? faturamentoRanking : weekly.ranking; const eu = isMensal ? currentUserStats : weekly.currentUserStats; const top = lista[0]; return top && eu ? Number(top.faturamento_total_mes) - Number(eu.faturamento_total_mes) : null; })()} />
+      <RankingAbas aba={activeTab} hoje={getBrazilDate()}
+        posicao={currentUserStats?.posicao_faturamento ?? null}
+        meuValor={Number(currentUserStats?.faturamento_total_mes ?? 0)}
+        lider={(() => { const lista = faturamentoRanking; if (lista.length === 0) return undefined; const l = liderDoPremio(lista); return l ? { nome: l.entry.nome_usuario || "Vendedor", pos: l.pos, eu: l.entry.user_id === user?.id } : null; })()}
+        faltaPro1={(() => { const top = faturamentoRanking[0]; return top && currentUserStats ? Number(top.faturamento_total_mes) - Number(currentUserStats.faturamento_total_mes) : null; })()} />
 
       {/* Primeira visita: convida a colocar foto + Instagram (os concorrentes te veem) */}
       {user && perfilCarregado && (
@@ -391,56 +388,7 @@ export default function Ranking() {
             quickUploading={quickUploading}
           />
         </>
-      ) : (
-        <>
-          {weekly.isLoading ? (
-            <div className="space-y-4">
-              <Skeleton className="h-48 w-full" />
-              <Skeleton className="h-32 w-full" />
-            </div>
-          ) : (
-            <>
-              {weekly.hasParticipated && weekly.currentUserStats && (
-                <button
-                  onClick={handleShare}
-                  disabled={isSharing}
-                  className="group relative w-full overflow-hidden rounded-2xl px-4 py-3.5 border border-primary/30 bg-gradient-to-br from-primary/10 via-card to-card transition-[colors,transform,opacity] active:scale-[0.98] disabled:opacity-60 hover:border-primary/50"
-                  style={{ boxShadow: "0 8px 28px -14px hsl(var(--primary) / 0.45)" }}
-                >
-                  <div className="absolute -top-10 -right-10 w-24 h-24 bg-primary/10 rounded-full blur-2xl pointer-events-none" />
-                  <div className="relative flex items-center justify-center gap-2.5">
-                    {isSharing ? (
-                      <Loader2 className="w-5 h-5 text-primary animate-spin" />
-                    ) : (
-                      <Share2 className="w-5 h-5 text-primary" />
-                    )}
-                    <div className="text-left">
-                      <p className="text-sm font-black text-foreground tracking-wide">
-                        {isSharing ? "Gerando imagem..." : "Compartilhar no Instagram"}
-                      </p>
-                      <p className="text-xs text-primary/70 uppercase tracking-widest">
-                        Story 9:16 · pronto pra postar
-                      </p>
-                    </div>
-                  </div>
-                </button>
-              )}
-
-              <FaturamentoLeague
-                ranking={weekly.ranking}
-                variant="semanal"
-                currentUserStats={weekly.currentUserStats}
-                hasParticipated={weekly.hasParticipated}
-                formatCurrency={formatCurrency}
-                onEditProfile={() => navigate("/my-account")}
-                onOpenProfile={openPublicProfile}
-                onQuickPhoto={() => quickPhotoRef.current?.click()}
-                quickUploading={quickUploading}
-              />
-            </>
-          )}
-        </>
-      )}
+      ) : null}
 
       <PublicProfileModal
         open={!!publicProfileUserId}
@@ -452,6 +400,7 @@ export default function Ranking() {
 
       {leagueTransition && (
         <LeagueTransition
+          key={`${leagueTransition.type}-${leagueTransition.position}`}
           type={leagueTransition.type}
           position={leagueTransition.position}
           onClose={() => setLeagueTransition(null)}
@@ -536,6 +485,7 @@ function FaturamentoLeague({ ranking, currentUserStats, hasParticipated, formatC
   return (
     <div className="space-y-4">
       <RankingPodium top1={top1} top2={top2} top3={top3} formatCurrency={formatCurrency} onOpenProfile={onOpenProfile} variant={variant}
+        premioPara={liderDoPremio(ranking)?.entry.user_id ?? null}
         premio={(() => { const h = getBrazilDate(); if (h < PREMIO_INICIO || h > PREMIO_FIM) return null; return `+R$ ${variant === "semanal" ? PREMIO_SEMANA : PREMIO_MES}`; })()} />
 
       {/* A cacada - quem esta logo na frente */}
@@ -543,7 +493,8 @@ function FaturamentoLeague({ ranking, currentUserStats, hasParticipated, formatC
         <RankingChase ranking={ranking} me={currentUserStats} formatCurrency={formatCurrency} />
       )}
 
-      <RankingList ranking={ranking} me={currentUserStats} formatCurrency={formatCurrency} onOpenProfile={onOpenProfile} />
+      <RankingList ranking={ranking} me={currentUserStats} formatCurrency={formatCurrency} onOpenProfile={onOpenProfile}
+        liderId={(() => { const h = getBrazilDate(); return h < PREMIO_INICIO || h > PREMIO_FIM ? null : liderDoPremio(ranking)?.entry.user_id ?? null; })()} />
       {hasParticipated && currentUserStats && (
         <PonteFinancas faturamento={Number(currentUserStats.faturamento_total_mes) || 0} formatCurrency={formatCurrency} />
       )}

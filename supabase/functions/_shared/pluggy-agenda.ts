@@ -76,9 +76,10 @@ export const PEDIDO_MIN_PADRAO_MIN = 61;
 export const POS_FOCO_TARDIO_DE_MIN = 210;
 export const POS_FOCO_TARDIO_ATE_MIN = 330;
 
-/** Banks whose Open Finance feed lags hours behind the Pix (measured on real data, 16/10/2026). */
+/** Banks whose Open Finance feed lags hours behind the Pix (measured on real data, 16/10/2026).
+ *  03/11: PagBank too — median 2h30 from the Pix to Pluggy (other banks ~1h). */
 export function bancoLento(nome: string | null | undefined): boolean {
-  return /\bc6\b|ita[uú]/i.test(String(nome ?? ""));
+  return /\bc6\b|ita[uú]|pag\s*bank|pagseguro/i.test(String(nome ?? ""));
 }
 
 const BRT_OFFSET_MIN = -3 * 60; // Brasília has no DST since 2019
@@ -177,14 +178,9 @@ export function podePedir(
 
 const minutosEntre = (a: Date, b: Date) => (a.getTime() - b.getTime()) / 60_000;
 
-/** The bank is waiting for the VENDOR (consent not finished / password changed).
- *  Asking Pluggy to refresh it only re-opens the consent and expires again
- *  (André 09/10: 4 USER_INPUT_TIMEOUT overnight, 0 transactions). Don't read it
- *  until the vendor authorizes again in the app. */
-export function precisaDoVendedor(status: string | null | undefined): boolean {
-  const s = String(status ?? "").toUpperCase();
-  return s === "WAITING_USER_INPUT" || s === "LOGIN_ERROR" || s === "INVALID_CREDENTIALS" || s === "USER_INPUT_TIMEOUT";
-}
+// A3 (12/11): the list of states that wait for the seller lives in pluggy-estado.ts, shared with
+// the app, the webhook and pluggy-item. Re-exported here so the robot's imports stay the same.
+export { precisaDoVendedor } from "./pluggy-estado.ts";
 
 /** Why this bank should be read now — or null (most of the time). */
 export function motivoDeLeitura(c: Contexto): Motivo | null {

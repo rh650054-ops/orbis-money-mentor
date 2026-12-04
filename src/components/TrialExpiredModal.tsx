@@ -4,7 +4,7 @@ import { LogOut, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/shared/hooks/use-toast";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { EscolhaPlano } from "@/components/jornada/EscolhaPlano";
 import { useJornada } from "@/components/jornada/useJornada";
@@ -12,8 +12,8 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { useAuth } from "@/hooks/useAuth";
 import { useVoltaDoCheckout } from "@/hooks/useVoltaDoCheckout";
 import { verificarAcessoPago } from "@/shared/lib/verificar-acesso";
-import { assinaPeloSite } from "@/shared/lib/cobranca-loja";
-import { TelaAssinarPeloSite } from "@/shared/components/assinatura-loja";
+import { EVENTO_APPLE_LIBEROU, assinaPelaApple, assinaPeloSite } from "@/shared/lib/cobranca-loja";
+import { TelaAssinarPelaApple, TelaAssinarPeloSite } from "@/shared/components/assinatura-loja";
 import { PixVencido, RenovarPix, useRenovacaoPixQuery, useRenovacaoVencidaQuery } from "@/features/renovacao";
 
 interface TrialExpiredModalProps {
@@ -71,6 +71,20 @@ export default function TrialExpiredModal({ isOpen }: TrialExpiredModalProps) {
     navigate("/auth");
   };
 
+  /* iPhone, native billing: full-screen Apple paywall (27/11/2026). Same exits as before:
+     "Já paguei, verificar acesso" and "Sair da conta"; no link, no Hotmart, no Pix. */
+  // the background recovery (RecuperadorApple) released the access: check it and leave this screen
+  useEffect(() => {
+    if (!isOpen || !assinaPelaApple()) return;
+    const liberou = () => window.location.reload();
+    window.addEventListener(EVENTO_APPLE_LIBEROU, liberou);
+    return () => window.removeEventListener(EVENTO_APPLE_LIBEROU, liberou);
+  }, [isOpen]);
+
+  if (assinaPelaApple()) {
+    return isOpen ? <TelaAssinarPelaApple telaCheia onLiberada={() => void handleCheckAccess()} aoTerPlano={() => void handleCheckAccess()} onVerificar={() => void handleCheckAccess()} verificando={isChecking} onSair={() => void handleLogout()} /> : null;
+  }
+
   return (
     <Dialog open={isOpen} onOpenChange={() => {}}>
       <DialogContent
@@ -85,11 +99,11 @@ export default function TrialExpiredModal({ isOpen }: TrialExpiredModalProps) {
         <div className="relative overflow-y-auto max-h-[92dvh] px-5 py-6 sm:px-7 sm:py-7 text-[#F4F1EA]" style={{ background: "#000" }}>
           {/* App da loja (modelo Néctar, 23/10/2026): sem preço; Assinar abre o site */}
           {assinaPeloSite() ? (
-            <TelaAssinarPeloSite
-              titulo={exAssinante ? "Assinatura inválida" : "Seu teste acabou"}
+            <TelaAssinarPeloSite modo={exAssinante ? "renovar" : "assinar"}
+              titulo={exAssinante ? "Sua assinatura venceu" : "Seu teste encerrou"}
               texto={exAssinante
-                ? <>Sua assinatura não está ativa ou expirou.<br />Para continuar na VANT você precisa de uma assinatura ativa.</>
-                : <>Seus 3 dias de teste terminaram.<br />Pra continuar vendendo com a VANT, assine pelo site.</>}
+                ? <>Você está sem acesso à VANT.<br />Renove pra voltar de onde parou, com a mesma conta.</>
+                : <>Você está sem acesso à VANT.<br />Veja os planos e escolha o seu pra continuar vendendo.</>}
               onTentar={handleCheckAccess} tentando={isChecking} onSair={handleLogout}
               /* 28/10: modelo Néctar completo — no app da loja, sem Pix; "Assinar" abre o site */ />
           ) : (<>

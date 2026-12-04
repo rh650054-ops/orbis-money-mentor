@@ -28,8 +28,6 @@ import {
   PiggyBank,
  
   AlertTriangle,
-  RotateCw,
-  RotateCcw,
   Copy,
   Paperclip,
   FileText,
@@ -41,7 +39,6 @@ import {
   Lightbulb,
   TrendingUp,
   ChevronRight,
-  Flame,
   ShieldCheck,
   Receipt
 } from "lucide-react";
@@ -55,9 +52,9 @@ import { NovaCaixinhaSheet } from "@/components/financas/NovaCaixinhaSheet";
 import { ContaSheet, type ContaInfo } from "@/components/financas/ContaSheet";
 import { DicaDoOrbis, type DicaContexto } from "@/components/financas/DicaDoOrbis";
 import { useFinancasHome } from "@/components/financas/FinancasHome";
-import { FinancasPainel } from "@/components/financas/FinancasPainel";
-import { ReservaCaixinha } from "@/components/financas/ReservaCaixinha";
-import { AbasNav, abaValida, SeuDinheiro, ParaResolver, Movimento, BancosLista, ConviteBanco, type AbaFinancas } from "@/components/financas/FinancasAbas";
+import { BancosAba, DinheiroDisponivel, PrimeiroBanco, useSaldoDisponivel } from "@/features/financas-bancos";
+import { AbasNav, abaValida, ParaResolver, ConviteBanco, type AbaFinancas } from "@/components/financas/FinancasAbas";
+import { PrioridadeHoje, MeuNegocio, MeuNegocioCore, ResultadoCaixa, useFinanceiroMes, FolegoFinanceiro, FluxoDeCaixa, EsqueletoResumo, SecaoResumo, mesDoResumo } from "@/features/financas-resumo";
 import { RaioXAba } from "@/features/raiox";
 import { ToastAction } from "@/shared/ui/toast";
 import { MesBlindadoCard } from "@/components/financas/planejar/MesBlindadoCard";
@@ -110,6 +107,7 @@ import { avisar } from "@/shared/lib/avisar";
 import { reduzirImagem } from "@/shared/lib/imagem";
 import { ehAppDaLoja } from "@/shared/lib/platform";
 import { abrirLinkExterno } from "@/shared/lib/link-externo";
+import { useMissaoResumo } from "@/features/objetivo-lucro";
 
 interface PlannedBill {
   id: string;
@@ -168,12 +166,18 @@ export default function Finances() {
   // ABAS (04/10): Resumo · Bancos · Planejar · Análise. A aba vive na URL (?aba=)
   // pra "voltar" do Raio-X cair no lugar certo; abrir Finanças sempre começa no Resumo.
   const [abaParams, setAbaParams] = useSearchParams();
-  const { h: casa } = useFinancasHome(user?.id);
+  const { h: casa, recarregar: recarregarCasa } = useFinancasHome(user?.id);
   const comBanco = Boolean(casa?.tem_banco);
+  // 28/11: ONE definition of "saldo disponível" (recent × unconfirmed × unavailable), Resumo and Bancos
+  const saldoC = useSaldoDisponivel(casa, user?.id);
   // 25/10 (Rick): Essencial vê a aba Bancos com cadeado e tem limite de contas/objetivos
   const acessoQ = useAcessoQuery(user?.id);
+  // 29/11: VANT Financial Core (null = account not released: keeps the old card)
+  const coreQ = useFinanceiroMes(user?.id);
   const essencialTravado = travaPro(acessoQ);
-  const aba: AbaFinancas = abaValida(abaParams.get("aba"), comBanco, essencialTravado);
+  // 28/11: a Pro account with no bank yet sees the Bancos tab with its empty state (known access only)
+  const proSemBanco = !comBanco && acessoQ.data?.recursosPro === true;
+  const aba: AbaFinancas = abaValida(abaParams.get("aba"), comBanco, essencialTravado, proSemBanco);
   const irAba = (a: AbaFinancas) => {
     const p = new URLSearchParams(abaParams);
     if (a === "resumo") p.delete("aba"); else p.set("aba", a);
@@ -226,6 +230,19 @@ export default function Finances() {
 
   // Dias de trabalho do perfil — usados pra dividir "guardar por dia" só nos dias úteis
   const [workingDays, setWorkingDays] = useState<string[]>([]);
+  // 02/11 (Rick: "não está mostrando minhas folgas com base no planejamento do lucro"):
+  // inside an active profit mission the plan says which days are work/rest; outside it,
+  // the profile weekdays. One rule for every calendar on this screen.
+  const missao = useMissaoResumo();
+  const folgasMissao = missao?.folgas ?? null;
+  const temEscala = (workingDays && workingDays.length > 0) || !!folgasMissao;
+  const ehDiaTrabalho = (d: Date): boolean => {
+    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const t = folgasMissao?.get(k);
+    if (t !== undefined) return t;
+    if (!workingDays || workingDays.length === 0) return true;
+    return workingDays.includes(["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][d.getDay()] ?? "");
+  };
   const [weeklyWorkDays, setWeeklyWorkDays] = useState<number>(0);
   // Como as metas entram no "a guardar hoje":
   //  "sobra" (padrão) = contas primeiro; a meta fica com o que sobrar do líquido do dia.
@@ -291,7 +308,6 @@ export default function Finances() {
   // Planejador "pagar em X dias úteis" por conta vencida (id -> nº de dias úteis).
   const [prazoVencida, setPrazoVencida] = useState<Record<string, number>>({});
   // "Próximos dias": projeção de quanto guardar nos próximos dias de trabalho
-  const [showProjecao, setShowProjecao] = useState(false);
   const [showProjecaoMetas, setShowProjecaoMetas] = useState(false);
   const [urgentesAberto, setUrgentesAberto] = useState(false);
   const [vencidasAberto, setVencidasAberto] = useState(false);
@@ -1164,7 +1180,6 @@ export default function Finances() {
   const trabalhouHoje = (Number(summary.grossToday) || 0) > 0;
   const workingDaysUntil = (dueDateStr: string | null): number => {
     if (!dueDateStr) return 30;
-    const weekdayNames = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
     // Parse ao meio-dia local pra evitar erro de fuso/DST
     const due = new Date(dueDateStr + "T12:00:00");
@@ -1177,7 +1192,7 @@ export default function Finances() {
     const msPerDay = 1000 * 60 * 60 * 24;
     const calendarDays = Math.floor((dueDay.getTime() - today.getTime()) / msPerDay) + 1;
 
-    if (!workingDays || workingDays.length === 0) {
+    if (!temEscala) {
       if (weeklyWorkDays > 0) {
         return Math.max(1, Math.ceil(calendarDays * (weeklyWorkDays / 7)));
       }
@@ -1188,9 +1203,8 @@ export default function Finances() {
     const cursor = new Date(today);
     let primeiro = true; // 1ª iteração = hoje
     while (cursor.getTime() <= dueDay.getTime()) {
-      const name = weekdayNames[cursor.getDay()] ?? "";
       // Conta o dia se é dia de trabalho — OU se é HOJE e você trabalhou hoje (mesmo no descanso).
-      if (workingDays.includes(name) || (primeiro && trabalhouHoje)) count++;
+      if (ehDiaTrabalho(cursor) || (primeiro && trabalhouHoje)) count++;
       primeiro = false;
       cursor.setDate(cursor.getDate() + 1);
     }
@@ -1203,10 +1217,9 @@ export default function Finances() {
 
   // Soma N DIAS DE TRABALHO a uma data (pula os dias de descanso do perfil).
   const somarDiasUteis = (inicio: Date, n: number): Date => {
-    const weekdayNames = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
     const cursor = new Date(inicio);
     cursor.setHours(12, 0, 0, 0);
-    if (!workingDays || workingDays.length === 0) {
+    if (!temEscala) {
       // Sem escala definida: estima pelos dias por semana (ou dias corridos).
       const fator = weeklyWorkDays > 0 ? 7 / weeklyWorkDays : 1;
       cursor.setDate(cursor.getDate() + Math.ceil(n * fator));
@@ -1216,7 +1229,7 @@ export default function Finances() {
     let guard = 0;
     while (restantes > 0 && guard < 4000) {
       cursor.setDate(cursor.getDate() + 1);
-      if (workingDays.includes(weekdayNames[cursor.getDay()] ?? "")) restantes--;
+      if (ehDiaTrabalho(cursor)) restantes--;
       guard++;
     }
     return cursor;
@@ -1380,8 +1393,7 @@ export default function Finances() {
   // dos useMemo abaixo pra não quebrar a regra dos hooks)
 
   // "A guardar hoje" — quanto reservar do líquido de hoje pras metas + contas
-  const todayName = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][new Date().getDay()] ?? "";
-  const escaladoHoje = workingDays && workingDays.length > 0 ? workingDays.includes(todayName) : true;
+  const escaladoHoje = ehDiaTrabalho(new Date());
   // Trabalhou no descanso? Conta como dia de trabalho → guarda a parte de hoje também.
   const todayIsWorkDay = escaladoHoje || trabalhouHoje;
   // Metas ativas que ainda faltam fechar + o ritmo (por dia útil) que cada uma pede.
@@ -1415,8 +1427,7 @@ export default function Finances() {
   // SEQUÊNCIA DE DIAS GUARDANDO. Só dias de trabalho contam; descanso não quebra.
   // Hoje entra se já guardou; se ainda não, a sequência é contada até ontem.
   const sequencia = useMemo(() => {
-    const nomes = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-    const ehTrabalho = (d: Date) => (workingDays && workingDays.length > 0 ? workingDays.includes(nomes[d.getDay()] ?? "") : true);
+    const ehTrabalho = ehDiaTrabalho;
     const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const hoje = new Date(getBrazilDate() + "T12:00:00");
     const hojeYmd = ymd(hoje);
@@ -1462,7 +1473,7 @@ export default function Finances() {
     }
     const jaGuardouAlgumDia = Object.values(diasGuardados).some((v) => v > 0);
     return { atual, recorde, ultimos, guardouHoje, jaGuardouAlgumDia };
-  }, [diasGuardados, workingDays, user?.id]);
+  }, [diasGuardados, workingDays, user?.id, folgasMissao]);
 
   // MÊS BLINDADO: quanto das contas em aberto já está coberto.
   const blindado = useMemo(() => {
@@ -1509,7 +1520,6 @@ export default function Finances() {
   // useMemo: esse loop (dias do mês × contas) rodava em TODO render — inclusive a cada
   // tecla digitada em qualquer modal. Era a maior fonte de lag de digitação da tela.
   const proximosDias = useMemo(() => {
-    const nomes = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
     const base = new Date();
     base.setHours(12, 0, 0, 0);
     // Dias úteis por mês (pra taxa sustentável das contas recorrentes no próximo ciclo).
@@ -1521,10 +1531,9 @@ export default function Finances() {
     for (let i = 0; i <= diasAteFimMes; i++) {
       const d = new Date(base);
       d.setDate(base.getDate() + i);
-      const nome = nomes[d.getDay()] ?? "";
       const isToday = i === 0;
       // Hoje conta como trabalho se está na escala OU se você trabalhou hoje (descanso trabalhado).
-      const isWork = (workingDays && workingDays.length > 0 ? workingDays.includes(nome) : true) || (isToday && trabalhouHoje);
+      const isWork = ehDiaTrabalho(d) || (isToday && trabalhouHoje);
       let raw = 0;
       if (isToday) {
         raw = alvoHoje;
@@ -1558,7 +1567,7 @@ export default function Finances() {
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bills, workingDays, weeklyWorkDays, savedTodayAmount, trabalhouHoje, alvoHoje]);
+  }, [bills, workingDays, weeklyWorkDays, savedTodayAmount, trabalhouHoje, alvoHoje, folgasMissao]);
   // Hoje e "dia fechado" saem da própria projeção (já com o crédito aplicado).
   const restanteGuardarHoje = proximosDias.find((d) => d.isToday)?.valor ?? Math.max(0, alvoHoje - savedTodayAmount);
   const diaGuardadoFechado = savedToday || (savedTodayAmount > 0 && restanteGuardarHoje <= 0.005);
@@ -1579,13 +1588,11 @@ export default function Finances() {
 
   // Converte N dias ÚTEIS a partir de hoje numa data curta + nome do mês.
   const dataEmDiasUteis = (nDiasUteis: number) => {
-    const nm = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
     const cur = new Date(); cur.setHours(12, 0, 0, 0);
     let count = 0, guard = 0;
     while (count < nDiasUteis && guard < 4000) {
       cur.setDate(cur.getDate() + 1); guard++;
-      const util = workingDays && workingDays.length > 0 ? workingDays.includes(nm[cur.getDay()] ?? "") : true;
-      if (util) count++;
+      if (ehDiaTrabalho(cur)) count++;
     }
     return { data: cur.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }), mes: cur.toLocaleDateString("pt-BR", { month: "long" }) };
   };
@@ -2177,170 +2184,6 @@ export default function Finances() {
   }
 
   // Peças que aparecem em mais de uma aba (ou mudam de lugar) — 04/10.
-  const renderGuardarHoje = (compacto: boolean) => (
-    <>
-      <Card className="rounded-[18px] border" style={{ background: "#0e0e10", borderColor: "#3a2f0c" }}>
-        <CardContent className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] font-black tracking-[.16em] text-muted-foreground">GUARDAR HOJE</p>
-            {!isLoadingData && (sequencia.atual > 0 ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-black" style={{ background: "#2a1205", border: "1px solid rgba(255,122,26,.4)", color: "#ff9d4d" }}>
-                <Flame className="w-3.5 h-3.5" strokeWidth={2.5} />
-                {sequencia.atual} dia{sequencia.atual === 1 ? "" : "s"} seguido{sequencia.atual === 1 ? "" : "s"}
-              </span>
-            ) : !diaGuardadoFechado && summary.netToday > 0 && alvoHoje > 0 ? (
-              <span className="text-xs text-muted-foreground tabular-nums">
-                <b className="text-foreground">{Math.min(999, Math.round((alvoHoje / summary.netToday) * 100))}%</b> do lucro de hoje
-              </span>
-            ) : null)}
-          </div>
-
-          {guardarCarregando ? (
-            <Skeleton className="h-10 w-40 mt-2" />
-          ) : diaGuardadoFechado ? (
-            <>
-              <div className="mt-2 flex items-end justify-between gap-3">
-                <p className="text-[22px] leading-none font-black tracking-tight tabular-nums flex items-center gap-2" style={{ color: "#3DD68C" }}>
-                  <Check className="w-6 h-6" strokeWidth={3} />
-                  {savedTodayAmount > 0 ? `Guardou ${formatCurrency(savedTodayAmount)}` : "Já guardou hoje"}
-                </p>
-                <button
-                  onClick={handleDesfazerGuardei}
-                  title="Reverter o guardar de hoje"
-                  aria-label="Reverter o guardar de hoje"
-                  className="w-9 h-9 rounded-xl border border-border bg-background flex items-center justify-center text-muted-foreground active:scale-90 transition shrink-0"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                </button>
-              </div>
-              <p className="text-xs text-muted-foreground mt-2">Dia fechado. Amanhã aparece o novo valor.</p>
-            </>
-          ) : (
-            <>
-              <div className="mt-2 flex items-end justify-between gap-3">
-                <p className="text-[28px] leading-none min-w-0 whitespace-nowrap truncate font-black tracking-tight tabular-nums" style={{ color: "#F5B800" }}>
-                  {formatCurrency(restanteGuardarHoje)}
-                </p>
-                <div className="text-right text-xs text-muted-foreground leading-relaxed tabular-nums shrink-0">
-                  contas <b className="text-foreground">{formatCurrency(billsShareToday)}</b><br />
-                  objetivos <b className="text-foreground">{formatCurrency(goalShareToday)}</b>
-                </div>
-              </div>
-              {savedTodayAmount > 0 && (
-                <p className="text-xs text-muted-foreground mt-1.5">já guardou {formatCurrency(savedTodayAmount)} hoje</p>
-              )}
-              {/* (Rick, 10/09) de onde vem o número: uma linha por conta */}
-              {!compacto && todayIsWorkDay && bills.length > 0 && (() => {
-                const cicloAtual = getBrazilDate().slice(0, 7);
-                const linhas = billsOrdenadas
-                  .filter((b) => !b.paid && !(b.recurring && b.paid_cycle === cicloAtual))
-                  .map((b) => {
-                    const quitada = Number(b.saved_amount) >= Number(b.amount) && Number(b.amount) > 0;
-                    const nd = nextDueDate(b);
-                    const dias = workingDaysUntil(nd ? toYMD(nd) : null);
-                    return { b, quitada, over: isOverdue(b), dias, porDia: perDay(b), falta: remaining(b) };
-                  })
-                  .filter((l) => l.porDia > 0 || l.quitada)
-                  .sort((a, z) => z.porDia - a.porDia);
-                if (linhas.length === 0) return null;
-                const mostrar = linhas.slice(0, 4);
-                return (
-                  <div className="mt-3 flex flex-col" style={{ borderTop: "1px solid #1e1d21" }}>
-                    {mostrar.map((l) => (
-                      <div key={l.b.id} className="flex items-center justify-between gap-2.5 h-[34px] text-[12.5px]" style={{ borderTop: "1px solid rgba(255,255,255,.04)" }}>
-                        <span className="min-w-0 truncate" style={{ color: "#a9a49c" }}>
-                          {l.b.name}{" "}
-                          {l.quitada
-                            ? <span style={{ color: "#3DD68C" }}>· já coberta</span>
-                            : <span style={{ color: "#7b766e" }}>· faltam {formatCurrency(l.falta)} em {l.dias} {l.dias === 1 ? "dia" : "dias"}</span>}
-                        </span>
-                        <span className="tabular-nums font-extrabold shrink-0" style={{ color: l.quitada ? "#7b766e" : undefined }}>{formatCurrency(l.quitada ? 0 : l.porDia)}</span>
-                      </div>
-                    ))}
-                    {linhas.length > mostrar.length && (
-                      <p className="text-[11.5px] h-7 flex items-center" style={{ color: "#7b766e" }}>+ {linhas.length - mostrar.length} {linhas.length - mostrar.length === 1 ? "conta" : "contas"}</p>
-                    )}
-                  </div>
-                );
-              })()}
-              {!todayIsWorkDay && compacto && (
-                <p className="text-xs text-muted-foreground mt-1.5">Hoje é seu descanso.</p>
-              )}
-              {!todayIsWorkDay && !compacto && (
-                <p className="text-xs text-muted-foreground mt-1.5">
-                  Hoje é seu descanso.
-                  {proximoDiaTrabalho && proximoDiaTrabalho.valor > 0 ? <> Próximo dia de trabalho ({proximoDiaTrabalho.label}): <b className="text-foreground">{formatCurrency(proximoDiaTrabalho.valor)}</b>.</> : null}
-                  {" "}Vendeu hoje mesmo assim? Registra no DEFCON que o valor aparece.
-                </p>
-              )}
-              {todayIsWorkDay && restanteGuardarHoje > 0 ? (
-                <button
-                  onClick={handleGuardeiTudo}
-                  className="w-full h-[52px] mt-3 rounded-[14px] font-black text-[15px] tracking-wide flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
-                  style={{ background: "#F5B800", color: "#1a1305", boxShadow: "0 8px 26px rgba(245,184,0,.2)" }}
-                >
-                  <Check className="w-5 h-5" strokeWidth={3} />
-                  GUARDEI {formatCurrency(restanteGuardarHoje)}
-                </button>
-              ) : todayIsWorkDay && bills.length === 0 && goals.length === 0 ? (
-                <p className="text-xs text-muted-foreground mt-2">Cadastre uma conta ou um objetivo e a Vant calcula quanto separar por dia.</p>
-              ) : null}
-              {compacto ? (
-                <button type="button" onClick={() => irAba("planejar")} className="flex items-center gap-0.5 h-8 mt-2 text-[13px] font-extrabold" style={{ color: "#F5B800" }}>
-                  Ver planejamento <ChevronRight className="w-4 h-4" strokeWidth={2.6} />
-                </button>
-              ) : (
-              <div className="flex items-center justify-center gap-1.5 mt-2.5 text-xs text-muted-foreground">
-                <button onClick={() => { setCustomSaveValue(""); setCustomSaveOpen(true); }} className="py-1 font-semibold text-foreground/70 active:text-foreground">guardei outro valor</button>
-                {bills.length > 0 && (
-                  <>
-                    <span>·</span>
-                    <button onClick={() => setShowProjecao((v) => !v)} className="py-1 font-semibold text-foreground/70 active:text-foreground">{showProjecao ? "fechar próximos dias" : "ver próximos dias"}</button>
-                  </>
-                )}
-              </div>
-              )}
-            </>
-          )}
-
-          {!guardarCarregando && ultimoGuardei && (
-            <button
-              onClick={handleDesfazerGuardei}
-              className="w-full h-10 mt-2 rounded-xl border border-border text-muted-foreground font-semibold text-xs active:scale-[0.98] transition flex items-center justify-center gap-2"
-            >
-              <RotateCw className="w-3.5 h-3.5" /> Desfazer o último "Guardei"
-            </button>
-          )}
-
-          {!compacto && !isLoadingData && (bills.length > 0 || goals.length > 0) && (
-            <>
-              <div className="flex items-end justify-between gap-3 mt-3 pt-3 border-t border-border/60">
-                <div>
-                  <p className="text-[10px] font-black tracking-[.14em] text-muted-foreground uppercase">Últimos 7 dias de trabalho</p>
-                  <div className="flex gap-1.5 mt-2">
-                    {sequencia.ultimos.map((d) => (
-                      <span
-                        key={d.k}
-                        title={d.k}
-                        className="w-3 h-3 rounded-[4px]"
-                        style={d.estado === "on" ? { background: "#3DD68C" } : d.estado === "hoje" ? { border: "2px solid #F5B800" } : sequencia.jaGuardouAlgumDia ? { background: "#3a1a20" } : { background: "#1c1b20" }}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <p className="text-[10px] font-black tracking-[.14em] text-muted-foreground uppercase">Recorde</p>
-                  <p className="text-[16px] font-black tabular-nums mt-0.5 text-foreground">{sequencia.recorde > 0 ? `${sequencia.recorde} dia${sequencia.recorde === 1 ? "" : "s"}` : "—"}</p>
-                </div>
-              </div>
-
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-    </>
-  );
   // PARA RESOLVER (Resumo): vencidas primeiro; sem vencida, o que vence hoje.
   const pendencia = (() => {
     if (overdueBillsOrdenadas.length > 0) {
@@ -2389,7 +2232,7 @@ export default function Finances() {
       </div>
 
 
-      <AbasNav aba={aba} onAba={irAba} comBanco={comBanco} bancosTravado={essencialTravado} />
+      <AbasNav aba={aba} onAba={irAba} comBanco={comBanco} bancosTravado={essencialTravado} bancosVazio={proSemBanco} />
 
       {/* 04/10: "pra que serve cada conta" mora no Vender. Aqui só o lembrete, se faltar. */}
       {casa?.precisa_papel && (
@@ -2403,50 +2246,32 @@ export default function Finances() {
         </button>
       )}
 
+      {/* RESUMO (redesign 28/11/2026): dinheiro → prioridade → meu negócio → fôlego → fluxo de caixa.
+          Mesmos dados e ações de antes; só a ordem e o visual mudaram. */}
       {aba === "resumo" && (
         <>
-          {comBanco && casa && <SeuDinheiro h={casa} onVerBancos={() => irAba("bancos")} />}
-      {/* SEU MÊS (04/10): lucro em verde e grande; faturamento e custos embaixo; margem no anel. */}
-      <Card className="rounded-[18px] border shadow-lg" style={{ background: "linear-gradient(170deg,#141006 0%,#0b0b0d 70%)", borderColor: "#3a2f0c", boxShadow: "0 0 30px rgba(245,184,0,.08)" }}>
-        <CardContent className="p-4">
-          <p className="text-[10px] font-black tracking-[.16em]" style={{ color: "#c9a227" }}>SEU MÊS</p>
-          {isLoadingData ? (
-            <Skeleton className="h-11 w-44 mt-2" />
-          ) : (() => {
-            const vendido = Number(summary.totalProfit) || 0;
-            const custos = Math.max(0, vendido - summary.monthlyNetProfit);
-            const margem = vendido > 0 ? Math.max(0, Math.min(100, (summary.monthlyNetProfit / vendido) * 100)) : 0;
-            return (
-              <>
-                <p className="text-[28px] leading-none font-black tracking-tight tabular-nums mt-2" style={{ color: summary.monthlyNetProfit >= 0 ? "#3DD68C" : "#F2465A" }}>
-                  {formatCurrency(summary.monthlyNetProfit)}
-                </p>
-                <p className="text-[13px] mt-2" style={{ color: "#a9a49c" }}><b className="text-foreground">{summary.monthlyNetProfit >= 0 ? "lucro" : "prejuízo"}</b> · depois dos custos</p>
-                <div className="flex items-center gap-3 mt-3 pt-3" style={{ borderTop: "1px solid rgba(255,255,255,.06)" }}>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[10px] font-black tracking-[.14em]" style={{ color: "#7b766e" }}>FATURAMENTO</p>
-                    <p className="text-[18px] font-black tabular-nums mt-0.5 text-foreground truncate">{formatCurrency(vendido)}</p>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[10px] font-black tracking-[.14em]" style={{ color: "#7b766e" }}>CUSTOS</p>
-                    <p className="text-[18px] font-black tabular-nums mt-0.5 truncate" style={{ color: "#ff8a7a" }}>{formatCurrency(custos)}</p>
-                  </div>
-                  <div className="flex flex-col items-center shrink-0">
-                    <Anel pct={margem} size={52} stroke={6} cor={margem >= 50 ? "#3DD68C" : "#F5B800"}>
-                      <span className="text-[12px] font-black tabular-nums">{Math.round(margem)}%</span>
-                    </Anel>
-                    <span className="text-[9px] font-black tracking-[.1em] mt-1" style={{ color: "#7b766e" }}>MARGEM</span>
-                  </div>
-                </div>
-                <p className="text-[12px] mt-2 tabular-nums" style={{ color: "#7b766e" }}>
-                  hoje <b className="text-foreground">{formatCurrency(summary.netToday)}</b> · média <b className="text-foreground">{formatCurrency(summary.mediaDiariaLiquida)}</b>/dia
-                  {summary.debtToday > 0 && <> · fiado <b style={{ color: "#F2B43A" }}>{formatCurrency(summary.debtToday)}</b></>}
-                </p>
-              </>
-            );
-          })()}
-        </CardContent>
-      </Card>
+          {comBanco && casa && saldoC && <DinheiroDisponivel h={casa} c={saldoC} onVerBancos={() => irAba("bancos")} />}
+          {casa && !comBanco && (
+            <ConviteBanco onLigar={() => navigate("/verificar")} texto="Saldo, fôlego e gastos aparecem aqui sozinhos, sem digitar nada." />
+          )}
+          {!casa && isLoadingData && <EsqueletoResumo rotulo="Dinheiro disponível" />}
+
+          <PrioridadeHoje
+            carregando={guardarCarregando}
+            temPlanejamento={bills.length > 0 || goals.length > 0}
+            diaFechado={diaGuardadoFechado}
+            diaDeTrabalho={todayIsWorkDay}
+            restante={restanteGuardarHoje}
+            contas={billsShareToday}
+            objetivos={goalShareToday}
+            guardouHoje={savedTodayAmount}
+            sequencia={isLoadingData ? 0 : sequencia.atual}
+            pctDoLucro={!diaGuardadoFechado && summary.netToday > 0 && alvoHoje > 0 ? Math.min(999, Math.round((alvoHoje / summary.netToday) * 100)) : null}
+            podeDesfazer={!guardarCarregando && Boolean(ultimoGuardei) && !diaGuardadoFechado}
+            onGuardei={handleGuardeiTudo}
+            onDesfazer={handleDesfazerGuardei}
+            onPlanejar={() => irAba("planejar")}
+          />
 
           {!isLoadingData && pendencia && (
             <ParaResolver
@@ -2458,18 +2283,41 @@ export default function Finances() {
               onVerContas={() => irAba("planejar")}
             />
           )}
-          {comBanco && casa && <Movimento h={casa} onVer={() => irAba("raiox")} />}
-          {renderGuardarHoje(true)}
+
+          <SecaoResumo titulo="Meu negócio" lado={mesDoResumo()} />
+          {coreQ.data ? (
+            <>
+              <MeuNegocioCore f={coreQ.data} hoje={{ vendidoHoje: summary.grossToday, fiadoHoje: summary.debtToday }} />
+              <ResultadoCaixa f={coreQ.data} />
+            </>
+          ) : (
+          <MeuNegocio
+            carregando={isLoadingData || coreQ.isLoading}
+            faturamento={Number(summary.totalProfit) || 0}
+            lucro={summary.monthlyNetProfit}
+            vendidoHoje={summary.grossToday}
+            lucroHoje={summary.netToday}
+            mediaDiaria={summary.mediaDiariaLiquida}
+            fiadoHoje={summary.debtToday}
+          />
+          )}
+
+          {comBanco && casa && <FolegoFinanceiro h={casa} parcial={!!saldoC?.conferido && saldoC.parcial} onPlanejar={() => irAba("planejar")} />}
+          {comBanco && casa && (
+            <>
+              <SecaoResumo titulo="Fluxo de caixa" lado={mesDoResumo()} />
+              <FluxoDeCaixa h={casa} onVer={() => irAba("raiox")} />
+            </>
+          )}
         </>
       )}
 
-      {aba === "bancos" && casa && (
+      {/* only with a bank: without one the tab exists only for Essencial, as the Pro lock (below) */}
+      {aba === "bancos" && !comBanco && proSemBanco && <PrimeiroBanco email={user?.email} />}
+      {aba === "bancos" && casa && comBanco && (
         <>
-          <BancosLista h={casa} onGerenciar={() => navigate("/verificar")} />
-          {/* cartão, dívidas e guardado — lidos do banco toda madrugada */}
-          <FinancasPainel userId={user?.id} />
-          {/* a reserva é uma caixinha que a pessoa escolhe (04/10) */}
-          <ReservaCaixinha userId={user?.id} />
+          {/* BANCOS (redesign 28/11/2026): saldo → contas de trabalho → pessoais → conectar → organização → reserva */}
+          <BancosAba h={casa} userId={user?.id} email={user?.email} onGerenciar={() => navigate("/verificar")} onMudou={recarregarCasa} />
         </>
       )}
 
@@ -3095,10 +2943,6 @@ Nenhum objetivo ainda. Crie um (moto, reserva, viagem) e diga que % do lucro do 
             o que caiu. */}
 
         {aba === "bancos" && !comBanco && essencialTravado && <BancosTravado onPro={() => navigate("/pro")} />}
-
-        {aba === "resumo" && casa && !comBanco && (
-          <ConviteBanco onLigar={() => navigate("/verificar")} texto="Saldo, fôlego e gastos aparecem aqui sozinhos, sem digitar nada." />
-        )}
 
         {/* ANÁLISE (05/10, redesenho): gastos do mês → Vant percebeu → categorias → revisar → Raio-X → ferramentas */}
         {aba === "raiox" && (

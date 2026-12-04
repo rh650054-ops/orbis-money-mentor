@@ -14,6 +14,9 @@
   const INP = "width:100%;padding:9px 11px;border:1px solid var(--line2);border-radius:9px;background:var(--panel);color:var(--ink);font:inherit;box-sizing:border-box";
   const LBL = "display:block;font-size:11px;font-weight:600;color:var(--dim);margin:0 0 4px";
   const BTN_S = "padding:6px 10px;font-size:12px";
+  // 04/12: the Open Finance add-on is a second Hotmart subscription of someone who already has a plan,
+  // so "active now" counts subscribers (plans) apart from add-ons.
+  const separarAtivas = (porPlano) => { const r = { assinantes: 0, adicionais: 0, planos: [], extras: [] }; for (const [k, n] of Object.entries(porPlano || {})) { const nome = String(k).replace(/:$/, "").trim(); const q = Number(n) || 0; if (/open\s*finance/i.test(nome)) { r.adicionais += q; r.extras.push([nome, q]); } else { r.assinantes += q; r.planos.push([nome, q]); } } return r; };
 
   // Module state survives re-renders of the section (filters, period, loaded rows).
   const S = {
@@ -135,6 +138,10 @@
     const p = S.periodo || {};
     const L = S.loadingPeriodo;
     const porRef = Array.isArray(p.por_ref) ? p.por_ref : [];
+    const ativas = separarAtivas(p.ativas_por_plano);
+    // unique customers from the server when it sends them (a customer with two plan contracts counts once)
+    if (p.assinantes_unicos != null) ativas.assinantes = Number(p.assinantes_unicos) || 0;
+    if (p.adicionais_clientes != null) ativas.adicionaisClientes = Number(p.adicionais_clientes) || 0;
     const porDia = Array.isArray(p.por_dia) ? p.por_dia : [];
     box.innerHTML = `<div class="box" style="padding:14px">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -158,9 +165,11 @@
           <div class="s">+ ${U.esc(p.renovacoes ?? 0)} renovações · ${reais(p.receita_hotmart ?? 0)}</div>
           ${Number(p.sem_origem || 0) > 0 ? `<div class="s" style="color:var(--warn)">${U.esc(p.sem_origem)} sem afiliado</div>` : ""}</div>
         <div class="stat" style="border-color:var(--c1)"><div class="k">Comissão a pagar</div><div class="v" style="color:var(--c1)">${L ? "—" : reais(p.comissao_total)}</div><div class="s">1ª compra: valor do parceiro · anual: 40% do líquido · upgrade e reembolso não pagam</div></div>
-        <div class="stat"><div class="k">Ativas agora (Hotmart)</div><div class="v">${L ? "—" : U.esc(p.assinaturas_ativas_agora ?? 0)}</div>
-          <div class="s">${Object.entries(p.ativas_por_plano || {}).map(([k, n]) => `${U.esc(String(k).replace(/:$/, ""))} ${U.esc(n)}`).join(" · ")}</div></div>
-        <div class="stat"><div class="k">Leads no link</div><div class="v">${L ? "—" : U.esc(p.leads ?? 0)}</div><div class="s">${isoBR(S.ini)} a ${isoBR(S.fim)}</div></div>
+        <div class="stat"><div class="k">Assinantes agora (Hotmart)</div><div class="v">${L ? "—" : U.esc(ativas.assinantes)}</div>
+          <div class="s">${ativas.planos.map(([k, n]) => `${U.esc(k)} ${U.esc(n)}`).join(" · ")}</div>
+          <div class="s">clientes únicos</div>
+          ${ativas.adicionais > 0 ? `<div class="s">+ ${U.esc(ativas.adicionais)} adicional(is) Open Finance: ${ativas.extras.map(([k, n]) => `${U.esc(k)} ${U.esc(n)}`).join(" · ")}</div>` : ""}</div>
+        <div class="stat"><div class="k">Leads (link VANT)</div><div class="v">${L ? "—" : U.esc(p.leads ?? 0)}</div><div class="s">${isoBR(S.ini)} a ${isoBR(S.fim)}</div></div>
       </div>
       ${porRef.length ? `
         <div style="margin-top:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden">
@@ -169,7 +178,7 @@
             <button class="btn ghost" id="cl-p-csv" style="${BTN_S}">Baixar CSV</button>
           </div>
           <div style="max-height:320px;overflow:auto">
-            <table class="tabela"><thead><tr><th>Afiliado</th><th class="n">Leads</th><th class="n">Cadastros</th><th class="n">Vendas</th><th class="n">Renov.</th><th class="n">Comissão</th></tr></thead>
+            <table class="tabela"><thead><tr><th>Afiliado</th><th class="n" title="Visitas pelo link da VANT. Venda com cupom direto na Hotmart não passa por aqui.">Leads (link)</th><th class="n">Cadastros</th><th class="n">Vendas</th><th class="n">Renov.</th><th class="n">Comissão</th></tr></thead>
             <tbody>${porRef.map((r) => `<tr><td><b>${U.esc(r.ref)}</b></td><td class="n">${U.esc(r.leads)}</td><td class="n">${U.esc(r.cadastros)}</td>
               <td class="n" style="color:var(--ok);font-weight:700">${U.esc(r.assinaturas)}${Number(r.upgrades) > 0 ? `<span style="color:var(--faint);font-weight:400"> +${U.esc(r.upgrades)} upg</span>` : ""}</td>
               <td class="n">${U.esc(r.renovacoes ?? 0)}</td>
@@ -341,6 +350,7 @@
         ${S.isSuper ? `<button class="btn ghost" data-act="admin" data-uid="${uid}" style="${BTN_S}${isUserAdmin ? ";color:var(--warn);border-color:var(--warn)" : ""}"
             title="${isUserSuper ? "Super admin (protegido)" : isUserAdmin ? "Remover admin" : "Tornar admin"}" ${busy || isUserSuper ? "disabled" : ""}>${isUserSuper ? "★ Super admin" : isUserAdmin ? "★ Remover admin" : "☆ Tornar admin"}</button>` : ""}
         <button class="btn ghost" data-act="editar" data-uid="${uid}" style="${BTN_S}" title="Ver/editar perfil">Abrir / editar</button>
+        <button class="btn ghost" data-act="senha" data-uid="${uid}" style="${BTN_S}" title="Gerar uma senha temporária (a pessoa troca no primeiro login)" ${busy ? "disabled" : ""}>Nova senha</button>
         <button class="btn ${u.plan_status === "active" ? "lose" : "win"}" data-act="plano" data-uid="${uid}" style="${BTN_S}" ${busy || comp ? "disabled" : ""}>${u.plan_status === "active" ? "Desativar" : "Ativar"}</button>
         <button class="btn ghost" data-act="excluir" data-uid="${uid}" style="${BTN_S};color:var(--bad);border-color:var(--bad)" title="Excluir conta definitivamente" ${busy ? "disabled" : ""}>Excluir</button>
       </div>
@@ -372,6 +382,7 @@
       else if (act === "editar") abrirCliente(el, u);
       else if (act === "plano") toggleAssinatura(el, u);
       else if (act === "excluir") excluirConta(el, u);
+      else if (act === "senha") novaSenha(el, u);
     }));
   }
 
@@ -426,6 +437,22 @@
       if (r.error) { U.aviso("Erro: " + (r.error.message || "Tente novamente."), true); return; }
       U.aviso((isUserAdmin ? "Admin removido: " : "✅ Agora é admin: ") + nome);
       await carregarAdminMeta();
+    });
+  }
+
+  // 03/11/2026: temp password for someone locked out (recovery link "expired").
+  // The server generates it (admin only) and marks must_change_password, so the app asks
+  // for a new one on the first login. Shown once here to be copied and sent by WhatsApp.
+  async function novaSenha(el, u) {
+    const label = u.nickname || u.email || u.user_id;
+    if (!U.confirmar(`Gerar uma senha temporária para "${label}"?\n\nA senha atual dela para de funcionar. No primeiro login o app pede pra ela criar uma senha nova.`)) return;
+    await comOcupado(el, u, async () => {
+      const { data, error } = await U.funcao("admin-reset-password", { userId: u.user_id });
+      if (error || !data || !data.tempPassword) { U.aviso("Não deu pra gerar a senha: " + (error || "resposta vazia"), true); return; }
+      const cpf = U.fmtCpf(u.cpf);
+      const texto = `Oi! Sua senha da Vant foi trocada. Entre com o CPF ${cpf} e a senha ${data.tempPassword} — o app vai pedir pra você criar uma senha sua.`;
+      await U.copiar(texto, "Mensagem com a senha copiada");
+      window.prompt(`Senha temporária de "${label}" (a mensagem pronta já foi copiada):`, data.tempPassword);
     });
   }
 
@@ -748,6 +775,20 @@
     const bt = sub("cl-salvar") || document.querySelector("#drawer #cl-salvar");
     if (bt) { bt.disabled = true; bt.textContent = "Salvando…"; }
     try {
+      // 05/11/2026 (Carlos): changing the CPF here must move the LOGIN too, or the person keeps
+      // entering another account with that CPF. The server does both and asks first when
+      // another account already logs in with it (that one is kept, renamed "antiga").
+      const cpfNovo = f.cpf ? U.soDigitos(f.cpf) : "";
+      if (cpfNovo && cpfNovo !== U.soDigitos(u.cpf)) {
+        const prev = await U.rpc("admin_mover_login_cpf", { p_user: u.user_id, p_cpf: cpfNovo, p_confirmar: false });
+        if (prev.error) throw new Error(prev.error);
+        const outra = prev.data && prev.data.outra_conta;
+        if (outra && !U.confirmar(`Outra conta já entra com o CPF ${U.fmtCpf(cpfNovo)}:\n\n"${outra.nome || "sem nome"}" (${outra.plano || "—"})\n\nSe confirmar, ESTA conta passa a entrar com esse CPF. A outra não é apagada: vira "antiga" e fica com outro login.\n\nConfirmar?`)) {
+          throw new Error("CPF não alterado.");
+        }
+        const mv = await U.rpc("admin_mover_login_cpf", { p_user: u.user_id, p_cpf: cpfNovo, p_confirmar: true });
+        if (mv.error) throw new Error(mv.error);
+      }
       const { error } = await S.sb.from("profiles").update({
         nickname: f.nickname || null, phone: f.phone || null,
         cpf: f.cpf ? U.soDigitos(f.cpf) : null, city: f.city || null, state: f.state || null,

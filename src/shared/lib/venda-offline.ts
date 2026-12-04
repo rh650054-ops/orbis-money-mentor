@@ -13,6 +13,7 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 import { addOfflineRecord, getUnsynced, removeOfflineRecord, type OfflineRecord } from "./offline-db";
+import { subirLancamento, type Lancamento } from "./livro-defcon";
 
 export interface LinhaVenda {
   id: string;
@@ -39,8 +40,10 @@ function novoId(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-export function novaLinhaVenda(v: Omit<LinhaVenda, "id" | "created_at">): LinhaVenda {
-  return { ...v, id: novoId(), created_at: new Date().toISOString() };
+/** id: only VANT Quick passes one (the widget tap's own id), so a tap delivered twice is the SAME
+    sale; every other caller gets a new id, exactly as before. */
+export function novaLinhaVenda(v: Omit<LinhaVenda, "id" | "created_at">, id?: string): LinhaVenda {
+  return { ...v, id: id ?? novoId(), created_at: new Date().toISOString() };
 }
 
 const chaveSessao = (sessionId: string) => `sessao:${sessionId}`;
@@ -75,12 +78,14 @@ export async function guardarTotalSessaoOffline(sessionId: string, totalSessao: 
   } catch { /* sem IndexedDB: a tela já mostra o valor certo; a próxima venda corrige */ }
 }
 
-/** Excluir uma venda: se ela ainda estava na fila, só sai dela (nunca chega no servidor);
- *  senão entra na fila um pedido de apagar, que o carteiro leva em ordem. */
+/** Excluir uma venda: se ela ainda estava na fila, sai dela; e o pedido de apagar entra na fila
+ *  SEMPRE (ela pode estar sendo enviada neste momento), e o carteiro o leva em ordem. */
 export async function apagarVendaOffline(vendaId: string): Promise<void> {
   try {
     const pendentes = await getUnsynced("pending_venda");
-    if (pendentes.some((r) => r.id === vendaId)) { await removeOfflineRecord("pending_venda", vendaId); return; }
+    // the sale may be on its way right now (the courier already took it): leaving the queue is not
+    // enough, so the delete is ALWAYS queued too (deleting an id the server lacks changes nothing)
+    if (pendentes.some((r) => r.id === vendaId)) await removeOfflineRecord("pending_venda", vendaId);
     await addOfflineRecord("pending_venda", {
       id: `apagar:${vendaId}`, store: "pending_venda",
       data: { tipo: "apagar", venda_id: vendaId }, created_at: new Date().toISOString(), synced: false,
@@ -96,6 +101,8 @@ export async function esquecerTotalSessaoOffline(sessionId: string): Promise<voi
 /** Sobe um item da fila. true = pode tirar da fila. */
 export async function subirVendaPendente(record: OfflineRecord): Promise<boolean> {
   const d = record.data;
+  // DEFCON pelo livro-razão: um lançamento com id próprio (o servidor soma, sem repetir)
+  if (d.tipo === "lancar") return subirLancamento(d.lancamento as Lancamento);
   if (d.tipo === "venda") {
     const { error } = await supabase
       .from("defcon_sales")

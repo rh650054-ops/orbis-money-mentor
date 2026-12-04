@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { BatteryLow, BatteryFull, MapPin, MapPinOff } from "lucide-react";
 import { useGpsTracking } from "@/shared/hooks/use-gps-tracking";
 import { formatCurrency } from "@/shared/lib/utils";
@@ -11,9 +12,11 @@ interface DefconStartScreenProps {
   onboardingMode?: boolean;
   /** Conta nova vindo direto do onboarding: pill de boas-vindas e inicia sem a confirmação dupla. */
   primeiroDia?: boolean;
+  /** VANT Focus row (29/11/2026), under the GPS switch */
+  extra?: ReactNode;
 }
 
-export function DefconStartScreen({ dailyGoal, totalBlocks, onStart, onExit, primeiroDia }: DefconStartScreenProps) {
+export function DefconStartScreen({ dailyGoal, totalBlocks, onStart, onExit, primeiroDia, extra }: DefconStartScreenProps) {
   const { enabled: battery, toggle: toggleBattery } = useBatterySaver();
   const { enabled: gps, toggle: toggleGps } = useGpsTracking();
 
@@ -113,6 +116,7 @@ export function DefconStartScreen({ dailyGoal, totalBlocks, onStart, onExit, pri
             <div className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${gps ? "translate-x-4" : "translate-x-0"}`} />
           </div>
         </button>
+        {extra}
       </div>
 
       {/* Bottom: actions */}

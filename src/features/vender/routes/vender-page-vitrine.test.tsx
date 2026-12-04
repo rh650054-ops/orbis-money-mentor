@@ -14,6 +14,7 @@ vi.mock("@/shared/lib/checkout", async (orig) => ({ ...(await orig<typeof import
 vi.mock("@/components/ranking/AvatarRanking", () => ({ SeloVerificado: () => null }));
 vi.mock("@/components/conectar/PapelContas", () => ({ BancoExtra: () => null, avisoPapel: () => true }));
 vi.mock("../api/use-leitura-ao-abrir", () => ({ useLeituraAoAbrir: () => undefined }));
+vi.mock("../api/use-retorno-do-banco", () => ({ useRetornoDoBanco: () => undefined }));
 vi.mock("../api/use-ligar-banco", () => ({ useLigarBanco: () => ({ ligar: vi.fn(), ligando: false, precisaExtra: false, fecharExtra: vi.fn() }) }));
 const { mutacao } = vi.hoisted(() => ({ mutacao: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }) }));
 vi.mock("../api/use-vender-mutations", () => ({ useAtualizarAgoraMutation: mutacao, usePapelMutation: mutacao, useDesligarMutation: mutacao }));
@@ -46,5 +47,26 @@ describe("vender · Pro showcase for whoever is not Pro (25/10/2026)", () => {
     expect(screen.getByText("SEU PLANO")).toBeTruthy();
     expect(screen.getByText("Suba pro Pro")).toBeTruthy();
     expect(screen.queryByText("COMEÇAR COM O ESSENCIAL")).toBeNull();
+  });
+
+  it("23/11: Essencial subscriber can buy ONLY the bank from the Vender tab (it was only on /pro)", () => {
+    sub.status = "active";
+    abrir.mockClear();
+    render(<MemoryRouter><VenderPage /></MemoryRouter>);
+    expect(screen.getByText("Só quer ligar o banco?")).toBeTruthy();
+    fireEvent.click(screen.getByText(/LIGAR SÓ O BANCO/));
+    expect(abrir.mock.calls[0]?.[0]).toContain("off=3nnrr1xn");
+    expect(abrir.mock.calls[0]?.[0]).toContain("sck=banco_avulso");
+  });
+
+  it("23/11: not subscribed yet: Essencial + bank in two steps (anyone can buy it)", () => {
+    sub.status = "trial";
+    abrir.mockClear();
+    render(<MemoryRouter><VenderPage /></MemoryRouter>);
+    expect(screen.getByText("Só quer ligar o banco?")).toBeTruthy();
+    fireEvent.click(screen.getByText(/1\. ASSINAR O ESSENCIAL/));
+    fireEvent.click(screen.getByText(/2\. LIGAR SÓ O BANCO/));
+    expect(abrir.mock.calls[1]?.[0]).toContain("off=3nnrr1xn");
+    expect(abrir.mock.calls[0]?.[0]).not.toContain("3nnrr1xn");
   });
 });

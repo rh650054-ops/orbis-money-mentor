@@ -43,6 +43,8 @@ let GRANA={total:0,pagamentos:0,ticket:0,desde:"—",d7:0,d7Pag:0,mes:0,
   recorrente:0,recorrenteQtd:0,renovMes:0,renovMesValor:0,novasMes:0,dias:[]};
 let QTD={}, F=[], FICHAS=[], PARCEIROS=[], HOT=[], CONV={}, REL=[], AFIL=[], VENDAS=null;
 const mesAtual=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");};
+/* Meta da lista "Trial que não assinou" (Rick, 16/11): leads chamados por dia, por closer (crm_resgate_metas). */
+let META_RESGATE=null;
 let MES_AFIL=mesAtual(), AFIL_CFG={pct_primeira:15,pct_recorrente:10}, PKIT=[];
 /* EQUIPE (22/10/2026, Rick): cada um vê as esteiras dele. Rayanne: trial + pagantes.
    Paulo e Yan (closers): upgrade, encerrou/não renovou e base; no Upgrade cada um vê só as fichas dele.
@@ -113,16 +115,22 @@ const FOCO=[{d:"26/08",ini:"13:34",fim:"15:23",min:109,tar:6,fic:3},
  {d:"15/09",ini:"16:26",fim:"20:29",min:243,tar:63,fic:25}];
 
 /* mapa pipeline do banco -> esteira desta tela */
-const DE_PIPE={trial:"trial", relacionamento:"pagante", inadimplente:"perdido", parceiro:"base", upgrade_pro:"upgrade"};
+const DE_PIPE={trial:"trial", relacionamento:"pagante", inadimplente:"perdido", parceiro:"base", upgrade_pro:"upgrade", resgate_trial:"resgate"};
 const DE_ETAPA={
  trial:{lp:"lp",dia1:"dia1",dia2:"dia2",dia3:"dia3",fechamento:"dia3",fechou:"assinou",nao_renovou:"acabou"},
  relacionamento:{inicio_mes:"novo",meio_mes:"meio",fim_mes:"meio",renovacao:"renova"},
  inadimplente:{novo:"saiu",contato1:"motivo",negociando:"oferta",fechamento:"voltou"},
  parceiro:{novo:"frio",contatado:"acordou",respondeu:"usou",virou_teste:"virou"},
- upgrade_pro:{dia1:"dia1",dia2:"dia2",dia3:"dia3",ligar:"ligar",renovou:"renovou",nao_renovou:"nao_renovou",duvida:"duvida"}};
+ upgrade_pro:{dia1:"dia1",dia2:"dia2",dia3:"dia3",ligar:"ligar",renovou:"renovou",nao_renovou:"nao_renovou",duvida:"duvida"},
+ resgate_trial:{dia1:"dia1",dia2:"dia2",dia3:"dia3",ligar:"ligar",assinou:"assinou",nao_assinou:"nao_assinou",duvida:"duvida"}};
 /* Esteira de UPGRADE PRO (12/10): coluna movida de verdade no banco (crm_mover),
    então "dias nessa coluna" é real. Fez upgrade = ganho, não fez = perdido. */
 const UPGRADE_STATUS={renovou:"ganho",nao_renovou:"perdido"};
+/* Esteiras cuja coluna mora no banco (crm_mover) e que não trocam com as outras:
+   Upgrade Pro (12/10) e Trial que não assinou (16/11). status = coluna final → ganho/perdido. */
+const MOVIDAS={upgrade:{status:UPGRADE_STATUS,fim:["renovou","nao_renovou"]},
+               resgate:{status:{assinou:"ganho",nao_assinou:"perdido"},fim:["assinou","nao_assinou"]}};
+const ehMovida=k=>Object.prototype.hasOwnProperty.call(MOVIDAS,k);
 
 const E={
  trial:{nome:"Trial de 3 dias",cor:"c1",
@@ -194,6 +202,19 @@ const E={
    nao_renovou:[{t:"Anotar o motivo",nota:"OBRIGATÓRIO. Por que ele não quis o Pro? Preço, não viu valor, não usa o banco… esse é o dado da campanha."}],
    duvida:[{t:"Anotar a dúvida e quando voltar",nota:"O que falta pra ele decidir? Escreva a dúvida e o dia de chamar de novo."}]}},
 
+ resgate:{nome:"Trial que não assinou",cor:"c3",
+  desc:"Quem já passou pelos 3 dias de teste e nunca assinou (16/11). Dividido meio a meio entre os closers. Dia 1, 2 e 3 é mensagem; no Dia 4 liga. Quem assinar cai sozinho em Assinou.",
+  cols:[["dia1","Dia 1 · Oi, tudo bem?"],["dia2","Dia 2 · Oi de novo"],["dia3","Dia 3 · Oi e apagar"],["ligar","Dia 4 · Ligar"],["assinou","Assinou"],["nao_assinou","Não assinou"],["duvida","Na dúvida"]],
+  ativ:{
+   dia1:[{t:"Mandar \"Oi, tudo bem?\"",m:"Oi {p}, tudo bem? Aqui é {eu} da Vant."},
+         {t:"Se respondeu: perguntar o que faltou no teste",nota:"Anote com as palavras dele o que faltou pra assinar: preço, tempo, não entendeu o app, achou que não precisava."}],
+   dia2:[{t:"Mandar \"Oi, tudo bem?\" de novo",m:"Oi {p}, tudo bem?"}],
+   dia3:[{t:"Mandar \"Oi, tudo bem?\" e apagar",nota:"Manda a mensagem e apaga pra todos. A notificação fica no celular dele e dá curiosidade de abrir a conversa."}],
+   ligar:[{t:"Ligar pra ele",nota:"Ligue pelo WhatsApp ou pelo telefone. Anote como foi e o motivo se não quiser."}],
+   assinou:[{t:"Confirmar que o acesso liberou",m:"{p}, confirmado: sua assinatura da Vant está ativa! Seu histórico do teste continua lá. Qualquer dúvida me chama aqui."}],
+   nao_assinou:[{t:"Anotar o motivo",nota:"OBRIGATÓRIO. Por que ele não assinou depois do teste? Esse é o dado da campanha."}],
+   duvida:[{t:"Anotar a dúvida e quando voltar",nota:"O que falta pra ele decidir? Escreva a dúvida e o dia de chamar de novo."}]}},
+
  base:{nome:"Base geral",cor:"c4",
   desc:"Quem criou conta e nunca virou nada. O maior bolo e o mais frio — só entra na fila quando o resto estiver limpo.",
   cols:[["frio","Nunca usou"],["acordou","Abriu o app"],["usou","Registrou venda"],["virou","Virou teste"]],
@@ -221,6 +242,10 @@ function aplicarAjustes(){
 }
 
 /* ===== CARREGADOR ===== */
+/* assinatura de pé = ativa, ou com a renovação atrasada (ainda tem acesso). "Começou e não pagou",
+   encerrada e cancelada não pagam nada hoje (Alex Junio, 30/11: o CRM mostrava R$ 418,80 "por mês"
+   e "1 cobrança feita" para um Pix anual que nunca foi pago). */
+const assinaturaDePe=h=>/^(assinatura ativa|pagamento atrasado)$/i.test(String(h&&h.situacao||"").trim());
 function hotDe(c){
   const mail=(c.email||"").toLowerCase().trim();
   const zap=(c.whatsapp||"").replace(/\D/g,"");
@@ -250,7 +275,7 @@ async function carregarTudo(){
   PROBLEMAS.length=0;
   /* Tudo de uma vez: antes eram 12 chamadas em fila (uma esperava a outra). */
   const dono=ehDono();
-  const [g0, n, rel, hot, conv, afil, cfg, est, vendas, fTrial, fRel, fInad, fParc, pkit, ajustes, fUp] = await Promise.all([
+  const [g0, n, rel, hot, conv, afil, cfg, est, vendas, fTrial, fRel, fInad, fParc, pkit, ajustes, fUp, fRes, mRes] = await Promise.all([
     dono ? chamar("crm_faturamento") : Promise.resolve(null),
     chamar("crm_numeros"),
     chamar("crm_relatorio_mensal"),
@@ -267,7 +292,10 @@ async function carregarTudo(){
     chamar("crm_parceiros_kit"),
     chamar("crm_ajustes_ler"),
     chamar("crm_funil",{p_pipeline:"upgrade_pro"}),
+    chamar("crm_funil",{p_pipeline:"resgate_trial"}),
+    chamar("crm_resgate_metas"),
   ]);
+  META_RESGATE = mRes || null;
   AJUSTES = ajustes || {}; aplicarAjustes();
   const g = g0 || {};
   GRANA={total:+g.total||0,pagamentos:+g.pagamentos||0,ticket:+g.ticket||0,desde:g.desde||"—",
@@ -292,9 +320,9 @@ async function carregarTudo(){
   HOJE=hojeZero();
   EST={};
   for(const e of (est||[])) EST[e.cartao]=normEst(e);
-  const FUNIS={trial:fTrial, relacionamento:fRel, inadimplente:fInad, parceiro:fParc, upgrade_pro:fUp};
+  const FUNIS={trial:fTrial, relacionamento:fRel, inadimplente:fInad, parceiro:fParc, upgrade_pro:fUp, resgate_trial:fRes};
 
-  const pipes=["upgrade_pro","trial","relacionamento","inadimplente","parceiro"];
+  const pipes=["upgrade_pro","resgate_trial","trial","relacionamento","inadimplente","parceiro"];
   QTD={}; F=[]; let id=0;
   for(const pipe of pipes){
     const dados = FUNIS[pipe];
@@ -303,7 +331,7 @@ async function carregarTudo(){
     for(const c of (dados.cartoes||[])){
       try{
         const col=mapa[c.etapa]; if(!col) continue;
-        if(String(c.status||"aberto")!=="aberto" && col!=="assinou" && pipe!=="upgrade_pro") continue;
+        if(String(c.status||"aberto")!=="aberto" && col!=="assinou" && pipe!=="upgrade_pro" && pipe!=="resgate_trial") continue;
         const k=est+"/"+col; QTD[k]=(QTD[k]||0)+1;
         const h=hotDe(c)||null;
         F.push({id:id++, cartaoId:c.id, e:est, c:col,
@@ -315,12 +343,13 @@ async function carregarTudo(){
           email:c.email||h?.email||"", cidade:c.cidade||"",
           d:Number(c.dias_na_etapa)||0,
           trava:(Number(c.dias_na_etapa)||0)>=1?(Number(c.dias_na_etapa)||0):0,
-          entrou:c.criado_em||null, fim:pipe==="trial"?(c.trial_end||null):null,
+          entrou:c.criado_em||null, fim:(pipe==="trial"||pipe==="resgate_trial")?(c.trial_end||null):null,
           // Pix da renovação não pago (Hotmart PAST_DUE): ainda tem acesso, não cancelou
           atrasado:!!(h&&/atrasad/i.test(h.situacao||"")),
           // data da próxima cobrança: a da Hotmart manda; a da Vant é reserva
           renova:(h&&h.cobra_em?deBR(h.cobra_em):null)||c.period_end||null,
-          pago:h&&h.valor?Number(h.valor):null, notas:c.notas||"",
+          // só quem tem assinatura de pé (ativa ou com renovação atrasada) "paga"; quem começou e não pagou, encerrou ou cancelou, não
+          pago:h&&h.valor&&assinaturaDePe(h)?Number(h.valor):null, anual:!!(h&&/anual/i.test(h.plano||"")), notas:c.notas||"",
           feitasBanco:c.feitas||[], hot:h, faz:c.faz||null, parceiro:c.parceiro||null, resp:c.responsavel||null});
       }catch(e){ PROBLEMAS.push("cartão "+(c&&c.id)+": "+(e.message||e)); }
     }
@@ -418,10 +447,21 @@ function avaliar(f){
   if(!fechado&&f.d>=1) p+=` <b>Parado há ${Math.round(f.d)} dia${Math.round(f.d)===1?"":"s"} nessa coluna.</b>`;
   return{score:Math.round(u*.55+d*.3+Math.min(30,f.d*1.1)*.15),porque:p};
  }
+ if(f.e==="resgate"){
+  const c=etapaDe(f), fechado=MOVIDAS.resgate.fim.includes(c);
+  const quando=f.fim?` O teste acabou em <b>${esc(String(f.fim).slice(8,10)+"/"+String(f.fim).slice(5,7))}</b>.`:"";
+  u=fechado?5:c==="ligar"?88:c==="duvida"?78:c==="dia3"?72:c==="dia2"?68:65; d=55;
+  p=fechado?(c==="assinou"?"<b>Assinou.</b>":"<b>Não assinou.</b> Confira se o motivo está anotado.")
+   :c==="ligar"?`<b>Dia de ligar.</b> Já foram 3 mensagens sem resposta.${quando}`
+   :c==="duvida"?`<b>Está na dúvida.</b> Veja a nota e chame no dia combinado.${quando}`
+   :`Passou pelo teste e não assinou (${(E.resgate.cols.find(x=>x[0]===c)||[c,c])[1]}).${quando}`;
+  if(!fechado&&f.d>=1) p+=` <b>Parado há ${Math.round(f.d)} dia${Math.round(f.d)===1?"":"s"} nessa coluna.</b>`;
+  return{score:Math.round(u*.55+d*.3+Math.min(30,f.d*1.1)*.15),porque:p};
+ }
  if(f.c==="acabou"){u=100;d=55;
   p=`<b>Travado há ${f.trava} dias e sem motivo registrado.</b> O teste acabou e ninguém falou com essa pessoa. Enquanto o motivo não for escrito, ela conta como <b>lead sem contato</b> nas suas métricas.`;}
  else if(f.c==="renova"){const k=dias(f.renova);u=k<=3?100:95;d=95;
-  p=`Renova em <b>${k} dia${k===1?"":"s"}</b> e paga <b>${brl(f.pago)}</b> por mês. Avisar antes custa uma mensagem; recuperar depois falha em 88% dos casos.`;}
+  p=`Renova em <b>${k} dia${k===1?"":"s"}</b> e paga <b>${brl(f.pago)}</b> por ${f.anual?"ano":"mês"}. Avisar antes custa uma mensagem; recuperar depois falha em 88% dos casos.`;}
  else if(f.e==="perdido"&&f.atrasado){u=95;d=85;
   p=`<b>Pagamento atrasado, não cancelou.</b> A renovação de <b>${brl(f.pago)}</b> no Pix não foi paga e ele ainda está com acesso por poucos dias. É lembrar de pagar o Pix — não é resgate.`;}
  else if(f.e==="perdido"){u=f.d<=7?85:f.d<=15?50:22;d=80;
@@ -472,6 +512,7 @@ async function gravarEstado(f,patch){
   const {data,error}=await sb.rpc("crm_estado_salvar",{p_cartao:f.cartaoId,p_patch:patch});
   if(error) throw error;
   if(data) EST[f.cartaoId]=normEst(data);
+  if(f.e==="resgate") void atualizarMetaResgate();
   return true;
  }catch(err){ PROBLEMAS.push("salvar no banco ("+f.n+"): "+(err.message||err)); mostrarProblemas(); return false; }
 }
@@ -598,14 +639,15 @@ async function moverUpgrade(f,destino,abrirDepois){
  f.c=destino; f.d=0; e.etapa=null; e.etapa_base=null;              // resposta na hora
  Object.assign(f,avaliar(f));
  QTD={}; for(const x of FICHAS){ const q=x.e+"/"+etapaDe(x); QTD[q]=(QTD[q]||0)+1; }
- toast(f.n.split(" ")[0]+" → "+((E.upgrade.cols.find(c=>c[0]===destino)||[0,destino])[1]));
+ toast(f.n.split(" ")[0]+" → "+((E[f.e].cols.find(c=>c[0]===destino)||[0,destino])[1]));
  render(); if(abrirDepois) abrir(f.id);
- const {error}=await sb.rpc("crm_mover",{p_cartao:f.cartaoId,p_etapa:destino,p_status:UPGRADE_STATUS[destino]||"aberto"});
+ const {error}=await sb.rpc("crm_mover",{p_cartao:f.cartaoId,p_etapa:destino,p_status:(MOVIDAS[f.e]||MOVIDAS.upgrade).status[destino]||"aberto"});
  if(error){ Object.assign(f,{c:antes.c,d:antes.d}); e.etapa=antes.etapa; e.etapa_base=antes.base;
-   PROBLEMAS.push("mover no banco ("+f.n+"): "+error.message); mostrarProblemas(); render(); }
+   PROBLEMAS.push("mover no banco ("+f.n+"): "+error.message); mostrarProblemas(); render(); return; }
+ if(f.e==="resgate") void atualizarMetaResgate();
 }
 function mover(f,destino){
- if(f.e==="upgrade"&&E.upgrade.cols.some(c=>c[0]===destino)){ void moverUpgrade(f,destino,true); return; }
+ if(ehMovida(f.e)&&E[f.e].cols.some(c=>c[0]===destino)){ void moverUpgrade(f,destino,true); return; }
  // Trial > Assinou entra sozinho em Pagantes
  if(f.e==="trial"&&destino==="assinou"){
    void gravarEstado(f,{esteira:"pagante",etapa:"novo",etapa_base:f.c}); f.e="pagante";
@@ -617,6 +659,70 @@ function mover(f,destino){
 }
 
 /* ===== VENDAS DE HOJE (Hotmart, ao vivo) ===== */
+/* Painel da meta do resgate: cada closer vê a dele; quem vê tudo (admin) vê todos, lado a lado. */
+function metaResgateHTML(){
+ const vazio='<div class="meta-resgate"></div>';
+ const M=META_RESGATE; if(!M||!(M.pessoas||[]).length) return vazio;
+ const pessoas=minhaVisao()?M.pessoas.filter(p=>p.user_id===EU):M.pessoas;
+ if(!pessoas.length) return vazio;
+ const hoje=String(M.hoje), dd=d=>String(d).slice(8,10)+"/"+String(d).slice(5,7);
+ const diaN=Math.min(M.dias,Math.max(0,Math.round((new Date(hoje)-new Date(String(M.inicio)))/864e5)+1));
+ const card=p=>{
+  const dias=p.por_dia||[], hj=(dias.find(x=>String(x.d)===hoje)||{n:0}).n;
+  const passados=dias.filter(x=>String(x.d)<=hoje), feito=passados.reduce((s,x)=>s+(+x.n||0),0);
+  const alvo=p.meta*passados.length, bateu=passados.filter(x=>String(x.d)<hoje&&x.n>=p.meta).length;
+  const maxN=Math.max(p.meta,...dias.map(x=>+x.n||0));
+  return `<div class="stat" style="min-width:250px;flex:1">
+   <div class="k">${esc(p.nome||"—")} · meta ${p.meta} leads/dia</div>
+   <div class="v num">${hj} <span style="font-size:14px;color:var(--dim)">/ ${p.meta} hoje</span></div>
+   <div class="meter"><i style="width:${Math.min(100,hj/p.meta*100)}%;background:var(--${hj>=p.meta?"c2":"warn"})"></i></div>
+   <div class="s">${hj>=p.meta?"Meta de hoje batida.":`Faltam ${p.meta-hj} leads hoje`} · campanha ${feito}/${alvo||p.meta}${bateu?` · bateu ${bateu} dia${bateu===1?"":"s"}`:""}</div>
+   <div style="display:flex;gap:3px;align-items:flex-end;height:44px;margin-top:9px" role="img" aria-label="Leads chamados por dia da campanha">
+    ${dias.map(x=>{const d=String(x.d), fut=d>hoje, n=+x.n||0;
+      return `<span title="${dd(d)}: ${fut?"ainda não chegou":n+" de "+p.meta}" style="flex:1;border-radius:3px 3px 0 0;min-height:3px;height:${fut?3:Math.max(3,n/maxN*100)}%;background:${fut?"var(--line)":n>=p.meta?"var(--c2)":d===hoje?"var(--c1)":"var(--warn)"}"></span>`;}).join("")}
+   </div>
+   <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--faint);margin-top:3px"><span>${dd(M.inicio)}</span><span>${dd((dias[dias.length-1]||{}).d||M.inicio)}</span></div>
+   <div class="s" style="margin-top:6px">${p.abertos} em contato · ${p.assinaram} assinaram · ${p.leads} na lista</div></div>`;};
+ return `<div class="meta-resgate"><h2 class="sec">Meta · Trial que não assinou <span style="font-weight:500;color:var(--dim);font-size:13px">dia ${diaN} de ${M.dias}</span></h2>
+  <div class="strip" style="flex-wrap:wrap">${pessoas.map(card).join("")}</div>
+  <p class="nota" style="margin:4px 0 14px">Conta 1 lead por dia quando você move a ficha de coluna ou marca uma atividade/nota nela. Quem assina sozinho não conta.</p></div>`;
+}
+/* Métricas (Rick, 16/11): a meta do resgate dia a dia, uma coluna por closer. */
+function metaResgateTabelaHTML(){
+ const M=META_RESGATE; if(!M||!(M.pessoas||[]).length) return "";
+ const pessoas=minhaVisao()?M.pessoas.filter(p=>p.user_id===EU):M.pessoas;
+ if(!pessoas.length) return "";
+ const hoje=String(M.hoje), dd=d=>String(d).slice(8,10)+"/"+String(d).slice(5,7);
+ const datas=(pessoas[0].por_dia||[]).map(x=>String(x.d));
+ const nDe=(p,d)=>+((p.por_dia||[]).find(x=>String(x.d)===d)||{n:0}).n||0;
+ const cel=(p,d)=>{ if(d>hoje) return `<td style="padding:6px 8px;text-align:right;color:var(--faint)">—</td>`;
+   const n=nDe(p,d), cor=n>=p.meta?"c2":d===hoje?"c1":"warn";
+   return `<td style="padding:6px 8px;text-align:right"><b class="num" style="color:var(--${cor})">${n}</b><span style="color:var(--faint)"> / ${p.meta}</span></td>`; };
+ const tot=p=>{ const ds=datas.filter(d=>d<=hoje), feito=ds.reduce((s,d)=>s+nDe(p,d),0), alvo=p.meta*ds.length;
+   const bateu=ds.filter(d=>d<hoje&&nDe(p,d)>=p.meta).length, pct=alvo?Math.round(feito/alvo*100):0;
+   return {feito,alvo,bateu,pct,media:ds.length?Math.round(feito/ds.length):0}; };
+ return `<h2 class="sec">Meta por closer · Trial que não assinou</h2>
+ <div class="box pad" style="overflow-x:auto">
+  <table style="width:100%;border-collapse:collapse;font-size:13px">
+   <thead><tr><th style="text-align:left;padding:6px 8px;color:var(--dim);font-weight:600">Dia</th>
+    ${pessoas.map(p=>`<th style="text-align:right;padding:6px 8px;color:var(--dim);font-weight:600">${esc(p.nome)} <span style="font-weight:500">· meta ${p.meta}</span></th>`).join("")}</tr></thead>
+   <tbody>${datas.map((d,i)=>`<tr style="border-top:1px solid var(--line)${d===hoje?";background:var(--line)":""}"><td style="padding:6px 8px">Dia ${i+1} · ${dd(d)}${d===hoje?" <b>(hoje)</b>":""}</td>${pessoas.map(p=>cel(p,d)).join("")}</tr>`).join("")}</tbody>
+   <tfoot>${[["Total até hoje",t=>`<b class="num">${t.feito}</b><span style="color:var(--faint)"> / ${t.alvo}</span>`],
+             ["% da meta",t=>`<b class="num" style="color:var(--${t.pct>=100?"c2":"warn"})">${t.pct}%</b>`],
+             ["Média por dia",t=>`<b class="num">${t.media}</b>`],
+             ["Dias que bateu",t=>`<b class="num">${t.bateu}</b>`]].map(([rot,f])=>
+     `<tr style="border-top:1px solid var(--line)"><td style="padding:6px 8px;color:var(--dim)">${rot}</td>${pessoas.map(p=>`<td style="padding:6px 8px;text-align:right">${f(tot(p))}</td>`).join("")}</tr>`).join("")}
+    <tr style="border-top:1px solid var(--line)"><td style="padding:6px 8px;color:var(--dim)">Resultado</td>${pessoas.map(p=>`<td style="padding:6px 8px;text-align:right">${p.abertos} em contato · <b style="color:var(--c2)">${p.assinaram} assinaram</b></td>`).join("")}</tr></tfoot>
+  </table>
+  <p class="nota" style="margin:10px 0 0">Conta 1 lead por dia quando o closer move a ficha de coluna ou marca uma atividade/nota nela. Quem assina sozinho não conta. A meta não muda com o período escolhido acima: vale os ${M.dias} dias da campanha (${dd(M.inicio)} a ${dd(datas[datas.length-1]||M.inicio)}).</p>
+ </div>`;
+}
+/* atualiza só o painel (sem redesenhar a tela: não atrapalha quem está digitando uma nota) */
+async function atualizarMetaResgate(){
+ const m=await chamar("crm_resgate_metas"); if(!m) return;
+ META_RESGATE=m;
+ document.querySelectorAll(".meta-resgate").forEach(el=>{ el.outerHTML=metaResgateHTML(); });
+}
 function vendasHojeHTML(){
  const v=VENDAS; if(!v) return "";
  const tot=(+v.novas||0)+(+v.renov||0), o=v.ontem||{}, totO=(+o.novas||0)+(+o.renov||0);
@@ -634,6 +740,23 @@ function vendasHojeHTML(){
    :`<p class="nota" style="margin:8px 0 0">Nenhuma venda aprovada ainda hoje.</p>`}
  </div>`;
 }
+/* 05/11 (Rick): "Renova esta semana" opens who renews, with the day, the value and the phone — one tap to call. */
+function listaRenovamHTML(lista){
+ const ord=[...lista].sort((a,b)=>dias(a.renova)-dias(b.renova));
+ if(!ord.length) return `<div class="box pad" id="lista-renovam" style="margin-top:9px"><p class="nota" style="margin:0">Ninguém renova nos próximos 7 dias.</p></div>`;
+ return `<div class="box" id="lista-renovam" style="margin-top:9px">
+  ${ord.map(f=>{const k=dias(f.renova);const quando=k<0?`venceu há ${-k} dia${k===-1?"":"s"}`:k===0?"vence hoje":k===1?"vence amanhã":`em ${k} dias`;
+   const msg=`Fala ${f.n.split(" ")[0]}! Passando pra avisar que a sua Vant renova ${k===0?"hoje":k===1?"amanhã":"dia "+String(f.renova).slice(8,10)+"/"+String(f.renova).slice(5,7)}. Qualquer dúvida é só me chamar aqui. 🤝`;
+   return `<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)">
+    <button class="pill" data-painel="${f.id}" style="flex:1;min-width:0;text-align:left;display:flex;flex-direction:column;gap:2px;border:0;background:transparent;padding:0;cursor:pointer">
+     <span style="font-weight:700;color:var(--fg)">${esc(f.n)}</span>
+     <span class="num" style="font-size:11.5px;color:${k<=1?"var(--warn)":"var(--dim)"}">${quando}${f.renova?" · "+esc(String(f.renova).slice(8,10)+"/"+String(f.renova).slice(5,7)):""}${f.pago?" · "+brl(f.pago):""}</span>
+    </button>
+    ${f.tel?`<a class="pill" href="${linkZap(f,msg)}" target="_blank" rel="noopener" style="color:var(--c2);border-color:var(--c2);text-decoration:none;white-space:nowrap">${esc(zapFmt(f.tel))} ↗</a>`:`<span class="pill" style="white-space:nowrap">sem WhatsApp</span>`}
+   </div>`;}).join("")}
+  <p class="nota" style="margin:8px 14px 10px">O botão abre o seu WhatsApp já com o aviso da renovação. Toque no nome pra abrir a ficha.</p>
+ </div>`;
+}
 /* ===== TELA HOJE ===== */
 function renderHoje(){
  const q=fila(),f=atual();
@@ -644,7 +767,7 @@ function renderHoje(){
  const msgs=mensagensDoDia();
   const vend=VENDAS?((+VENDAS.novas||0)+(+VENDAS.renov||0)):0;
 
- let h=vendasHojeHTML();
+ let h=vendasHojeHTML()+metaResgateHTML();
  h+=ehDono()? `<div class="grana">
   <div class="lbl">Faturamento total da Vant</div>
   <div class="big num">${brl(GRANA.total)}</div>
@@ -676,11 +799,12 @@ function renderHoje(){
   <div class="stat"><div class="k">Vendas hoje</div><div class="v num">${vend} / ${META.vendas}</div>
    <div class="meter"><i style="width:${Math.min(100,vend/META.vendas*100)}%"></i></div>
    <div class="s">${VENDAS?`${VENDAS.novas} nova${VENDAS.novas===1?"":"s"} · ${VENDAS.renov} renovaç${VENDAS.renov===1?"ão":"ões"} (Hotmart)`:"aprovadas na Hotmart"}</div></div>
-  <div class="stat" style="border-color:var(--warn)"><div class="k" style="color:var(--warn)">Renova esta semana</div>
-   <div class="v num" style="color:var(--warn)">${brl(renovam)}</div><div class="s">${queRenovam.length} cliente${queRenovam.length===1?"":"s"} · avise antes</div></div>
+  <button class="stat" id="ver-renovam" style="border-color:var(--warn);text-align:left;cursor:pointer;font:inherit;color:inherit;background:inherit" aria-expanded="${S.verRenovam?"true":"false"}" aria-controls="lista-renovam"><div class="k" style="color:var(--warn)">Renova esta semana</div>
+   <div class="v num" style="color:var(--warn)">${brl(renovam)}</div><div class="s">${queRenovam.length} cliente${queRenovam.length===1?"":"s"} · ${S.verRenovam?"toque pra esconder":"toque pra ver quem"}</div></button>
   <div class="stat" style="border-color:var(--bad)"><div class="k" style="color:var(--bad)">Sem contato</div>
    <div class="v num" style="color:var(--bad)">${travados}</div><div class="s">travados por falta de atividade</div></div>
  </div>
+ ${S.verRenovam?listaRenovamHTML(queRenovam):""}
  <div class="box pad" style="margin-top:9px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
   <span style="font-size:22px">💬</span>
   <div style="flex:1;min-width:180px">
@@ -798,7 +922,7 @@ function sinaisHTML(f){
  if(f.vendas!==undefined) sins.push({k:"Vendas no app",v:f.vendas,q:f.vendas>=10});
  if(f.faturou!==undefined) sins.push({k:"Faturou testando",v:brl(f.faturou),q:f.faturou>=100});
  if(kFim!==null) sins.push({k:"Teste acaba",v:kFim<=0?"hoje":kFim+"d",q:kFim<=1});
- if(f.pago) sins.push({k:"Paga por mês",v:brl(f.pago),q:false});
+ if(f.pago) sins.push({k:f.anual?"Paga por ano":"Paga por mês",v:brl(f.pago),q:false});
  if(f.atrasado) sins.push({k:"Renovação",v:"atrasada",q:true});
  else if(f.renova) sins.push({k:"Renova em",v:dias(f.renova)+"d",q:dias(f.renova)<=3});
  sins.push({k:"Mensagens",v:conv.length||"—",q:false});
@@ -885,6 +1009,8 @@ function ligarHoje(f){
  const bt=document.getElementById("ir-travados");
  if(bt)bt.onclick=()=>{const q=fila(),i=q.findIndex(x=>etapaDe(x)==="acabou");
   if(i>=0){S.pos=i;salvar();renderHoje();window.scrollTo({top:0,behavior:"smooth"});}};
+ const vr=document.getElementById("ver-renovam");
+ if(vr)vr.onclick=()=>{S.verRenovam=!S.verRenovam;renderHoje();};
  document.querySelectorAll("[data-painel]").forEach(b=>b.onclick=()=>abrir(+b.dataset.painel));
  document.querySelectorAll("[data-venda]").forEach(b=>b.onclick=()=>abrir(+b.dataset.venda,"conversa"));
  if(!f)return;
@@ -917,7 +1043,7 @@ function alertas(){
    ds:`Depois disso ele vira mais um dos 298 que testaram e ninguém procurou.`});
   if(et==="renova"&&dias(f.renova)<=3) A.push({p:2,ic:"💳",cor:"warn",f,
    tt:`${f.n} renova em ${dias(f.renova)} dias`,
-   ds:`${brl(f.pago)} por mês. Se o cartão falhar sem aviso, vira inadimplente — e 85% de quem atrasa não volta.`});
+   ds:`${brl(f.pago)} por ${f.anual?"ano":"mês"}. Se o cartão falhar sem aviso, vira inadimplente — e 85% de quem atrasa não volta.`});
   if(travaDe(f)>=1) A.push({p:2,ic:"🔒",cor:"warn",f,
    tt:`${f.n} travado há ${travaDe(f)} dia${travaDe(f)===1?"":"s"}`,
    ds:`A atividade da etapa não foi feita, então a ficha não avançou. Ele está parado esperando você.`});
@@ -983,12 +1109,12 @@ function renderEsteiras(){
  Para mudar de lugar, <b>pegue a ficha e solte em qualquer coluna</b>, até de outra esteira (no celular: segure a ficha meio segundo e arraste).
  No celular, arraste as colunas para o lado.</p>${filtroDonos()}`;
  // a campanha de Upgrade Pro vem primeiro (é o foco do comercial agora)
- for(const [k,def] of Object.entries(E).filter(([k])=>esteiraVisivel(k)).sort(([a],[b])=>(b==="upgrade")-(a==="upgrade"))){
+ for(const [k,def] of Object.entries(E).filter(([k])=>esteiraVisivel(k)).sort(([a],[b])=>((b==="upgrade")*2+(b==="resgate"))-((a==="upgrade")*2+(a==="resgate")))){
   const total=def.cols.reduce((s,[c])=>s+(QTD[k+"/"+c]||0),0);
   h+=`<div class="box" style="margin-bottom:14px">
    <div class="est-head"><span class="dot" style="background:var(--${def.cor});width:9px;height:9px"></span>
     <h3>${def.nome}</h3><span class="c num">${total} fichas</span>
-    <p style="width:100%;margin:2px 0 0;font-size:11.5px;color:var(--dim)">${def.desc}</p>${k==="upgrade"?resumoUpgrade():""}</div>
+    <p style="width:100%;margin:2px 0 0;font-size:11.5px;color:var(--dim)">${def.desc}</p>${k==="upgrade"?resumoUpgrade():k==="resgate"?resumoResgate()+metaResgateHTML():""}</div>
    <div class="cols" style="--n:${def.cols.length}">
    ${def.cols.map(([c,titulo])=>{
      const qtd=QTD[k+"/"+c]||0,morto=(c==="acabou");
@@ -1001,8 +1127,8 @@ function renderEsteiras(){
         const semMotivo=etapaDe(x)==="acabou"&&!notaDe(x,0).trim();
         return `<button class="chip${morto?" morto":""}" style="border-left-color:var(--${morto?"bad":def.cor})" data-painel="${x.id}" data-arrasta="${x.id}">
          <div class="nm-l"><span class="nm">${esc(x.n)}</span>${etiquetaDono(x)}</div>
-         <div class="sb${travaDe(x)||semMotivo||(k==="upgrade"&&x.d>=1&&!["renovou","nao_renovou"].includes(c))?" bad":""}">${semMotivo?"sem motivo · conta como sem contato"
-           :travaDe(x)?`travado ${travaDe(x)}d`:`${Math.round(x.d)}d nessa coluna`}${k==="upgrade"?upgradeInfo(x):""}</div>${descDe(x)?`<div class="ds">${esc(descDe(x))}</div>`:""}</button>`;}).join("")}
+         <div class="sb${travaDe(x)||semMotivo||(ehMovida(k)&&x.d>=1&&!MOVIDAS[k].fim.includes(c))?" bad":""}">${semMotivo?"sem motivo · conta como sem contato"
+           :travaDe(x)?`travado ${travaDe(x)}d`:`${Math.round(x.d)}d nessa coluna`}${k==="upgrade"?upgradeInfo(x):k==="resgate"?resgateInfo(x):""}</div>${descDe(x)?`<div class="ds">${esc(descDe(x))}</div>`:""}</button>`;}).join("")}
       </div>
       ${am.length===0?`<div class="mais">${espera?`${espera} em espera · já falou, volta sozinha`:"vazia"}</div>`:""}</div>`;}).join("")}
    </div></div>`;}
@@ -1037,8 +1163,8 @@ const ARRASTO={f:null,el:null,fantasma:null,alvo:null,acabou:false,t:null,x0:0,y
 function moverArrastando(f,k,c){
  const destino=E[k]?.cols.find(x=>x[0]===c); if(!destino) return;
  if(f.e===k&&etapaDe(f)===c) return;
- if(k==="upgrade"||f.e==="upgrade"){
-   if(k!==f.e){ toast("A esteira de Upgrade Pro não troca com as outras."); return; }
+ if(ehMovida(k)||ehMovida(f.e)){
+   if(k!==f.e){ toast(`A esteira ${E[ehMovida(f.e)?f.e:k].nome} não troca com as outras.`); return; }
    void moverUpgrade(f,c,false); return;
  }
  if(k==="trial"&&c==="assinou"){            // mesma regra do botão: Assinou entra sozinho em Pagantes
@@ -1139,6 +1265,26 @@ function upgradeInfo(x){
  const tempo=t.dias!=null?`<b style="color:var(--ink)">${t.dias}d na Vant</b>${t.mensalidades?` · ${t.mensalidades}ª mens.`:""}<br>`:"";
  return `<br>${tempo}${mes>0?`faz ${brl(Math.round(mes)).replace(/,00$/,"")}/mês`:"sem venda no mês"}${origem?` · ${esc(origem)}`:""}`;
 }
+function resgateInfo(x){
+ const origem=x.parceiro||(x.ref&&x.ref!=="—"?x.ref:"");
+ const fim=x.fim?`teste acabou ${String(x.fim).slice(8,10)}/${String(x.fim).slice(5,7)}`:"";
+ return fim||origem?`<br>${esc(fim)}${fim&&origem?" · ":""}${origem?esc(origem):""}`:"";
+}
+function resumoResgate(){
+ const t=FICHAS.filter(f=>f.e==="resgate");
+ const col=c=>t.filter(f=>etapaDe(f)===c).length;
+ const abertos=t.filter(f=>!MOVIDAS.resgate.fim.includes(etapaDe(f)));
+ const parados=abertos.filter(f=>f.d>=1).length;
+ const fez=col("assinou");
+ return `<div class="est-resumo">
+  <span><b>${t.length}</b> na lista</span>
+  <span>em contato: <b>${abertos.length}</b></span>
+  <span>assinaram: <b>${fez}</b> (${t.length?Math.round(fez/t.length*100):0}%)</span>
+  <span>não assinaram: <b>${col("nao_assinou")}</b></span>
+  <span>na dúvida: <b>${col("duvida")}</b></span>
+  <span${parados?' style="border-color:var(--warn);color:var(--warn)"':""}>parados +1 dia: <b>${parados}</b></span>
+ </div>`;
+}
 function resumoUpgrade(){
  const t=FICHAS.filter(f=>f.e==="upgrade");
  const col=c=>t.filter(f=>etapaDe(f)===c).length;
@@ -1237,7 +1383,7 @@ function abrir(id,foco){
     ${f.email?`<div class="kv"><span class="k">E-mail</span><span class="v">${esc(f.email)}</span></div>`:""}
     ${f.cidade?`<div class="kv"><span class="k">Cidade</span><span class="v">${esc(f.cidade)}</span></div>`:""}
     ${f.entrou?`<div class="kv"><span class="k">Entrou em</span><span class="v">${dbr(f.entrou)}</span></div>`:""}
-    ${f.pago?`<div class="kv"><span class="k">Paga por mês</span><span class="v">${brl(f.pago)}</span></div>`:""}
+    ${f.pago?`<div class="kv"><span class="k">${f.anual?"Paga por ano":"Paga por mês"}</span><span class="v">${brl(f.pago)}</span></div>`:""}
     ${f.atrasado?`<div class="kv"><span class="k">Renovação</span><span class="v" style="color:var(--bad)">não pagou o Pix${f.renova?" · Hotmart tenta de novo "+dbr(f.renova):""}</span></div>`
       :f.renova?`<div class="kv"><span class="k">Renova em</span><span class="v">${dbr(f.renova)} · ${dias(f.renova)}d</span></div>`:""}
     ${f.fim?`<div class="kv"><span class="k">Teste acaba em</span><span class="v">${dbr(f.fim)} · ${dias(f.fim)}d</span></div>`:""}
@@ -1248,7 +1394,7 @@ function abrir(id,foco){
     <div class="kv"><span class="k">Situação</span><span class="v">${esc(f.hot.situacao||"—")}</span></div>
     ${f.hot.plano?`<div class="kv"><span class="k">Plano</span><span class="v">${esc(f.hot.plano)}</span></div>`:""}
     ${f.hot.valor?`<div class="kv"><span class="k">Valor</span><span class="v">${brl(f.hot.valor)}</span></div>`:""}
-    ${f.hot.recorrencia?`<div class="kv"><span class="k">Cobranças já feitas</span><span class="v num">${f.hot.recorrencia}</span></div>`:""}
+    ${f.hot.recorrencia&&assinaturaDePe(f.hot)?`<div class="kv"><span class="k">Cobranças já feitas</span><span class="v num">${f.hot.recorrencia}</span></div>`:""}
     ${f.hot.assinou_em?`<div class="kv"><span class="k">Assinou em</span><span class="v">${esc(f.hot.assinou_em)}</span></div>`:""}
     ${f.hot.cobra_em?`<div class="kv"><span class="k">Próxima cobrança</span><span class="v">${esc(f.hot.cobra_em)}${f.hot.dias_pra_cobrar!=null?" · "+f.hot.dias_pra_cobrar+"d":""}</span></div>`:""}
     ${f.hot.pagamento?`<div class="kv"><span class="k">Forma de pagamento</span><span class="v">${esc(f.hot.pagamento)}</span></div>`:""}
@@ -1263,7 +1409,7 @@ function abrir(id,foco){
     <p class="nota" style="margin:11px 0 0"><b>Mover para:</b></p>
     <div class="mover">${cols.filter(([c])=>c!==et).map(([c,t])=>{
       const frente=cols.findIndex(x=>x[0]===c)>idx;
-      const trava=frente&&!pronto&&f.e!=="upgrade";   // no upgrade o comercial move pela conversa
+      const trava=frente&&!pronto&&!ehMovida(f.e);   // no upgrade o comercial move pela conversa
       return `<button class="mv" data-mover="${c}" ${trava?"disabled":""} title="${trava?"Faça as atividades desta etapa antes de avançar":"Mover para "+t}">${trava?"🔒 ":""}${esc(t)}</button>`;}).join("")}</div>
     ${!pronto?`<p class="nota">Só dá pra <b>avançar</b> depois que as atividades desta etapa estiverem feitas. Voltar é sempre liberado.</p>`:""}
    </div>
@@ -1462,6 +1608,7 @@ function renderMetricas(){
  document.getElementById("p-metricas").innerHTML=`
  ${periodoHTML()}
  ${relatorioHTML()}
+ ${metaResgateHTML()}${metaResgateTabelaHTML()}
  <h2 class="sec">Os números do Yan · clique em qualquer um para ver quem são</h2>
  <div class="taxas">${cards.map((t,i)=>`<button class="taxa" data-card="${i}">
    <span class="ver">ver lista ↗</span>
@@ -1820,9 +1967,103 @@ function renderParceiros(){
  el.innerHTML=kitHTML(); ligarKit(el); ligarCopiar(el);
 }
 /* aba Afiliados (09/10): antes ficava escondida no fim de Parceiros e só pro dono */
+/* VANT Indica (30/11/2026): a segunda visão da aba, em crm-indica.js (indicadores, saques, alertas, kit) */
+let AFIL_VISAO="antigos";
 function renderAfiliados(){
  const el=document.getElementById("p-afiliados"); if(!el)return;
- el.innerHTML=afiliadosHTML(); ligarAfiliados(el); ligarCopiar(el);
+ const troca=`<div style="display:flex;gap:6px;margin-bottom:10px"><button class="btn ${AFIL_VISAO==="antigos"?"win":"ghost"}" data-afil-visao="antigos">Afiliados e influenciadores</button><button class="btn ${AFIL_VISAO==="indica"?"win":"ghost"}" data-afil-visao="indica">VANT Indica</button></div>`;
+ if(AFIL_VISAO==="indica" && window.CRMIndica){
+  el.innerHTML=troca+'<div id="p-indica"></div>';
+  window.CRMIndica.render(el.querySelector("#p-indica"),{sb,toast,esc,brl});
+ } else {
+  el.innerHTML=troca+afiliadosHTML(); ligarAfiliados(el); ligarCopiar(el);
+ }
+ el.querySelectorAll("[data-afil-visao]").forEach(b=>b.addEventListener("click",()=>{AFIL_VISAO=b.dataset.afilVisao; renderAfiliados();}));
+}
+
+
+/* ===== TELA COMISSÕES · time comercial (03/11/2026, Rick) =====
+   "Ver as vendas do nosso time comercial e já saber quanto vamos pagar pra cada um".
+   A conta mora no banco (crm_equipe_comissoes): 1ª cobrança paga depois que o vendedor
+   assumiu o cartão (não renovação), valor líquido, 30% lead próprio / código de sócio,
+   10% lead de influenciador. Paga todo dia 10 o mês anterior. Vendedor vê só o dele. */
+let MES_EQ=mesAtual(), EQ=[];
+async function recarregarEquipe(){ EQ=(await chamar("crm_equipe_comissoes",{p_mes:MES_EQ}))||[]; mostrarProblemas(); renderComissoes(); }
+const dataBR=iso=>{const [a,m,d]=String(iso||"").split("-");return d&&m?d+"/"+m:"";};
+function comissoesHTML(){
+ const mes=esc(mesNome(MES_EQ)), dono=ehDono();
+ const soma=k=>EQ.reduce((a,p)=>a+(+p[k]||0),0);
+ const pagarEm=EQ[0]?.pagar_em||"";
+ const totCom=soma("comissao"), totPago=soma("pago"), totFalta=Math.max(0,totCom-totPago);
+ const origem=r=>!r?"lead próprio":esc(r);
+ const stPill=it=>it.status==="cancelada"?`<span class="pill bad">reembolsada</span>`
+   :it.status==="sem_pagamento"?`<span class="pill">fechou · ainda não pagou</span>`:"";
+ const linha=p=>{
+  const falta=Math.max(0,(+p.comissao||0)-(+p.pago||0)), itens=p.itens||[];
+  const ini=String(p.nome||"?").trim().charAt(0).toUpperCase();
+  return `<div class="afil" data-eq="${esc(p.user_id)}">
+   <div class="afil-h" style="display:flex;align-items:center;gap:10px">
+    <span class="eq-av">${/^https:\/\//.test(p.avatar||"")?`<img src="${esc(p.avatar)}" alt="">`:esc(ini)}</span>
+    <b>${esc(String(p.nome).split(/\s+/).slice(0,2).join(" "))}</b>
+    <span class="pill">${p.vendas} venda${+p.vendas===1?"":"s"} em ${mes}</span>
+    <span class="pill" style="margin-left:auto;${falta>0.009?"color:var(--warn);border-color:var(--warn)":""}">${falta>0.009?"a pagar "+brl(falta)+" · "+dataBR(p.pagar_em):(+p.comissao>0?"pago":"sem comissão")}</span>
+   </div>
+   <div class="afil-g" style="grid-template-columns:repeat(3,1fr)">
+    <div class="afil-n"><span>Comissão · ${mes}</span><b class="num" style="color:var(--c1)">${brl(p.comissao)}</b><i>paga em ${dataBR(p.pagar_em)}</i></div>
+    <div class="afil-n"><span>Vendido (líquido)</span><b class="num">${brl(p.liquido)}</b><i>1ª cobrança de cada cliente</i></div>
+    <div class="afil-n"><span>Já pago</span><b class="num">${brl(p.pago)}</b><i>${(p.pagamentos||[]).map(g=>esc(g.em)+" · "+brl(g.valor)).join(" · ")||"nenhum pagamento"}</i></div>
+   </div>
+   ${itens.length?`<div style="overflow-x:auto;margin-top:10px"><table class="tabela eq-t">
+    <thead><tr><th>Cliente</th><th class="eq-x">Pagou</th><th>Origem</th><th class="n">Líquido</th><th class="n eq-x">%</th><th class="n">Comissão</th></tr></thead>
+    <tbody>${itens.map(it=>`<tr${it.status!=="valida"?' style="opacity:.6"':""}>
+     <td>${esc(String(it.cliente).split(/\s+/).slice(0,2).join(" "))} ${stPill(it)}</td>
+     <td class="eq-x">${esc(it.pago_em||"—")}</td><td>${origem(it.ref)}</td>
+     <td class="n">${it.liquido!=null?brl(it.liquido):"—"}</td><td class="n eq-x">${(+it.pct||0)}%</td>
+     <td class="n" style="font-weight:700;color:var(--c1)">${+it.comissao>0?brl(it.comissao):"—"}</td></tr>`).join("")}</tbody></table></div>`
+    :`<p class="nota" style="margin-top:8px">Nenhuma venda fechada em ${mes}.</p>`}
+   ${dono?`<div class="afil-f"><button class="btn ghost" data-eq-pagar style="padding:7px 11px;margin-left:auto">Registrar pagamento</button></div>
+   <div class="afil-pg" hidden>
+    <input class="txtarea" style="min-height:0" type="number" step="0.01" min="0.01" data-pg-valor value="${falta>0?falta.toFixed(2):""}" placeholder="Valor pago (R$)">
+    <input class="txtarea" style="min-height:0" data-pg-obs placeholder="Obs. / ID do Pix">
+    <button class="btn go" data-pg-ok>Confirmar ${mes}</button>
+    <button class="btn ghost" data-pg-nao>Cancelar</button>
+   </div>`:""}
+  </div>`;};
+ return `
+ <h2 class="sec">${dono?"Time comercial":"Sua comissão"} · ${mes}</h2>
+ <div class="box pad">
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+   <button class="btn ghost" id="eqMesAnt" style="padding:6px 10px">‹</button>
+   <b style="min-width:70px;text-align:center">${mes}</b>
+   <button class="btn ghost" id="eqMesProx" style="padding:6px 10px" ${MES_EQ>=mesAtual()?"disabled":""}>›</button>
+   ${dono&&EQ.length?`<span style="font-size:12px;color:var(--dim);margin-left:auto">${soma("vendas")} vendas · comissão <b>${brl(totCom)}</b> · paga <b>${brl(totPago)}</b> ·
+    <b style="color:var(--${totFalta>0.009?"warn":"c2"})">${totFalta>0.009?"a pagar "+brl(totFalta)+" em "+dataBR(pagarEm):"tudo pago"}</b></span>`:""}
+  </div>
+  ${EQ.length?EQ.map(linha).join(""):`<div class="vazio"><strong>Ninguém no time comercial ainda</strong>Quem estiver ativo na equipe do CRM aparece aqui.</div>`}
+  <p class="nota">Como é calculado: cada cliente que o vendedor fechou (cartão "ganho" com ele de responsável) conta pela
+  <b>1ª cobrança paga depois que ele assumiu</b> (renovação não conta), no <b>valor líquido</b> que caiu pra VANT.
+  <b>30%</b> quando o lead é dele ou veio de código de sócio (RICK5, MOHAMED34, ORBIS5); <b>10%</b> quando veio do link de um influenciador ou afiliado.
+  Reembolso ou chargeback zera a comissão sozinho (vale a próxima cobrança, se tiver). A venda entra no mês da cobrança e é <b>paga no dia 10 do mês seguinte</b>.</p>
+ </div>`;
+}
+function renderComissoes(){
+ const el=document.getElementById("p-comissoes"); if(!el)return;
+ el.innerHTML=comissoesHTML();
+ const a=document.getElementById("eqMesAnt"), p=document.getElementById("eqMesProx");
+ if(a) a.onclick=()=>{MES_EQ=mesMais(MES_EQ,-1); recarregarEquipe();};
+ if(p) p.onclick=()=>{MES_EQ=mesMais(MES_EQ,1); recarregarEquipe();};
+ el.querySelectorAll("[data-eq-pagar]").forEach(b=>b.onclick=()=>{const c=b.closest(".afil").querySelector(".afil-pg"); c.hidden=!c.hidden; if(!c.hidden) c.querySelector("[data-pg-valor]").focus();});
+ el.querySelectorAll("[data-pg-nao]").forEach(b=>b.onclick=()=>{b.closest(".afil-pg").hidden=true;});
+ el.querySelectorAll("[data-pg-ok]").forEach(b=>b.onclick=async()=>{
+  const box=b.closest(".afil"), uid=box.dataset.eq, v=+box.querySelector("[data-pg-valor]").value, obs=box.querySelector("[data-pg-obs]").value;
+  const nome=(EQ.find(x=>x.user_id===uid)||{}).nome||"vendedor";
+  if(!(v>0)){ toast("Informe o valor pago"); return; }
+  if(!confirm("Registrar pagamento de "+brl(v)+" para "+nome+" ("+mesNome(MES_EQ)+")?")) return;
+  b.disabled=true;
+  const {error}=await sb.rpc("crm_equipe_pagar",{p_user:uid,p_mes:MES_EQ,p_valor:v,p_obs:obs});
+  if(error){ toast(error.message); b.disabled=false; return; }
+  toast("Pagamento registrado"); await recarregarEquipe();
+ });
 }
 
 
@@ -1836,7 +2077,7 @@ function aplicarPapel(){
 }
 function aba(t){
  document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));
- ["hoje","alertas","esteiras","metricas","parceiros","afiliados","admin"].forEach(k=>{const el=document.getElementById("p-"+k); if(el) el.hidden=k!==t;});
+ ["hoje","alertas","esteiras","metricas","parceiros","afiliados","comissoes","admin"].forEach(k=>{const el=document.getElementById("p-"+k); if(el) el.hidden=k!==t;});
  if(t==="metricas"&&!PERIODO) carregarPeriodo();
 }
 document.querySelectorAll("[data-tab]").forEach(b=>{
@@ -1855,10 +2096,10 @@ async function depoisDoLogin(){
   document.getElementById("telaLogin").hidden=true;
   document.getElementById("app").hidden=false;
   document.getElementById("carregando").hidden=false;
-  await chamar("crm_sync_upgrade");   // assinantes novos entram no Dia 1 do Upgrade Pro
+  await Promise.all([chamar("crm_sync_upgrade"), chamar("crm_sync_resgate")]);   // Upgrade: assinantes novos no Dia 1 · Resgate: quem assinou vai pra Assinou
   try{ await carregarTudo(); ULTIMA_CARGA=Date.now(); }
   catch(e){ PROBLEMAS.push("carregamento: "+(e.message||e)); mostrarProblemas(); }
-  try{ aplicarPapel(); render(); renderParceiros(); renderAfiliados(); }
+  try{ aplicarPapel(); render(); renderParceiros(); renderAfiliados(); recarregarEquipe(); }
   catch(e){ PROBLEMAS.push("desenho da tela: "+(e.message||e)); mostrarProblemas(); }
   /* aba Admin: crm-admin.js + seções (crm-admin-*.js). Recebe o mesmo cliente logado. */
   if(ehDono() && window.CRMAdmin){
@@ -1932,7 +2173,7 @@ async function atualizar(silencioso){
   const cartaoAberto=drawerAberto?byId(+(document.getElementById("drawer").dataset.id||-1))?.cartaoId:null;
   if(!silencioso) document.getElementById("carregando").hidden=false;
   try{
-    if(!silencioso){ await Promise.all([chamar("crm_sync"), chamar("crm_sync_base"), chamar("crm_sync_upgrade")]); }
+    if(!silencioso){ await Promise.all([chamar("crm_sync"), chamar("crm_sync_base"), chamar("crm_sync_upgrade"), chamar("crm_sync_resgate")]); }
     await carregarTudo();
     // mantém a pessoa que estava na tela, mesmo que a ordem tenha mudado
     if(cartaoAtual){ const i=fila().findIndex(x=>x.cartaoId===cartaoAtual); if(i>=0){S.pos=i;salvar();} }

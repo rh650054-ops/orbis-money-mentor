@@ -1,6 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { diasDePro } from "./planos.ts";
 import { cancelarNaHotmart, padroesParaCancelar, type AssinaturaAtiva } from "./cancelar-padrao.ts";
+import { codigoDaAssinatura, fimDoPeriodo } from "./periodo.ts";
+import { codigo, linhaDoEvento, semContato } from "./log-seguro.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -53,13 +55,20 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
     }
 
     const payload = await req.json();
-    console.log("Hotmart event received:", JSON.stringify(payload).slice(0, 500));
 
     const event = payload.event || payload.data?.event;
     const buyerEmail = payload.data?.buyer?.email || payload.buyer?.email;
     const buyerDoc = payload.data?.buyer?.document || payload.buyer?.document;
     const purchaseId = payload.data?.purchase?.transaction || payload.purchase?.transaction || "";
-    const subscriptionId = payload.data?.subscription?.subscriber?.code || "";
+    // 04/11: cancellations carry the code in data.subscriber.code (32 of 57 were unidentified)
+    const subscriptionId = codigoDaAssinatura(payload);
+    // Logs carry technical identifiers only (26/11): never the buyer's name, e-mail, CPF or phone.
+    // The whole event stays in hotmart_eventos, found by the transaction.
+    const idsDoLog = {
+      evento: event, id: payload.id ?? payload.data?.id, transacao: purchaseId, assinatura: subscriptionId,
+      oferta: payload.data?.purchase?.offer?.code ?? payload.purchase?.offer?.code,
+    };
+    console.log("hotmart-webhook: event received", linhaDoEvento(idsDoLog));
 
     // ===== ORIGEM E DINHEIRO DA VENDA (23/08/2026) =====
     // A Hotmart manda quem indicou e quanto entrou — e a gente ignorava tudo isso.
@@ -103,10 +112,10 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
       .insert({ event_id: eventId, event_type: event, purchase_id: purchaseId });
     if (dupErr) {
       if ((dupErr as { code?: string }).code === "23505") {
-        console.log("hotmart-webhook: evento duplicado ignorado", eventId);
+        console.log("hotmart-webhook: evento duplicado ignorado", codigo(eventId, 200));
         return new Response(JSON.stringify({ status: "duplicate" }), { headers: corsHeaders });
       }
-      console.error("hotmart-webhook: dedup falhou (seguindo)", (dupErr as { message?: string }).message);
+      console.error("hotmart-webhook: dedup falhou (seguindo)", semContato((dupErr as { message?: string }).message));
     } else {
       eventoMarcado = eventId;
     }
@@ -138,10 +147,10 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
         p_email: buyerEmail ?? "",
         p_cpf: buyerCpf ?? "",
       });
-      if (achadoErr) console.error("orbis_achar_usuario erro:", achadoErr.message);
+      if (achadoErr) console.error("orbis_achar_usuario erro:", semContato(achadoErr.message));
       if (achado) userId = String(achado);
     } catch (e) {
-      console.error("orbis_achar_usuario exceção:", String(e).slice(0, 200));
+      console.error("orbis_achar_usuario exceção:", semContato(e, 200));
     }
 
     // FALLBACK PELO XCOD (13/10/2026): todo link de checkout do app leva xcod=<user id>.
@@ -187,7 +196,7 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
         payload,
       });
     } catch (e) {
-      console.error("hotmart_eventos: falhou ao registrar (seguindo)", String(e).slice(0, 200));
+      console.error("hotmart_eventos: falhou ao registrar (seguindo)", semContato(e, 200));
     }
 
     // CARIMBO DA ORIGEM: se a venda veio com cupom de parceiro e o perfil ainda não tem
@@ -208,7 +217,7 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
             .is("origem_ref", null);
         }
       } catch (e) {
-        console.error("carimbo de origem falhou (seguindo)", String(e).slice(0, 200));
+        console.error("carimbo de origem falhou (seguindo)", semContato(e, 200));
       }
     }
 
@@ -221,7 +230,7 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
     // em data.subscriber.code): se esse código é de um banco extra — e não da
     // assinatura principal — também cai aqui.
     const BANCO_EXTRA_OFFERS = new Set(["3nnrr1xn", "otgozkn9"]);
-    const assinanteCod = String(payload.data?.subscription?.subscriber?.code || payload.data?.subscriber?.code || "");
+    const assinanteCod = subscriptionId;
     const evBx = String(event || "").toUpperCase();
     let bxDono: string | null = null;
     let ehBancoExtra = BANCO_EXTRA_OFFERS.has(String(compra?.offer?.code ?? "").trim());
@@ -239,7 +248,7 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
       if (!dono) {
         // fica na caixa-preta (hotmart_eventos); NÃO vai pra unlinked_purchases,
         // senão o cadastro reivindicaria como se fosse a assinatura principal
-        console.error("banco extra: comprador não identificado — liberar à mão", buyerEmail);
+        console.error("banco extra: comprador não identificado — liberar à mão", linhaDoEvento(idsDoLog));
         return new Response(JSON.stringify({ status: "banco_extra_sem_dono" }), { headers: corsHeaders });
       }
       if (liga || desliga) {
@@ -263,7 +272,7 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
               .select("plan_status, billing_exempt").eq("user_id", dono).maybeSingle();
             const contaMorta = perfil && perfil.plan_status === "expired" && !perfil.billing_exempt && podeUsar !== true;
             if (contaMorta) {
-              console.error(`BANCO_EXTRA_EM_CONTA_EXPIRADA user=${dono} cpf=${buyerCpf ?? "?"} email=${buyerEmail ?? "?"} — provável cadastro duplicado; conferir no admin`);
+              console.error(`BANCO_EXTRA_EM_CONTA_EXPIRADA user=${dono} transacao=${codigo(purchaseId) ?? "?"} assinatura=${codigo(subscriptionId) ?? "?"} — provável cadastro duplicado; conferir no admin`);
               await supabase.from("unlinked_purchases").insert({
                 buyer_email: buyerEmail || null, buyer_cpf: buyerCpf || null,
                 hotmart_purchase_id: purchaseId, hotmart_subscription_id: subscriptionId,
@@ -272,7 +281,7 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
               });
             }
           } catch (e) {
-            console.error("checagem conta expirada falhou (seguindo)", String(e).slice(0, 200));
+            console.error("checagem conta expirada falhou (seguindo)", semContato(e, 200));
           }
         }
       }
@@ -306,10 +315,10 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
     const planoNome = String(payload.data?.subscription?.plan?.name ?? "");
     const proDays = diasDePro(offerCode, planoNome);
 
-    // Calculate period end (30 days from now as default for monthly)
+    // 04/11: fixed due day — the period ends on Hotmart's next charge date; access is blocked
+    // 3 days after it (grace) by expire_overdue_subscriptions. Before: now()+30 on every event.
     const now = new Date();
-    const periodEnd = new Date(now);
-    periodEnd.setDate(periodEnd.getDate() + (proDays ?? 30));
+    const periodEnd = fimDoPeriodo(compra?.date_next_charge, proDays ?? 30, now);
     const graceEnd = new Date(periodEnd);
     graceEnd.setDate(graceEnd.getDate() + 3);
 
@@ -321,28 +330,17 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
       eventNormalized.includes("PURCHASE_COMPLETE") ||
       eventNormalized.includes("SUBSCRIPTION_RENEWAL")
     ) {
-      // Activate subscription
-      exigir("subscriptions", await supabase
-        .from("subscriptions")
-        .upsert(
-          {
-            user_id: userId,
-            provider: "hotmart",
-            status: "active",
-            current_period_end: periodEnd.toISOString(),
-            grace_until: graceEnd.toISOString(),
-            hotmart_purchase_id: purchaseId,
-            hotmart_subscription_id: subscriptionId,
-            last_event_at: now.toISOString(),
-          },
-          { onConflict: "user_id" }
-        ));
-
-      // Update profile plan_status
-      exigir("profiles", await supabase
-        .from("profiles")
-        .update({ plan_status: "active", is_trial_active: false })
-        .eq("user_id", userId));
+      // 04/11: one function decides (subscription code + fixed due day). COMPLETE never revives a
+      // cancelled row, and another subscription's event never shortens access paid further ahead.
+      const { data: resAtivar, error: eAtivar } = await supabase.rpc("hotmart_acesso_aplicar", {
+        p_user: userId, p_acao: "ativar", p_sub: subscriptionId || null, p_purchase: purchaseId || null,
+        p_fim: periodEnd.toISOString(), p_complete: eventNormalized.includes("PURCHASE_COMPLETE"),
+      });
+      exigir("hotmart_acesso_aplicar", { error: eAtivar });
+      if (resAtivar === "complete_ignorado") {
+        console.log(`hotmart-webhook: COMPLETE ignored, subscription was cancelled (user ${userId})`);
+        return new Response(JSON.stringify({ status: "ok", acesso: resAtivar }), { headers: corsHeaders });
+      }
 
       if (proDays) {
         const { error: proErr } = await supabase.rpc("pro_conceder", {
@@ -362,7 +360,7 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
           if (r.cancelados.length) console.log(`hotmart-webhook: padrão cancelado no upgrade ${r.cancelados.join(",")} (user ${userId})`);
           if (r.naMao.length) console.warn(`hotmart-webhook: CANCELAR NA MÃO ${r.naMao.join(",")} (user ${userId}): ${r.motivo}`);
         } catch (e) {
-          console.warn("hotmart-webhook: cancelar padrão no upgrade falhou", e instanceof Error ? e.message : e);
+          console.warn("hotmart-webhook: cancelar padrão no upgrade falhou", semContato(e instanceof Error ? e.message : e));
         }
       }
 
@@ -371,20 +369,11 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
       eventNormalized.includes("PURCHASE_DELAYED") ||
       eventNormalized.includes("PURCHASE_PROTEST")
     ) {
-      // Past due
-      exigir("subscriptions", await supabase
-        .from("subscriptions")
-        .upsert(
-          {
-            user_id: userId,
-            provider: "hotmart",
-            status: "past_due",
-            hotmart_purchase_id: purchaseId,
-            hotmart_subscription_id: subscriptionId,
-            last_event_at: now.toISOString(),
-          },
-          { onConflict: "user_id" }
-        ));
+      // Past due: only the subscription that holds the access; the end stays (blocked on the 3rd day)
+      const { error: eAtr } = await supabase.rpc("hotmart_acesso_aplicar", {
+        p_user: userId, p_acao: "atrasar", p_sub: subscriptionId || null, p_purchase: purchaseId || null,
+      });
+      exigir("hotmart_acesso_aplicar", { error: eAtr });
 
       console.log(`Subscription past_due for user ${userId}`);
     } else if (
@@ -392,31 +381,23 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
       eventNormalized.includes("PURCHASE_REFUNDED") ||
       eventNormalized.includes("PURCHASE_CHARGEBACK")
     ) {
-      // Cancel immediately
-      exigir("subscriptions", await supabase
-        .from("subscriptions")
-        .upsert(
-          {
-            user_id: userId,
-            provider: "hotmart",
-            status: "canceled",
-            grace_until: now.toISOString(), // Block immediately
-            hotmart_purchase_id: purchaseId,
-            hotmart_subscription_id: subscriptionId,
-            last_event_at: now.toISOString(),
-          },
-          { onConflict: "user_id" }
-        ));
+      // Cancel: only the subscription that holds the access. Another live Hotmart subscription of the
+      // same person takes over instead of cutting access (an upgrader's old plan being cancelled).
+      const { data: resCanc, error: eCanc } = await supabase.rpc("hotmart_acesso_aplicar", {
+        p_user: userId, p_acao: "cancelar", p_sub: subscriptionId || null, p_purchase: purchaseId || null,
+      });
+      exigir("hotmart_acesso_aplicar", { error: eCanc });
 
-      exigir("profiles", await supabase
-        .from("profiles")
-        .update({ plan_status: "expired" })
-        .eq("user_id", userId));
-
-      if (proDays) {
+      // Pro goes away only when THIS subscription is the Pro one (offer code, or the code saved with the Pro).
+      // Cancellations come without the offer, so before the Pro was never revoked by them.
+      const rPro = await supabase.from("orbis_pro").select("assinante_codigo").eq("user_id", userId).maybeSingle();
+      const codigoPro = (rPro.data as { assinante_codigo?: string | null } | null)?.assinante_codigo ?? null;
+      const ehDoPro = (!!subscriptionId && codigoPro === subscriptionId) || (!!proDays && (!codigoPro || codigoPro === subscriptionId));
+      if (ehDoPro) {
         const { error: proErr } = await supabase.rpc("pro_revogar", { p_user: userId });
         exigir("pro_revogar", { error: proErr });
       }
+      console.log(`hotmart-webhook: cancel → ${String(resCanc)} (pro revogado: ${ehDoPro})`);
 
       console.log(`Subscription canceled for user ${userId}`);
     }
@@ -425,11 +406,11 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
       headers: corsHeaders,
     });
   } catch (error) {
-    console.error("Webhook error:", error instanceof Error ? error.message : String(error).slice(0, 300));
+    console.error("Webhook error:", semContato(error instanceof Error ? error.message : error));
     // Não concluiu: libera o evento pra Hotmart reenviar (senão o reenvio vira "duplicado").
     if (supabase && eventoMarcado) {
       const { error: libErr } = await supabase.from("processed_hotmart_events").delete().eq("event_id", eventoMarcado);
-      if (libErr) console.error(`hotmart-webhook: NÃO liberou o evento ${eventoMarcado} pra reenvio — reprocessar à mão`, libErr.message);
+      if (libErr) console.error(`hotmart-webhook: NÃO liberou o evento ${codigo(eventoMarcado, 200)} pra reenvio — reprocessar à mão`, semContato(libErr.message));
     }
     return new Response(JSON.stringify({ error: "Internal error" }), {
       status: 500,

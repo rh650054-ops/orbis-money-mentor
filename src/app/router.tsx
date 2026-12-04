@@ -1,4 +1,5 @@
 import { lazy, Suspense, type ComponentType } from "react";
+import { plataforma } from "@/shared/lib/platform";
 import { avisar } from "@/shared/lib/avisar";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { x1SoPontos } from "@/shared/lib/x1-loja";
@@ -10,7 +11,8 @@ import PaywallGate from "@/components/PaywallGate";
 import FeatureErrorBoundary from "@/shared/components/feature-error-boundary";
 import { AvisoNovoDominio } from "@/features/novo-dominio";
 import { BoasVindasGate } from "@/features/boas-vindas";
-import { AvisoCortesia, CortesiaTesteLojaGate } from "@/features/teste-loja";
+import { CaminhoAssinaturaSheet } from "@/features/renovacao";
+import { ConsentimentoIaGate } from "@/features/consentimento-ia";
 import OfflineGate from "@/components/OfflineGate";
 
 // Recarrega a página UMA vez se um chunk antigo sumiu após um deploy novo.
@@ -44,6 +46,7 @@ function lazyWithReload<T extends ComponentType<any>>(
   );
 }
 
+const VigiaQuick = lazy(() => import("@/features/vant-quick").then((m) => ({ default: m.VigiaQuick })));
 const Index = lazyWithReload(() => import("@/pages/Index"));
 const EntrarNovoDominio = lazyWithReload(() => import("@/features/novo-dominio/routes/entrar-page"));
 const Transactions = lazyWithReload(() => import("@/pages/Transactions"));
@@ -59,6 +62,7 @@ const ProdutosPage = lazyWithReload(() => import("@/features/produtos/routes/pro
 const QuizProdutoPage = lazyWithReload(() => import("@/features/produtos/routes/quiz-produto-page"));
 const MercadoPage = lazyWithReload(() => import("@/features/produtos/routes/mercado-page"));
 const FichaProdutoPage = lazyWithReload(() => import("@/features/produtos/routes/ficha-produto-page"));
+const ProducaoPage = lazyWithReload(() => import("@/features/produtos/routes/producao-page"));
 const CustoProduto = lazyWithReload(() => import("@/pages/CustoProduto"));
 const Chat = lazyWithReload(() => import("@/pages/Chat"));
 const Finances = lazyWithReload(() => import("@/pages/Finances"));
@@ -106,6 +110,9 @@ const Termos = lazyWithReload(() => import("@/pages/Termos"));
 const AssinarPage = lazyWithReload(() => import("@/features/assinar/routes/assinar-page"));
 const SuportePage = lazyWithReload(() => import("@/features/suporte/routes/suporte-page"));
 const ExcluirContaPage = lazyWithReload(() => import("@/features/suporte/routes/excluir-conta-page"));
+const IndicaPage = lazyWithReload(() => import("@/features/indica/routes/indica-page"));
+const IndicaKitPage = lazyWithReload(() => import("@/features/indica/routes/kit-page"));
+const TermosIndicaPage = lazyWithReload(() => import("@/features/indica/routes/termos-indica-page"));
 
 function PageLoader() {
   // Centralizado no viewport de verdade: com min-h-[50vh] o spinner ficava no alto
@@ -121,11 +128,14 @@ export function AppRouter() {
   return (
     <BrowserRouter>
       <PaywallGate />
+      {/* VANT Quick (iPhone): account stamp for the widgets, cleanup on sign-out, widget tap → DEFCON */}
+      {plataforma() === "ios" && <Suspense fallback={null}><VigiaQuick /></Suspense>}
       {/* App da loja: tour de boas-vindas no 1º acesso de cada instalação, com ou sem conta (28/10) */}
       <BoasVindasGate />
-      {/* Teste fechado da Play Store: conta nova no app da loja ganha 30 dias de teste (28/10, até 15/12) */}
-      <CortesiaTesteLojaGate />
-      <AvisoCortesia />
+      {/* IA de terceiros (Anthropic e OpenAI): pergunta uma vez antes de enviar qualquer dado (23/11, App Store 5.1.2(i)) */}
+      <ConsentimentoIaGate />
+      {/* Renovação: quem tem assinatura viva na Hotmart vê o caminho certo, não um checkout recusado (26/11) */}
+      <CaminhoAssinaturaSheet />
       {/* "A Vant mudou de endereço": só em app.orbis.inf.br e só depois que o Rick liga
           (app_settings.aviso_novo_dominio = 'on') */}
       <AvisoNovoDominio />
@@ -199,12 +209,16 @@ export function AppRouter() {
                     <Route path="/x1/sala/:id/chamar" element={<X1SalaNova />} />
                     <Route path="/rewards" element={<Rewards />} />
                     <Route path="/profile" element={<Profile />} />
+                    <Route path="/indica" element={<FeatureErrorBoundary title="VANT Indica"><IndicaPage /></FeatureErrorBoundary>} />
+                    <Route path="/indica/kit" element={<FeatureErrorBoundary title="Kit de divulgação"><IndicaKitPage /></FeatureErrorBoundary>} />
+                    <Route path="/indica/termos" element={<FeatureErrorBoundary title="Termos do VANT Indica"><TermosIndicaPage /></FeatureErrorBoundary>} />
                     <Route path="/my-account" element={<FeatureErrorBoundary title="Minha conta"><ContaPage /></FeatureErrorBoundary>} />
                     <Route path="/settings" element={<Settings />} />
                     <Route path="/products" element={<FeatureErrorBoundary title="Produtos"><SoProProdutos><ProdutosPage /></SoProProdutos></FeatureErrorBoundary>} />
                     <Route path="/products/novo" element={<FeatureErrorBoundary title="Produtos"><SoProProdutos><QuizProdutoPage /></SoProProdutos></FeatureErrorBoundary>} />
                     <Route path="/products/ficha" element={<SoProProdutos><Products /></SoProProdutos>} />
                     <Route path="/products/mercado" element={<FeatureErrorBoundary title="Produtos"><SoProProdutos><MercadoPage /></SoProProdutos></FeatureErrorBoundary>} />
+                    <Route path="/products/produzir" element={<FeatureErrorBoundary title="Produção"><SoProProdutos><ProducaoPage /></SoProProdutos></FeatureErrorBoundary>} />
                     <Route path="/products/:id" element={<FeatureErrorBoundary title="Produtos"><SoProProdutos><FichaProdutoPage /></SoProProdutos></FeatureErrorBoundary>} />
                     <Route path="/custo-produto" element={<SoProProdutos><CustoProduto /></SoProProdutos>} />
                     <Route path="/bank-connections" element={<BankConnections />} />
