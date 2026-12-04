@@ -37,6 +37,11 @@ export function AjustarDinheiro({ userId, date, valor, onSaved }: { userId: stri
         cash: Number(r.cash_sales) || 0, pix: Number(r.pix_sales) || 0, card: Number(r.card_sales) || 0,
         caiu: Number(r.total_profit) || 0, debt: Number(r.total_debt) || 0,
       }, novo);
+      if (c.acimaDoVendido > 0) {
+        // a cash adjustment never creates a sale (04/12): nothing is written
+        toast({ title: "Dinheiro maior que o vendido no dia", description: `Passou ${formatCurrency(c.acimaDoVendido)} do que foi vendido. Se foi venda, registre como venda.`, variant: "destructive" });
+        return;
+      }
       const { error } = await supabase
         .from("daily_sales")
         .update({ cash_sales: c.cash, pix_sales: c.pix, card_sales: c.card, total_profit: c.caiu, total_debt: c.debt, unpaid_sales: c.debt > 0 ? 1 : 0, updated_at: new Date().toISOString() } as never)
