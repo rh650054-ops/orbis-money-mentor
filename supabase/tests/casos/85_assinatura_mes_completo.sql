@@ -5,13 +5,17 @@
 create temp table f (k text primary key, id uuid);
 create or replace function pg_temp.id(p text) returns uuid language sql as $$ select id from f where k = p $$;
 -- a paid charge as the webhook stores it BEFORE deciding the access
-create or replace function pg_temp.pago(tx text, sub text, valor numeric default 49.9) returns void language sql as $$
-  insert into public.hotmart_eventos (event_type, purchase_id, subscription_id, valor) values ('PURCHASE_APPROVED', tx, sub, valor) $$;
+create or replace function pg_temp.pago(tx text, sub text, valor numeric default 49.9, pago_em timestamptz default now(), plano text default 'Vant Pro', recebido timestamptz default now())
+returns void language sql as $$
+  insert into public.hotmart_eventos (event_type, purchase_id, subscription_id, valor, recebido_em, payload)
+  values ('PURCHASE_APPROVED', tx, sub, valor, recebido, jsonb_build_object('data', jsonb_build_object(
+    'purchase', jsonb_build_object('approved_date', (extract(epoch from pago_em) * 1000)::bigint, 'payment', jsonb_build_object('installments_number', 1)),
+    'subscription', jsonb_build_object('plan', jsonb_build_object('name', plano))))) $$;
 create or replace function pg_temp.ativar(u uuid, sub text, tx text, fim timestamptz, complete boolean default false) returns text language sql as $$
   select public.hotmart_acesso_aplicar(u, 'ativar', sub, tx, fim, complete) $$;
 create or replace function pg_temp.fim(u uuid) returns timestamptz language sql as $$ select current_period_end from public.subscriptions where user_id = u $$;
 create or replace function pg_temp.dias(a timestamptz, b timestamptz) returns numeric language sql as $$ select round(extract(epoch from b - a) / 86400) $$;
-insert into f select k, t.vendedor(k) from unnest(array['em_dia', 'atrasado', 'tolerancia', 'anual', 'parcelado', 'zero', 'dupla', 'outra']) k;
+insert into f select k, t.vendedor(k) from unnest(array['em_dia', 'atrasado', 'tolerancia', 'anual', 'parcelado', 'zero', 'dupla', 'outra', 'webhook_tarde', 'antigo', 'anual_nome', 'longo']) k;
 select set_config('request.jwt.claims', '{"role":"service_role"}', false);
 
 -- S1 renewal paid ON TIME (due in 2 days; Hotmart's next charge = the same day next month): same as before
@@ -80,6 +84,36 @@ insert into public.subscriptions (user_id, provider, status, current_period_end,
 values (pg_temp.id('outra'), 'hotmart', 'active', now() + interval '90 days', now() + interval '93 days', 'SUB-PRO');
 select t.verdade('S8 an older plan''s charge does not cut the Pro paid ahead',
   pg_temp.ativar(pg_temp.id('outra'), 'SUB-VELHA', null, now() + interval '10 days') = 'outra_assinatura_paga_mais_longe');
+
+-- W1 the webhook arrives 5 days after the payment (made after the block): counts from the PAYMENT date
+insert into public.subscriptions (user_id, provider, status, current_period_end, grace_until, hotmart_subscription_id)
+values (pg_temp.id('webhook_tarde'), 'hotmart', 'expired', now() - interval '20 days', now() - interval '17 days', 'SUB-W');
+select pg_temp.pago('HP-W', 'SUB-W', 49.9, now() - interval '5 days');
+select pg_temp.ativar(pg_temp.id('webhook_tarde'), 'SUB-W', 'HP-W', now() + interval '10 days');
+select t.verdade('W1 late webhook: a month from the payment date (about 25 days left), not from the arrival',
+  pg_temp.fim(pg_temp.id('webhook_tarde')) between now() + interval '24 days' and now() + interval '27 days');
+
+-- W2 a charge first received BEFORE the migration, sent again by Hotmart now: never a new extra period
+insert into public.subscriptions (user_id, provider, status, current_period_end, grace_until, hotmart_subscription_id)
+values (pg_temp.id('antigo'), 'hotmart', 'expired', now() - interval '10 days', now() - interval '7 days', 'SUB-A');
+select pg_temp.pago('HP-A', 'SUB-A', 49.9, now() - interval '2 days', 'Vant Pro', public.assinatura_regra_desde() - interval '1 day');
+select pg_temp.ativar(pg_temp.id('antigo'), 'SUB-A', 'HP-A', now() + interval '20 days');
+select t.igual('W2 resend of a charge from before the migration: Hotmart''s date (old rule)', pg_temp.dias(now(), pg_temp.fim(pg_temp.id('antigo'))), 20);
+
+-- W3 a plan named "Anual" is annual even with a near date: Hotmart's date
+insert into public.subscriptions (user_id, provider, status, current_period_end, grace_until, hotmart_subscription_id)
+values (pg_temp.id('anual_nome'), 'hotmart', 'expired', now() - interval '10 days', now() - interval '7 days', 'SUB-AN');
+select pg_temp.pago('HP-AN', 'SUB-AN', 319.08, now(), 'VANT Pro Anual');
+select pg_temp.ativar(pg_temp.id('anual_nome'), 'SUB-AN', 'HP-AN', now() + interval '20 days');
+select t.igual('W3 plan named anual: never treated as monthly', pg_temp.dias(now(), pg_temp.fim(pg_temp.id('anual_nome'))), 20);
+
+-- W4 access already paid far ahead (e.g. 60 days) is preserved and the month is added on top
+insert into public.subscriptions (user_id, provider, status, current_period_end, grace_until, hotmart_subscription_id)
+values (pg_temp.id('longo'), 'hotmart', 'active', now() + interval '60 days', now() + interval '63 days', 'SUB-L');
+select pg_temp.pago('HP-L', 'SUB-L');
+select pg_temp.ativar(pg_temp.id('longo'), 'SUB-L', 'HP-L', now() + interval '30 days');
+select t.verdade('W4 access already acquired is never shortened: the end already paid + one month',
+  pg_temp.fim(pg_temp.id('longo')) > now() + interval '87 days');  -- 60 days + 1 calendar month
 
 -- linking: a CPF in profiles links only when ONE account has it
 update public.profiles set cpf = '123.456.789-09' where user_id = pg_temp.id('dupla');

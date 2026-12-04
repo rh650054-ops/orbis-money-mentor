@@ -163,10 +163,16 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
     } catch (e) {
       console.error("orbis_achar_usuario exceção:", semContato(e, 200));
     }
+    // Two different accounts (the app link says one, the buyer's CPF/e-mail another): never link
+    // automatically. The purchase goes to the unlinked queue (admin claim), access is not given to
+    // either, and nothing about the buyer is logged. A forged xcod can never take over a payment
+    // whose buyer data points to someone else.
+    let divergente = false;
     if (userId && achadoDados && achadoDados !== userId) {
-      console.log("hotmart-webhook: xcod e CPF/e-mail apontam contas diferentes; vale o xcod (conta que assinou pelo app)");
-    }
-    if (!userId) userId = achadoDados;
+      console.log("hotmart-webhook: xcod e CPF/e-mail apontam contas diferentes; não vinculado (fila de compras sem dono)");
+      userId = null;
+      divergente = true;
+    } else if (!userId) userId = achadoDados;
     else console.log("achado pelo xcod");
 
     // Grava a caixa-preta agora que já sabemos de quem é (userId pode ser null).
@@ -292,7 +298,8 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
         buyer_cpf: buyerCpf || null,
         hotmart_purchase_id: purchaseId,
         hotmart_subscription_id: subscriptionId,
-        event_type: event,
+        // 04/12: marked so the admin sees it needs a decision (two accounts claim this payment)
+        event_type: divergente ? `${event}:CONTAS_DIVERGENTES` : event,
         payload,
       }));
       return new Response(JSON.stringify({ status: "unlinked" }), {

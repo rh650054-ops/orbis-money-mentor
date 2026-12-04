@@ -8,8 +8,10 @@
 --    * paid on time or within the 3-day grace -> the usual due day (unchanged);
 --    * paid after the access was blocked      -> a full month from the payment;
 --    * the next payments                      -> a full month after the end already paid (never lost).
---    Annual plans and instalments keep Hotmart's date. Only a paid charge (hotmart_eventos.valor > 0,
---    stored by the webhook first) counts. One transaction is applied once (hotmart_periodos_aplicados):
+--    Annual plans (next charge > 45 days, plan named anual, or instalments) keep Hotmart's date. Only a
+--    paid charge (hotmart_eventos.valor > 0, stored by the webhook first) counts, dated by its own
+--    approved_date (a webhook that arrives late changes nothing). A charge first received before this
+--    migration keeps the old rule when Hotmart resends it. One transaction is applied once (hotmart_periodos_aplicados):
 --    APPROVED, RENEWAL and a resent webhook of the same charge never add twice. Cancellations, refunds,
 --    PURCHASE_COMPLETE and the 3-day block are unchanged. Hotmart's own due day is never changed, and
 --    nothing is applied in bulk: the rule acts from each account's next payment on.
@@ -28,6 +30,13 @@ create table if not exists public.hotmart_periodos_aplicados (
 alter table public.hotmart_periodos_aplicados enable row level security;
 revoke all on public.hotmart_periodos_aplicados from public, anon, authenticated;
 
+-- Charges first received before this migration keep the previous rule even when Hotmart sends them
+-- again: a resend never grants the new extra period. The moment is frozen when the migration runs.
+do $m$ begin
+  execute format('create or replace function public.assinatura_regra_desde() returns timestamptz language sql immutable set search_path = pg_catalog as $f$ select %L::timestamptz $f$', now());
+end $m$;
+revoke all on function public.assinatura_regra_desde() from public, anon, authenticated;
+
 create or replace function public.hotmart_acesso_aplicar(
   p_user uuid, p_acao text, p_sub text, p_purchase text, p_fim timestamptz default null, p_complete boolean default false
 ) returns text
@@ -37,7 +46,7 @@ declare
   v_sub text := nullif(btrim(coalesce(p_sub, '')), '');
   v_tx text := nullif(btrim(coalesce(p_purchase, '')), '');
   v_outra text; v_outra_fim timestamptz;
-  v_dono boolean; v_fim timestamptz; v_base timestamptz; v_periodo interval;
+  v_dono boolean; v_fim timestamptz; v_base timestamptz; v_periodo interval; v_ev record;
 begin
   if auth.jwt() ->> 'role' is distinct from 'service_role' then raise exception 'so o servidor'; end if;
   -- 27/11: one access decision at a time per account (the same lock apple_acesso_recalcular takes)
@@ -63,15 +72,25 @@ begin
     -- payments continue from the end already paid (the days are never lost). Monthly plans only:
     -- annual plans and instalments keep Hotmart's date. Only a real paid charge, stored by the
     -- webhook before this call, counts (a R$ 0 charge or an event not stored keeps Hotmart's date).
+    -- The payment's own date (purchase.approved_date), never the moment the webhook arrived.
     v_fim := p_fim;
-    if v_tx is not null and p_fim <= now() + interval '45 days'
-       and exists (select 1 from public.hotmart_eventos e where e.purchase_id = v_tx and coalesce(e.valor, 0) > 0
-                     and coalesce((e.payload -> 'data' -> 'purchase' -> 'payment' ->> 'installments_number')::int, 1) <= 1) then
-      v_periodo := interval '1 month';
-      v_base := case when v_dono and s.status in ('active', 'past_due') and coalesce(s.grace_until, s.current_period_end) >= now()
-                     then s.current_period_end   -- not blocked: from the end already paid (= the usual due day)
-                     else now() end;             -- blocked (or no access): from the payment
-      v_fim := greatest(p_fim, v_base + v_periodo);
+    if v_tx is not null then
+      select min(e.recebido_em) as primeiro,
+             max(to_timestamp((e.payload -> 'data' -> 'purchase' ->> 'approved_date')::bigint / 1000.0)) as pago_em,
+             bool_or(coalesce(e.valor, 0) > 0) as pago,
+             max(coalesce((e.payload -> 'data' -> 'purchase' -> 'payment' ->> 'installments_number')::int, 1)) as parcelas,
+             bool_or(coalesce(e.payload -> 'data' -> 'subscription' -> 'plan' ->> 'name', '') ~* 'anual|annual|12 ?meses') as anual
+        into v_ev from public.hotmart_eventos e where e.purchase_id = v_tx;
+      v_ev.pago_em := least(coalesce(v_ev.pago_em, now()), now());
+      if coalesce(v_ev.pago, false) and v_ev.primeiro >= public.assinatura_regra_desde()
+         and v_ev.parcelas <= 1 and not coalesce(v_ev.anual, false)
+         and p_fim <= v_ev.pago_em + interval '45 days' then
+        v_periodo := interval '1 month';
+        v_base := case when v_dono and s.status in ('active', 'past_due') and coalesce(s.grace_until, s.current_period_end) >= v_ev.pago_em
+                       then s.current_period_end   -- not blocked when paid: from the end already paid (the usual due day)
+                       else v_ev.pago_em end;      -- blocked (or no access) when paid: from the payment
+        v_fim := greatest(p_fim, v_base + v_periodo);
+      end if;
     end if;
     if v_tx is not null then
       insert into public.hotmart_periodos_aplicados (transacao, user_id, subscription_id, fim) values (v_tx, p_user, v_sub, v_fim);

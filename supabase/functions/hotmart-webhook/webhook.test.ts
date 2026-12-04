@@ -181,8 +181,17 @@ describe("hotmart-webhook: fallback pelo xcod", () => {
     expect(sb.chamadas).not.toContain("unlinked_purchases.insert");
   });
 
-  it("04/12: xcod e CPF/e-mail apontam contas diferentes → vale o xcod (quem assinou pelo app)", async () => {
+  it("04/12: xcod e CPF/e-mail apontam contas diferentes → não vincula nenhuma (fila, marcada)", async () => {
     const sb = supabaseFalso({ achar: "conta-do-cpf-de-outra-pessoa", perfis: new Set([UID]) });
+    const r = await tratarHotmart(pedido("8qbxvm9p", "PURCHASE_APPROVED", UID), () => sb.cliente as never);
+    expect(await r.json()).toEqual({ status: "unlinked" });
+    expect(assinaturaDe(sb)).toBeUndefined();
+    const fila = sb.gravados.find((g) => g.tabela === "unlinked_purchases");
+    expect(String(fila?.linha.event_type)).toContain("CONTAS_DIVERGENTES");
+  });
+
+  it("04/12: xcod e CPF/e-mail apontam a MESMA conta → vincula", async () => {
+    const sb = supabaseFalso({ achar: UID, perfis: new Set([UID]) });
     const r = await tratarHotmart(pedido("8qbxvm9p", "PURCHASE_APPROVED", UID), () => sb.cliente as never);
     expect(r.status).toBe(200);
     expect(assinaturaDe(sb)?.user_id).toBe(UID);
