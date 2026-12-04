@@ -14,6 +14,9 @@
   const INP = "width:100%;padding:9px 11px;border:1px solid var(--line2);border-radius:9px;background:var(--panel);color:var(--ink);font:inherit;box-sizing:border-box";
   const LBL = "display:block;font-size:11px;font-weight:600;color:var(--dim);margin:0 0 4px";
   const BTN_S = "padding:6px 10px;font-size:12px";
+  // 04/12: the Open Finance add-on is a second Hotmart subscription of someone who already has a plan,
+  // so "active now" counts subscribers (plans) apart from add-ons.
+  const separarAtivas = (porPlano) => { const r = { assinantes: 0, adicionais: 0, planos: [], extras: [] }; for (const [k, n] of Object.entries(porPlano || {})) { const nome = String(k).replace(/:$/, "").trim(); const q = Number(n) || 0; if (/open\s*finance/i.test(nome)) { r.adicionais += q; r.extras.push([nome, q]); } else { r.assinantes += q; r.planos.push([nome, q]); } } return r; };
 
   // Module state survives re-renders of the section (filters, period, loaded rows).
   const S = {
@@ -135,6 +138,7 @@
     const p = S.periodo || {};
     const L = S.loadingPeriodo;
     const porRef = Array.isArray(p.por_ref) ? p.por_ref : [];
+    const ativas = separarAtivas(p.ativas_por_plano);
     const porDia = Array.isArray(p.por_dia) ? p.por_dia : [];
     box.innerHTML = `<div class="box" style="padding:14px">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -158,9 +162,10 @@
           <div class="s">+ ${U.esc(p.renovacoes ?? 0)} renovações · ${reais(p.receita_hotmart ?? 0)}</div>
           ${Number(p.sem_origem || 0) > 0 ? `<div class="s" style="color:var(--warn)">${U.esc(p.sem_origem)} sem afiliado</div>` : ""}</div>
         <div class="stat" style="border-color:var(--c1)"><div class="k">Comissão a pagar</div><div class="v" style="color:var(--c1)">${L ? "—" : reais(p.comissao_total)}</div><div class="s">1ª compra: valor do parceiro · anual: 40% do líquido · upgrade e reembolso não pagam</div></div>
-        <div class="stat"><div class="k">Ativas agora (Hotmart)</div><div class="v">${L ? "—" : U.esc(p.assinaturas_ativas_agora ?? 0)}</div>
-          <div class="s">${Object.entries(p.ativas_por_plano || {}).map(([k, n]) => `${U.esc(String(k).replace(/:$/, ""))} ${U.esc(n)}`).join(" · ")}</div></div>
-        <div class="stat"><div class="k">Leads no link</div><div class="v">${L ? "—" : U.esc(p.leads ?? 0)}</div><div class="s">${isoBR(S.ini)} a ${isoBR(S.fim)}</div></div>
+        <div class="stat"><div class="k">Assinantes agora (Hotmart)</div><div class="v">${L ? "—" : U.esc(ativas.assinantes)}</div>
+          <div class="s">${ativas.planos.map(([k, n]) => `${U.esc(k)} ${U.esc(n)}`).join(" · ")}</div>
+          ${ativas.adicionais > 0 ? `<div class="s">+ ${U.esc(ativas.adicionais)} adicional(is): ${ativas.extras.map(([k, n]) => `${U.esc(k)} ${U.esc(n)}`).join(" · ")}</div>` : ""}</div>
+        <div class="stat"><div class="k">Leads (link VANT)</div><div class="v">${L ? "—" : U.esc(p.leads ?? 0)}</div><div class="s">${isoBR(S.ini)} a ${isoBR(S.fim)}</div></div>
       </div>
       ${porRef.length ? `
         <div style="margin-top:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden">
@@ -169,7 +174,7 @@
             <button class="btn ghost" id="cl-p-csv" style="${BTN_S}">Baixar CSV</button>
           </div>
           <div style="max-height:320px;overflow:auto">
-            <table class="tabela"><thead><tr><th>Afiliado</th><th class="n">Leads</th><th class="n">Cadastros</th><th class="n">Vendas</th><th class="n">Renov.</th><th class="n">Comissão</th></tr></thead>
+            <table class="tabela"><thead><tr><th>Afiliado</th><th class="n" title="Visitas pelo link da VANT. Venda com cupom direto na Hotmart não passa por aqui.">Leads (link)</th><th class="n">Cadastros</th><th class="n">Vendas</th><th class="n">Renov.</th><th class="n">Comissão</th></tr></thead>
             <tbody>${porRef.map((r) => `<tr><td><b>${U.esc(r.ref)}</b></td><td class="n">${U.esc(r.leads)}</td><td class="n">${U.esc(r.cadastros)}</td>
               <td class="n" style="color:var(--ok);font-weight:700">${U.esc(r.assinaturas)}${Number(r.upgrades) > 0 ? `<span style="color:var(--faint);font-weight:400"> +${U.esc(r.upgrades)} upg</span>` : ""}</td>
               <td class="n">${U.esc(r.renovacoes ?? 0)}</td>
