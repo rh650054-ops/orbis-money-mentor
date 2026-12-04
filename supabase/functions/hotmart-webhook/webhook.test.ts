@@ -181,6 +181,20 @@ describe("hotmart-webhook: fallback pelo xcod", () => {
     expect(sb.chamadas).not.toContain("unlinked_purchases.insert");
   });
 
+  it("04/12: xcod e CPF/e-mail apontam contas diferentes → vale o xcod (quem assinou pelo app)", async () => {
+    const sb = supabaseFalso({ achar: "conta-do-cpf-de-outra-pessoa", perfis: new Set([UID]) });
+    const r = await tratarHotmart(pedido("8qbxvm9p", "PURCHASE_APPROVED", UID), () => sb.cliente as never);
+    expect(r.status).toBe(200);
+    expect(assinaturaDe(sb)?.user_id).toBe(UID);
+  });
+
+  it("04/12: sem xcod válido → continua achando por CPF/e-mail", async () => {
+    const sb = supabaseFalso({ achar: "user-1" });
+    const r = await tratarHotmart(pedido("8qbxvm9p", "PURCHASE_APPROVED"), () => sb.cliente as never);
+    expect(r.status).toBe(200);
+    expect(assinaturaDe(sb)?.user_id).toBe("user-1");
+  });
+
   it("xcod que não é UUID nem é consultado", async () => {
     const sb = supabaseFalso({ achar: null, perfis: new Set(["nao-uuid"]) });
     const r = await tratarHotmart(pedido("8qbxvm9p", "PURCHASE_APPROVED", "nao-uuid"), () => sb.cliente as never);
