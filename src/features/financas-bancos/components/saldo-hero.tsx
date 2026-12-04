@@ -3,7 +3,7 @@
    negative states use the same pieces as the Bancos card. Trabalho / Pessoal pills open the Bancos tab. */
 import { Eye, EyeOff } from "lucide-react";
 import type { HomeFinancas } from "@/components/financas/FinancasHome";
-import { COR, CurvaOuro, reais } from "@/features/financas-resumo";
+import { COR, reais } from "@/features/financas-resumo";
 import { dinheiro } from "../lib/ocultar";
 import type { Consolidado, Parte } from "../lib/saldo";
 import { CabecaDoSaldo, LinhasDoSaldo, NumeroDoSaldo } from "./linhas-do-saldo";
@@ -11,6 +11,24 @@ import { CabecaDoSaldo, LinhasDoSaldo, NumeroDoSaldo } from "./linhas-do-saldo";
 type Papel = "trabalho" | "pessoal" | "sem";
 const ROTULO: Record<Papel, string> = { trabalho: "Trabalho", pessoal: "Pessoal", sem: "Sem classificação" };
 const COR_PAPEL: Record<Papel, string> = { trabalho: COR.ouro, pessoal: COR.azul, sem: "#8f897f" };
+
+/** The gold "eclipse" behind the balance (Rick, 04/12): a dark disc whose rim is lit in gold, plus a
+ *  soft halo. Pure CSS, decorative only, behind the content (-z-10), never captures touches. */
+function Eclipse() {
+  // two masks, intersected: fades away from the top-right corner AND fades in from the top edge,
+  // so no straight cut shows where the section starts
+  const fade = "radial-gradient(75% 90% at 80% 25%, #000 35%, transparent 78%), linear-gradient(to bottom, transparent 0%, #000 22%)";
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10"
+      style={{ maskImage: fade, WebkitMaskImage: fade, maskComposite: "intersect", WebkitMaskComposite: "source-in" }}>
+      <div className="absolute inset-0" style={{ background: "radial-gradient(70% 70% at 80% 10%, rgba(245,184,0,.08) 0%, rgba(245,184,0,0) 70%)" }} />
+      <div className="absolute rounded-full" style={{
+        width: 460, height: 460, right: "calc(30% - 460px)", top: -320, background: "#0a0a09",
+        boxShadow: "inset 6px -6px 8px -6px rgba(255,226,140,.85), inset 18px -16px 34px -20px rgba(245,184,0,.45), -10px 10px 36px -14px rgba(245,184,0,.35), -40px 34px 90px -36px rgba(245,184,0,.2)",
+      }} />
+    </div>
+  );
+}
 
 function Pilula({ papel, parte, oculto, onClick }: { papel: Papel; parte: Parte; oculto: boolean; onClick: () => void }) {
   const v = parte.recente;
@@ -38,7 +56,8 @@ export function SaldoHero({ h, c, oculto, onOcultar, onVerBancos }: {
   const tamanho = texto.length > 14 ? 28 : texto.length > 11 ? 34 : 40;
   const papeis = (["trabalho", "pessoal", "sem"] as const).filter((k) => c.partes[k].contas > 0);
   return (
-    <section aria-label="Saldo disponível" className="relative flex flex-col items-center text-center pt-1">
+    <section aria-label="Saldo disponível" className="relative isolate flex flex-col items-center text-center pt-5 pb-1 -mx-1 px-1 rounded-[24px] overflow-hidden">
+      <Eclipse />
       <CabecaDoSaldo c={c}>
         <span className="text-[13px] font-semibold" style={{ color: negativo ? COR.vermelho : COR.sub }}>
           {negativo ? "Você está no negativo" : "Saldo disponível"}
@@ -49,8 +68,7 @@ export function SaldoHero({ h, c, oculto, onOcultar, onVerBancos }: {
         </button>
       </CabecaDoSaldo>
       <NumeroDoSaldo c={c} oculto={oculto} tamanho={tamanho} />
-      <CurvaOuro id="curva-saldo" altura={30} className="-mt-1 max-w-[360px]" />
-      <div className="[&_p]:justify-center -mt-2"><LinhasDoSaldo c={c} oculto={oculto} /></div>
+      <div className="[&_p]:justify-center mt-1"><LinhasDoSaldo c={c} oculto={oculto} /></div>
       {c.conferido && papeis.length > 0 && (
         <div className="flex flex-wrap justify-center gap-2 mt-4 w-full max-w-[420px]">
           {papeis.map((k) => <Pilula key={k} papel={k} parte={c.partes[k]} oculto={oculto} onClick={onVerBancos} />)}
