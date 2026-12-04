@@ -23,6 +23,7 @@ import { vendasPara } from "@/shared/lib/meta-viavel";
 import { BRAND_COLORS } from "@/shared/lib/theme-colors";
 import { ehAppDaLoja } from "@/shared/lib/platform";
 import { abrirLinkExterno } from "@/shared/lib/link-externo";
+import { DesfazerUltimaVenda } from "./desfazer-ultima-venda";
 
 /* Travas de lançamento — ver comentário no estado do componente. */
 const CONFIRMA_ACIMA = 300;   // acima disso: pergunta antes
@@ -1206,6 +1207,9 @@ export function DefconRunning({
           </div>
         </div>
       )}
+
+      {/* 04/12: desfazer discreto da última venda (some em segundos, não trava o próximo toque) */}
+      {onDeleteSale && <DesfazerUltimaVenda vendas={sessionSales || []} escondido={!!rajada} onDesfazer={(venda) => onDeleteSale(venda)} />}
 
       {/* RAJADA: 4+ vendas em poucos segundos. NÃO trava — só oferece desfazer. */}
       {rajada && (
