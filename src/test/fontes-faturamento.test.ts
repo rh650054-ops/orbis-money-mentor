@@ -46,12 +46,12 @@ describe("the 15 revenue writers follow one rule", () => {
     const s = ler("src/components/relatorio/FechamentoDoDia.tsx");
     expect(s).toMatch(/total_debt: \(Number\(ds\.total_debt\) \|\| 0\) \+ v/);
   });
-  it("10 banco_reconciliar: bank above sold is kept apart, from 04/12 on (SQL case 81)", () => {
+  it("10 banco_reconciliar: bank sales count, moved cash not re-counted, above tolerance pending (SQL case 81)", () => {
     expect(ler("supabase/migrations/20261204160000_faturamento_regra_unica.sql")).toMatch(/banco_excedente_dia/);
     expect(casoSql("81_faturamento_regra_unica.sql")).toBe(true);
   });
   it("11 pix_dia_manual: writes no money, only the flag (SQL case 81)", () => {
-    expect(ler("supabase/tests/casos/81_faturamento_regra_unica.sql")).toMatch(/R9 pix_dia_manual writes no money/);
+    expect(ler("supabase/tests/casos/81_faturamento_regra_unica.sql")).toMatch(/S5b pix_dia_manual writes no money/);
   });
   it("12 cobranca_registrar_paga: a paid charge lowers 'faltou' up to what was missing (SQL case 81)", () => {
     expect(ler("supabase/migrations/20261204160000_faturamento_regra_unica.sql")).toMatch(/v_abate := round\(least\(v_valor/);
