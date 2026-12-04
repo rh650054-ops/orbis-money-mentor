@@ -63,7 +63,7 @@ export function CustoDasVendas({ e, r, onChange }: Props) {
 
       <div className="flex items-center justify-between gap-2 px-4 py-2.5" style={{ borderTop: "1px solid var(--orbis-line)" }}>
         <small className="text-[11.5px] min-w-0" style={{ color: "var(--orbis-fg-3)" }}>
-          {faltam.length > 0 ? `Falta responder: ${faltam.map((it) => it.nome).join(", ")}` : e.precisa_perguntar ? "Salva ao ver o relatório" : "Todas as vendas já têm custo"}
+          {faltam.length > 0 ? `Falta responder: ${faltam.map((it) => it.nome).join(", ")}` : e.precisa_perguntar ? "Salva ao confirmar o fechamento" : "Todas as vendas já têm custo"}
         </small>
         <span className="text-[10.5px] font-black uppercase tracking-[.1em] rounded-full px-2 py-0.5 shrink-0" style={{ color: cor, background: "rgba(255,255,255,.06)" }}>{selo}</span>
       </div>

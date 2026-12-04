@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn(), rpc: vi.fn(), auth: { getSession: vi.fn() } } }));
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { MeuNegocioCore, leitura } from "./meu-negocio-core";
@@ -80,5 +82,15 @@ describe("Meu negócio · compact (Rick, 29/11/2026 16:18)", () => {
   it("the server answer is validated: an unknown status is refused", () => {
     expect(() => financeiroMesSchema.parse({ ...base, status: "talvez" })).toThrow();
     expect(leitura({ ...base, status: "completo" }).selo).toBeNull();
+  });
+});
+
+describe("Completar custos (04/12)", () => {
+  it("offers the completion only when part of the cost is unknown and the seller is known", () => {
+    const incompleto = { ...base, status: "incompleto" as const, faturamento_sem_custo: 300 };
+    const { rerender } = render(<MemoryRouter><MeuNegocioCore f={incompleto} userId="u1" /></MemoryRouter>);
+    expect(screen.getByRole("button", { name: /Completar custos/ })).toBeInTheDocument();
+    rerender(<MemoryRouter><MeuNegocioCore f={base} userId="u1" /></MemoryRouter>);
+    expect(screen.queryByRole("button", { name: /Completar custos/ })).toBeNull();
   });
 });
