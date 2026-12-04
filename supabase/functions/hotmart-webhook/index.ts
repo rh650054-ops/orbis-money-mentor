@@ -136,45 +136,44 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
       }
     } catch { /* renovação é informativo — nunca derruba o webhook */ }
 
-    // BUSCA UNIFICADA (v16): orbis_achar_usuario acha o dono por CPF (perfil) e por
-    // E-MAIL sem diferenciar maiúsculas — no perfil E no e-mail de LOGIN (auth.users).
-    // Antes era .eq("email", ...) só no perfil: "Fulano@Gmail.com" na Hotmart não
-    // casava com "fulano@gmail.com" no app, e quem se cadastrou por CPF (sem e-mail
-    // no perfil) nunca era encontrado.
+    // 04/12 (Rick, "vinculação segura"): the app's checkout link carries xcod = the id of the
+    // account that tapped "Assinar". That is the strongest evidence of whose payment it is, so it
+    // comes FIRST; CPF / e-mail (orbis_achar_usuario) only when there is no valid xcod. Before,
+    // CPF / e-mail came first and a family member's CPF sent the access to the wrong account
+    // (1 of 79 payments with xcod in the last 90 days). A divergence is logged, without contact data.
     let userId: string | null = null;
+    const xcod = String(compra?.origin?.xcod ?? compra?.xcod ?? payload.purchase?.origin?.xcod ?? "").trim();
+    if (UUID_RE.test(xcod)) {
+      // Erro na busca NÃO pode virar "compra sem dono": falha e a Hotmart reenvia.
+      const r = await supabase.from("profiles").select("user_id").eq("user_id", xcod).maybeSingle();
+      exigir("busca pelo xcod", r);
+      const achadoXcod = (r.data as { user_id?: string } | null)?.user_id;
+      if (achadoXcod) userId = String(achadoXcod);
+    }
+    // BUSCA UNIFICADA (v16): orbis_achar_usuario acha o dono por CPF (perfil, só se for de UMA conta)
+    // e por E-MAIL sem diferenciar maiúsculas — no perfil E no e-mail de LOGIN (auth.users).
+    let achadoDados: string | null = null;
     try {
       const { data: achado, error: achadoErr } = await supabase.rpc("orbis_achar_usuario", {
         p_email: buyerEmail ?? "",
         p_cpf: buyerCpf ?? "",
       });
       if (achadoErr) console.error("orbis_achar_usuario erro:", semContato(achadoErr.message));
-      if (achado) userId = String(achado);
+      if (achado) achadoDados = String(achado);
     } catch (e) {
       console.error("orbis_achar_usuario exceção:", semContato(e, 200));
     }
-
-    // FALLBACK PELO XCOD (13/10/2026): todo link de checkout do app leva xcod=<user id>.
-    // Se a pessoa digitou outro e-mail/CPF na Hotmart, o xcod ainda aponta pra conta.
-    // Só vale se for um UUID de um perfil que existe.
-    if (!userId) {
-      const xcod = String(
-        compra?.origin?.xcod ?? compra?.xcod ?? payload.purchase?.origin?.xcod ?? "",
-      ).trim();
-      if (UUID_RE.test(xcod)) {
-        // Erro na busca NÃO pode virar "compra sem dono": falha e a Hotmart reenvia.
-        const r = await supabase
-          .from("profiles")
-          .select("user_id")
-          .eq("user_id", xcod)
-          .maybeSingle();
-        exigir("busca pelo xcod", r);
-        const achadoXcod = (r.data as { user_id?: string } | null)?.user_id;
-        if (achadoXcod) {
-          userId = String(achadoXcod);
-          console.log("achado pelo xcod");
-        }
-      }
-    }
+    // Two different accounts (the app link says one, the buyer's CPF/e-mail another): never link
+    // automatically. The purchase goes to the unlinked queue (admin claim), access is not given to
+    // either, and nothing about the buyer is logged. A forged xcod can never take over a payment
+    // whose buyer data points to someone else.
+    let divergente = false;
+    if (userId && achadoDados && achadoDados !== userId) {
+      console.log("hotmart-webhook: xcod e CPF/e-mail apontam contas diferentes; não vinculado (fila de compras sem dono)");
+      userId = null;
+      divergente = true;
+    } else if (!userId) userId = achadoDados;
+    else console.log("achado pelo xcod");
 
     // Grava a caixa-preta agora que já sabemos de quem é (userId pode ser null).
     try {
@@ -299,7 +298,8 @@ export async function tratarHotmart(req: Request, criarCliente: () => Cliente = 
         buyer_cpf: buyerCpf || null,
         hotmart_purchase_id: purchaseId,
         hotmart_subscription_id: subscriptionId,
-        event_type: event,
+        // 04/12: marked so the admin sees it needs a decision (two accounts claim this payment)
+        event_type: divergente ? `${event}:CONTAS_DIVERGENTES` : event,
         payload,
       }));
       return new Response(JSON.stringify({ status: "unlinked" }), {
