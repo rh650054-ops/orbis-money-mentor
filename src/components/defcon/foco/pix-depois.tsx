@@ -10,6 +10,7 @@ import { avisar } from "@/shared/lib/avisar";
 import { formatBrazilDate } from "@/shared/lib/date-utils";
 import { formatCurrency } from "@/shared/lib/utils";
 import { MoneyInput } from "@/shared/ui/money-input";
+import { receberDepois } from "@/shared/lib/faturamento-regra";
 import { useToast } from "@/shared/hooks/use-toast";
 import { BRAND_COLORS } from "@/shared/lib/theme-colors";
 
@@ -78,34 +79,33 @@ export function PixDepois() {
       if (selErr) throw selErr;
       const existing = rows && rows.length > 0 ? rows[0] : null;
 
+      // 04/12 (one revenue rule): a late Pix of an older sale lowers what was missing that day, up
+      // to what was missing. It never becomes a new sale and never creates a day (shared rule with
+      // "Registrar recebimento" and the paid charge).
+      const conta = receberDepois(existing ? { caiu: Number(existing.total_profit) || 0, faltou: Number(existing.total_debt) || 0, metodo: Number(existing.pix_sales) || 0 } : null, value);
+      if (conta.aplicado <= 0) {
+        toast({ title: `Nada faltando cair em ${prettyDate(date)}`, description: "Esse dia já tem tudo recebido. Se foi uma venda que não foi registrada, registre a venda nesse dia.", variant: "destructive" });
+        return;
+      }
       if (existing) {
         const { error: updErr } = await supabase
           .from("daily_sales")
-          .update({
-            total_profit: (Number(existing.total_profit) || 0) + value,
-            pix_sales: (Number(existing.pix_sales) || 0) + value,
-            // Pix tardio = o dinheiro que FALTAVA cair e caiu: abate do "faltou cair"
-            // (total_debt). Assim "caiu" sobe, "faltou" desce e "era pra cair" fica igual.
-            total_debt: Math.max(0, (Number(existing.total_debt) || 0) - value),
-          })
+          .update({ total_profit: conta.caiu, pix_sales: conta.metodo, total_debt: conta.faltou })
           .eq("id", existing.id);
         if (updErr) throw updErr;
-      } else {
-        const { error: insErr } = await supabase
-          .from("daily_sales")
-          .insert({ user_id: user.id, date, total_profit: value, pix_sales: value });
-        if (insErr) throw insErr;
       }
 
       // Registra o lançamento individual (pro histórico). Se a tabela ainda não
       // existir, mantém o lançamento no total e avisa que o histórico está off.
       const { error: histErr } = await supabase
         .from("late_pix_entries")
-        .insert({ user_id: user.id, amount: value, sale_date: date });
+        .insert({ user_id: user.id, amount: conta.aplicado, sale_date: date });
       if (histErr) {
         toast({ title: "Pix lançado", description: `Lançado em ${prettyDate(date)} (histórico ainda indisponível)` });
       } else {
-        toast({ title: "Pix lançado", description: `Pix de ${formatCurrency(value)} lançado em ${prettyDate(date)}` });
+        toast({ title: "Pix lançado", description: conta.resto > 0
+          ? `Só faltavam ${formatCurrency(conta.aplicado)} em ${prettyDate(date)}: entrou isso. O resto não vira venda.`
+          : `Pix de ${formatCurrency(conta.aplicado)} lançado em ${prettyDate(date)}` });
       }
       setAmount("");
       fetchHistory();
