@@ -44,7 +44,7 @@ import {
 } from "lucide-react";
 import { formatCurrency } from "@/shared/lib/utils";
 import { vendidoDoDia } from "@/shared/lib/vendido";
-import { getBrazilDate } from "@/shared/lib/date-utils";
+import { getBrazilDate, getBrazilMonthStart } from "@/shared/lib/date-utils";
 import { useRefetchOnFocus } from "@/shared/hooks/use-refetch-on-focus";
 import FirstTimeCard from "@/components/FirstTimeCard";
 import { NovaContaSheet } from "@/components/financas/NovaContaSheet";
@@ -52,9 +52,13 @@ import { NovaCaixinhaSheet } from "@/components/financas/NovaCaixinhaSheet";
 import { ContaSheet, type ContaInfo } from "@/components/financas/ContaSheet";
 import { DicaDoOrbis, type DicaContexto } from "@/components/financas/DicaDoOrbis";
 import { useFinancasHome } from "@/components/financas/FinancasHome";
-import { BancosAba, DinheiroDisponivel, PrimeiroBanco, useSaldoDisponivel } from "@/features/financas-bancos";
+import { BancosAba, PrimeiroBanco, SaldoHero, useOcultarValores, useSaldoDisponivel } from "@/features/financas-bancos";
+import { useContaQuery } from "@/features/conta";
+import { useAnalise } from "@/components/financas/analise/use-analise";
+import { alertasValidos } from "@/features/raiox";
+import { avatarThumb } from "@/shared/lib/avatar";
 import { AbasNav, abaValida, ParaResolver, ConviteBanco, type AbaFinancas } from "@/components/financas/FinancasAbas";
-import { PrioridadeHoje, MeuNegocio, MeuNegocioCore, ResultadoCaixa, useFinanceiroMes, FolegoFinanceiro, FluxoDeCaixa, EsqueletoResumo, SecaoResumo, mesDoResumo } from "@/features/financas-resumo";
+import { TopoResumo, MovimentoHojeCard, MesBlindadoResumo, VantPercebeuResumo, useMovimentoHoje, mesBlindado, MeuNegocio, MeuNegocioCore, ResultadoCaixa, useFinanceiroMes, FolegoFinanceiro, FluxoDeCaixa, EsqueletoResumo, SecaoResumo, mesDoResumo } from "@/features/financas-resumo";
 import { RaioXAba } from "@/features/raiox";
 import { ToastAction } from "@/shared/ui/toast";
 import { MesBlindadoCard } from "@/components/financas/planejar/MesBlindadoCard";
@@ -178,6 +182,12 @@ export default function Finances() {
   // 28/11: a Pro account with no bank yet sees the Bancos tab with its empty state (known access only)
   const proSemBanco = !comBanco && acessoQ.data?.recursosPro === true;
   const aba: AbaFinancas = abaValida(abaParams.get("aba"), comBanco, essencialTravado, proSemBanco);
+  // 04/12: premium Resumo — hide-values choice shared with the Bancos tab, greeting, today's bank
+  // movements and the first Raio-X alert. All existing sources; nothing financial is computed here.
+  const { oculto: ocultarValores, alternar: alternarOcultar } = useOcultarValores(user?.id);
+  const contaQ = useContaQuery(aba === "resumo" ? user?.id : undefined);
+  const movHojeQ = useMovimentoHoje(comBanco && aba === "resumo");
+  const analiseResumoQ = useAnalise(getBrazilMonthStart(), !!user?.id && aba === "resumo");
   const irAba = (a: AbaFinancas) => {
     const p = new URLSearchParams(abaParams);
     if (a === "resumo") p.delete("aba"); else p.set("aba", a);
@@ -2210,26 +2220,36 @@ export default function Finances() {
     <div className="space-y-4 md:space-y-6 pb-4 md:pb-8">
       <FirstTimeCard tela="financas" userId={user?.id} />
 
-      {/* Cabeçalho */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style={{ background: "#1a1305", border: "1px solid #3a2f0c" }}>
-            <Wallet className="w-5 h-5" style={{ color: "#F5B800" }} />
+      {/* Cabeçalho: no Resumo, saudação com nome e foto (04/12); nas outras abas, o título de sempre */}
+      {aba === "resumo" ? (
+        <div className="mx-auto w-full max-w-[560px]"><TopoResumo nome={contaQ.data?.conta.nickname} foto={avatarThumb(contaQ.data?.conta.avatar_url, 96)}
+          direita={!isLoadingData && trabalhouHoje ? (
+            <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold whitespace-nowrap" style={{ border: "1px solid rgba(61,214,140,.3)", color: "#3DD68C", background: "#0e0e10" }}>
+              <span className="w-1.5 h-1.5 rounded-full" style={{ background: "#3DD68C" }} />
+              vendeu hoje
+            </span>
+          ) : undefined} /></div>
+      ) : (
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style={{ background: "#1a1305", border: "1px solid #3a2f0c" }}>
+              <Wallet className="w-5 h-5" style={{ color: "#F5B800" }} />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-[22px] font-black text-foreground tracking-tight leading-none">Finanças</h1>
+              <p className="text-xs text-muted-foreground mt-1 truncate">
+                {(() => { const d = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }); return d.charAt(0).toUpperCase() + d.slice(1); })()}
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h1 className="text-[22px] font-black text-foreground tracking-tight leading-none">Finanças</h1>
-            <p className="text-xs text-muted-foreground mt-1 truncate">
-              {(() => { const d = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }); return d.charAt(0).toUpperCase() + d.slice(1); })()}
-            </p>
-          </div>
+          {!isLoadingData && trabalhouHoje && (
+            <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold whitespace-nowrap" style={{ border: "1px solid rgba(61,214,140,.3)", color: "#3DD68C", background: "#0e0e10" }}>
+              <span className="w-1.5 h-1.5 rounded-full" style={{ background: "#3DD68C" }} />
+              vendeu hoje
+            </span>
+          )}
         </div>
-        {!isLoadingData && trabalhouHoje && (
-          <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold whitespace-nowrap" style={{ border: "1px solid rgba(61,214,140,.3)", color: "#3DD68C", background: "#0e0e10" }}>
-            <span className="w-1.5 h-1.5 rounded-full" style={{ background: "#3DD68C" }} />
-            vendeu hoje
-          </span>
-        )}
-      </div>
+      )}
 
 
       <AbasNav aba={aba} onAba={irAba} comBanco={comBanco} bancosTravado={essencialTravado} bancosVazio={proSemBanco} />
@@ -2249,14 +2269,32 @@ export default function Finances() {
       {/* RESUMO (redesign 28/11/2026): dinheiro → prioridade → meu negócio → fôlego → fluxo de caixa.
           Mesmos dados e ações de antes; só a ordem e o visual mudaram. */}
       {aba === "resumo" && (
-        <>
-          {comBanco && casa && saldoC && <DinheiroDisponivel h={casa} c={saldoC} onVerBancos={() => irAba("bancos")} />}
+        <div className="mx-auto w-full max-w-[560px] flex flex-col gap-4">
+          {/* 04/12 premium: saldo → entradas/saídas de hoje → Mês Blindado → VANT percebeu.
+              Below, unchanged: para resolver, meu negócio, resultado de caixa, fôlego, fluxo de caixa. */}
+          {comBanco && casa && saldoC && (
+            <SaldoHero h={casa} c={saldoC} oculto={ocultarValores} onOcultar={alternarOcultar} onVerBancos={() => irAba("bancos")} />
+          )}
           {casa && !comBanco && (
             <ConviteBanco onLigar={() => navigate("/verificar")} texto="Saldo, fôlego e gastos aparecem aqui sozinhos, sem digitar nada." />
           )}
-          {!casa && isLoadingData && <EsqueletoResumo rotulo="Dinheiro disponível" />}
+          {!casa && isLoadingData && <EsqueletoResumo rotulo="Saldo disponível" />}
 
-          <PrioridadeHoje
+          {comBanco && casa && (
+            <MovimentoHojeCard
+              carregando={movHojeQ.isLoading}
+              erro={movHojeQ.isError}
+              entradas={movHojeQ.data?.entradas ?? 0}
+              saidas={movHojeQ.data?.saidas ?? 0}
+              qtd={movHojeQ.data?.qtd ?? 0}
+              oculto={ocultarValores}
+              parcial={!!saldoC?.conferido && saldoC.parcial}
+            />
+          )}
+
+          <MesBlindadoResumo
+            mes={mesBlindado(bills)}
+            oculto={ocultarValores}
             carregando={guardarCarregando}
             temPlanejamento={bills.length > 0 || goals.length > 0}
             diaFechado={diaGuardadoFechado}
@@ -2271,7 +2309,21 @@ export default function Finances() {
             onGuardei={handleGuardeiTudo}
             onDesfazer={handleDesfazerGuardei}
             onPlanejar={() => irAba("planejar")}
+            onProgresso={() => {
+              irAba("planejar");
+              setTimeout(() => document.getElementById("planejar-contas")?.scrollIntoView({ behavior: "smooth", block: "start" }), 250);
+            }}
           />
+
+          {(() => {
+            const a = analiseResumoQ.data;
+            if (!a?.tem_dados) return null;
+            const refs = Object.fromEntries((a.categorias ?? []).map((c) => [c.categoria, c]));
+            const alerta = alertasValidos(a.alertas ?? [], refs)[0];
+            if (!alerta) return null;
+            const ref = refs[alerta.categoria];
+            return <VantPercebeuResumo alerta={alerta} teto={ref?.tem_teto ? ref.normal : undefined} oculto={ocultarValores} onVer={() => irAba("raiox")} />;
+          })()}
 
           {!isLoadingData && pendencia && (
             <ParaResolver
@@ -2309,7 +2361,7 @@ export default function Finances() {
               <FluxoDeCaixa h={casa} onVer={() => irAba("raiox")} />
             </>
           )}
-        </>
+        </div>
       )}
 
       {/* only with a bank: without one the tab exists only for Essencial, as the Pro lock (below) */}

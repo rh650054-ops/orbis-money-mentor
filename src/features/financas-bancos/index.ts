@@ -6,3 +6,4 @@ export { useSaldoDisponivel } from "./api/use-saldo-disponivel";
 export { useOcultarValores } from "./lib/ocultar";
 export type { Consolidado } from "./lib/saldo";
 export { CabecaDoSaldo, LinhasDoSaldo, NumeroDoSaldo } from "./components/linhas-do-saldo";
+export { SaldoHero } from "./components/saldo-hero";
