@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { avisar } from "@/shared/lib/avisar";
 import { getBrazilDate, getBrazilDateLabel, getBrazilDateDaysAgo } from "@/shared/lib/date-utils";
 import { SobrouHoje } from "@/features/objetivo-lucro";
+import { FechamentoDoDia, argsDoFechamento, semRespostas, useFechamentoCustos, useSalvarFechamentoCustos, type Respostas } from "@/features/fechamento-custos";
 import { OfertaDoDia } from "@/components/jornada/OfertaDoDia";
 import { useMarcarPasso } from "@/components/jornada/useJornada";
 import jsPDF from "jspdf";
@@ -122,6 +123,14 @@ export function DefconEndScreen({
   // Faixa de ritmo (min entre vendas) dos MELHORES DIAS por faturamento — pra comparar com hoje.
   const [bestPace, setBestPace] = useState<{ min: number; max: number; dias: number } | null>(null);
   const [totalTips, setTotalTips] = useState(0);
+  // 04/12 (Rick): Financial Core accounts close the day's costs here, in the journey they know.
+  // null = account not released: the screen stays exactly as before (Sobrou pra você).
+  const qFech = useFechamentoCustos(userId, getBrazilDate());
+  const fech = qFech.data ?? null;
+  const [respFech, setRespFech] = useState<Respostas>(semRespostas);
+  const salvarFech = useSalvarFechamentoCustos();
+  // reopened day (one more hour): read the costs again when the screen comes back
+  useEffect(() => { if (userId) void qFech.refetch(); }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [editingTip, setEditingTip] = useState(false);
   const [tipInput, setTipInput] = useState("");
   const [savingTip, setSavingTip] = useState(false);
@@ -1014,6 +1023,15 @@ export function DefconEndScreen({
         await onSaveBreakdown(dinheiroNum, cartaoNum, pixNum);
         await gravarDinheiroInformado(dinheiroNum);
       }
+      // the cost answers given on this screen are saved even without "Confirmar fechamento"
+      const custos = fech ? argsDoFechamento(fech, respFech) : null;
+      if (custos) {
+        try { await salvarFech.mutateAsync(custos); } catch (e) {
+          avisar.erro("DefconEndScreen: salvar custos do fechamento", e);
+          toast({ title: "Não deu pra salvar o custo", description: "Confira a conexão e toque em Finalizar de novo.", variant: "destructive" });
+          return;
+        }
+      }
       onExit();
     } finally {
       setSaving(false);
@@ -1189,7 +1207,9 @@ export function DefconEndScreen({
             )}
             {/* SOBROU PRA VOCÊ (Rick, 29/10): o que é dele de verdade; sem custo cadastrado vira
                 "R$ ?" com o cadastro de 1 minuto ali mesmo */}
-            {totalSold > 0 && <SobrouHoje userId={userId} vendido={totalSold} precoSugerido={precoMaisComum} dia={getBrazilDate()} />}
+            {totalSold > 0 && (fech
+              ? <FechamentoDoDia e={fech} userId={userId} faturamento={Math.max(0, totalSold - totalTips)} r={respFech} onChange={setRespFech} />
+              : !qFech.isLoading && <SobrouHoje userId={userId} vendido={totalSold} precoSugerido={precoMaisComum} dia={getBrazilDate()} />)}
 
             {hasCalote && (
               <div className="rounded-xl bg-destructive/10 border border-destructive/30 px-3.5 py-3 flex items-start gap-2.5">

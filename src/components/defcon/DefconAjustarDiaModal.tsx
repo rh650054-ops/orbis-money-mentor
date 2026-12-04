@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getBrazilDate, getBrazilDateDaysAgo } from "@/shared/lib/date-utils";
 import { syncLeaderboardRevenue } from "@/utils/syncDailySales";
 import { formatCurrency } from "@/shared/lib/utils";
+import { contaDoDia } from "./ajustar-dia-conta";
 
 interface Props {
   open: boolean;
@@ -83,10 +84,14 @@ export function DefconAjustarDiaModal({ open, onOpenChange, userId, onSaved, ini
   const set = (k: keyof Campos) => (n: number) => setCampos((c) => ({ ...c, [k]: n || 0 }));
   // CAIU = o que entrou de fato. FALTOU CAIR (calote) = vendido − caiu, calculado sozinho —
   // era exatamente a diferença que não aparecia clara no relatório.
-  const faturamento = Math.round((campos.cash + campos.pix + campos.card) * 100) / 100;
-  const faltouCair = Math.round(Math.max(0, campos.vendido - faturamento) * 100) / 100;
+  // 04/12: one revenue rule — what was received never goes above what was sold (ajustar-dia-conta.ts)
+  const conta = contaDoDia(campos);
+  const faturamento = conta.caiu;
+  const faltouCair = conta.faltou;
+  const bloqueado = conta.acimaDoVendido > 0;
 
   const salvar = async () => {
+    if (bloqueado) return;
     setSaving(true);
     try {
       const row = {
@@ -173,7 +178,7 @@ export function DefconAjustarDiaModal({ open, onOpenChange, userId, onSaved, ini
           <div className="rounded-lg bg-primary/10 border border-primary/30 px-3 py-2.5 space-y-1">
             <div className="flex items-center justify-between text-xs">
               <span className="text-muted-foreground">Era pra cair</span>
-              <span className="font-bold tabular-nums">{formatCurrency(Math.max(campos.vendido, faturamento))}</span>
+              <span className="font-bold tabular-nums">{formatCurrency(conta.vendido)}</span>
             </div>
             <div className="flex items-center justify-between text-xs">
               <span className="text-muted-foreground">Caiu de verdade</span>
@@ -185,8 +190,8 @@ export function DefconAjustarDiaModal({ open, onOpenChange, userId, onSaved, ini
                 {formatCurrency(faltouCair)}
               </span>
             </div>
-            {campos.vendido > 0 && campos.vendido < faturamento && (
-              <p className="text-[10px] text-warning pt-0.5">O vendido está menor que o que caiu — confere os valores.</p>
+            {bloqueado && (
+              <p className="text-[10px] text-destructive pt-0.5">O que caiu passou {formatCurrency(conta.acimaDoVendido)} do vendido. Se foi venda, aumente o total vendido; dinheiro sem venda não entra no faturamento.</p>
             )}
           </div>
 
@@ -225,7 +230,7 @@ export function DefconAjustarDiaModal({ open, onOpenChange, userId, onSaved, ini
             <Button variant="outline" onClick={() => onOpenChange(false)} className="w-full sm:flex-1" disabled={saving}>
               Cancelar
             </Button>
-            <Button onClick={salvar} className="w-full sm:flex-1" disabled={saving || loading}>
+            <Button onClick={salvar} className="w-full sm:flex-1" disabled={saving || loading || bloqueado}>
               {saving ? "Salvando..." : "Salvar dia"}
             </Button>
           </div>

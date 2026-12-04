@@ -10,11 +10,14 @@ const rpc: Rpc = (n, a) => (supabase.rpc as unknown as Rpc).call(supabase, n, a)
 
 export const urlDoProjeto = () => URL_PROJETO;
 
-/** Whether the server lets this account register from the widget / Live Activity (both switches on). */
+/** Whether the server lets this account register from the widget / Live Activity (both switches on).
+    Re-asked when the app comes back to the foreground (the global default never refetches on focus),
+    so a release or a block is seen without force-closing the app. */
 export function useQuickDisponivel(conta: string | null) {
   return useQuery({
     queryKey: quickKeys.byUser(conta ?? "-"),
     enabled: !!conta,
+    refetchOnWindowFocus: true,
     queryFn: async (): Promise<boolean> => {
       const { data, error } = await rpc("vant_quick_disponivel");
       if (error) throw error;

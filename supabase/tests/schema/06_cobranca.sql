@@ -48,3 +48,71 @@ language sql stable security definer set search_path to 'public' as $$
      and not exists (select 1 from public.hotmart_eventos x where x.purchase_id = p.purchase_id and x.event_type in ('PURCHASE_APPROVED','PURCHASE_COMPLETE'))
    order by p.gerado_em desc limit 1;
 $$;
+-- 04/12/2026: charges to customers (Cobrador). Columns copied from the production catalog; no real data.
+create table if not exists public.cobrancas (id uuid not null default gen_random_uuid() primary key, user_id uuid, provedor text default 'mercadopago', cliente_nome text,
+  cliente_telefone text, valor numeric, descricao text, status text default 'pendente', link_url text, pix_copia_cola text, qr_base64 text, provider_payment_id text,
+  external_ref text, defcon_client_id uuid, data date default ((now() at time zone 'America/Sao_Paulo'))::date, expira_em timestamptz, criada_em timestamptz default now(),
+  enviada_em timestamptz, paga_em timestamptz, valor_pago numeric, lancada boolean default false, abate_calote boolean default true, lembrar_em timestamptz);
+
+-- the production cobranca_registrar_paga as it is before 20261204160000 (signature with defaults)
+CREATE OR REPLACE FUNCTION public.cobranca_registrar_paga(p_id uuid, p_valor numeric DEFAULT NULL::numeric, p_pago_em timestamp with time zone DEFAULT now(), p_payment_id text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_cob public.cobrancas%rowtype;
+  v_valor numeric;
+  v_ds record;
+begin
+  if auth.jwt() ->> 'role' is distinct from 'service_role' then
+    raise exception 'so o servidor pode confirmar pagamento';
+  end if;
+
+  select * into v_cob from public.cobrancas where id = p_id for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'motivo', 'nao_encontrada');
+  end if;
+  if v_cob.lancada then
+    return jsonb_build_object('ok', true, 'motivo', 'ja_lancada');
+  end if;
+
+  v_valor := round(coalesce(p_valor, v_cob.valor)::numeric, 2);
+
+  update public.cobrancas
+     set status = 'paga',
+         paga_em = coalesce(p_pago_em, now()),
+         valor_pago = v_valor,
+         provider_payment_id = coalesce(p_payment_id, provider_payment_id),
+         lancada = true
+   where id = p_id;
+
+  -- nasceu junto com a venda: o valor JA esta no dia, so confirma e sai
+  if not v_cob.abate_calote then
+    return jsonb_build_object('ok', true, 'valor', v_valor, 'abateu', false, 'user_id', v_cob.user_id);
+  end if;
+
+  select * into v_ds from public.daily_sales
+   where user_id = v_cob.user_id and date = v_cob.data
+   limit 1;
+
+  if found then
+    update public.daily_sales
+       set total_profit = coalesce(total_profit, 0) + v_valor,
+           pix_sales    = coalesce(pix_sales, 0) + v_valor,
+           total_debt   = greatest(0, coalesce(total_debt, 0) - v_valor),
+           updated_at   = now()
+     where id = v_ds.id;
+  else
+    insert into public.daily_sales (user_id, date, total_profit, pix_sales, total_debt)
+    values (v_cob.user_id, v_cob.data, v_valor, v_valor, 0);
+  end if;
+
+  return jsonb_build_object('ok', true, 'valor', v_valor, 'abateu', true, 'user_id', v_cob.user_id);
+end;
+$function$;
+
+-- 04/12/2026: customers the seller wrote down as "vai pagar no Pix" (FAT-01 evidence). Production columns.
+create table if not exists public.defcon_clients (id uuid not null default gen_random_uuid() primary key, user_id uuid not null, session_id uuid, date date not null,
+  amount numeric not null, method text not null, customer_name text, customer_phone text, notes text, created_at timestamptz not null default now());

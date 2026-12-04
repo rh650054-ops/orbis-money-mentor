@@ -10,6 +10,7 @@ import type { FinanceiroMes } from "../api/financeiro-mes-schema";
 import { reais } from "./pecas";
 import { manchete } from "./meu-negocio-manchete";
 import { custosCore } from "../lib/custos-core";
+import { CompletarCustos } from "@/features/fechamento-custos";
 
 export interface HojeProps { vendidoHoje: number; fiadoHoje: number }
 
@@ -35,13 +36,16 @@ export function leitura(f: FinanceiroMes) {
   return { selo: null, nota: "com o custo de cada venda e todas as despesas" };
 }
 
-export function MeuNegocioCore({ f }: { f: FinanceiroMes; hoje?: HojeProps }) {
+export function MeuNegocioCore({ f, userId }: { f: FinanceiroMes; hoje?: HojeProps; userId?: string }) {
   const navigate = useNavigate();
   const m = manchete(f, leitura(f));
   const corSelo = m.selo ? SELO[m.selo] ?? COR.ouro : COR.verde;
   // 17:27: costs and expenses are ONE figure (the report's), its categories one tap away
   const cc = custosCore(f);
   const [aberto, setAberto] = useState(false);
+  // 04/12: days sold without a known cost can be completed here (automatic closes, earlier days)
+  const [completar, setCompletar] = useState(false);
+  const faltaCusto = !!userId && (f.status === "incompleto" || f.status === "sem_custos") && f.faturamento_sem_custo > 0;
   return (
     <Cartao>
       <div className="flex items-center justify-between gap-2">
@@ -53,6 +57,14 @@ export function MeuNegocioCore({ f }: { f: FinanceiroMes; hoje?: HojeProps }) {
       </div>
       <p className="mt-1.5 font-black tabular-nums leading-none tracking-tight whitespace-nowrap text-[30px]" style={{ color: m.cor }}>{m.texto}</p>
       <p className="text-[12.5px] mt-1.5 truncate" style={{ color: COR.mute }}>{m.nota}</p>
+      {faltaCusto && (
+        <>
+          <button type="button" onClick={() => setCompletar(true)} className="mt-1 min-h-9 text-[13px] font-extrabold flex items-center gap-1" style={{ color: COR.ouro }}>
+            Completar custos <ChevronRight className="w-4 h-4" strokeWidth={2.6} />
+          </button>
+          {completar && <CompletarCustos userId={userId} open onOpenChange={setCompletar} />}
+        </>
+      )}
       <div className="grid grid-cols-2 gap-3 mt-4 pt-3 border-t" style={{ borderColor: "rgba(255,255,255,.06)" }}>
         <Numero rotulo="FATURAMENTO" valor={inteiro(f.faturamento)} cor={COR.texto} />
         <button type="button" aria-expanded={aberto} onClick={() => { haptic(); setAberto((v) => !v); }}
