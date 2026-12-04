@@ -1,13 +1,12 @@
 -- Affiliate code without invisible characters (04/12/2026). Fictional data.
 \set ON_ERROR_STOP on
 create table if not exists public.leads (id bigserial primary key, nome text, whatsapp text, email text, ref text, created_at timestamptz default now());
-create table if not exists public.orbis_atribuicao (user_id uuid primary key, code text, prova text);
 -- a lead that already exists with the invisible character stays as it is (history)
 insert into public.leads (nome, ref) values ('antigo', E'ALEFF59⁠');
 \ir ../../migrations/20261204130000_ref_afiliado_sem_invisivel.sql
 
 insert into public.leads (nome, ref) values ('novo', E'ALEFF59⁠'), ('sem', null), ('so_invisivel', E'⁠');
-insert into public.orbis_atribuicao (user_id, code) values (gen_random_uuid(), E'CARLOS45⁠');
+do $$ declare u uuid := t.vendedor('carlos-ref'); begin update public.profiles set origem_ref = E'CARLOS45\u2060' where user_id = u; end $$;
 select t.verdade('R1 a code with an invisible character is stored clean',
   (select ref from public.leads where nome = 'novo') = 'ALEFF59');
 select t.verdade('R2 zero-width, BOM, no-break space and spaces are removed',
@@ -16,7 +15,7 @@ select t.verdade('R3 a normal code is unchanged, case included', public.ref_limp
 select t.verdade('R4 a lead without code stays without code',
   (select count(*) from public.leads where nome in ('sem', 'so_invisivel') and ref is null) = 2);
 select t.verdade('R5 the attribution of a sign-up is stored clean',
-  exists (select 1 from public.orbis_atribuicao where code = 'CARLOS45'));
+  (select origem_ref from public.profiles where nickname = 'carlos-ref') = 'CARLOS45');
 select t.verdade('R6 history is untouched: the old lead keeps its stored code',
   (select ref from public.leads where nome = 'antigo') = E'ALEFF59⁠');
 select t.verdade('R7 the panel now counts both spellings under one code',

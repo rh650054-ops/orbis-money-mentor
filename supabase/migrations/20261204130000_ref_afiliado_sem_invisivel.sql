@@ -10,6 +10,8 @@
 -- production's current one (= 20261022130000 without comments); only the code reads change (leads, sign-up origin, partner codes, Hotmart coupon and affiliate)
 -- and two keys are added: subscribers by unique customer, add-ons apart. 04/12 check: no coupon,
 -- affiliate, partner or sign-up code in production has an invisible character, so no commission changes.
+-- The attribution view itself is NOT changed: the one sign-up whose stored origin has the
+-- invisible character keeps its current attribution until a separate decision.
 -- Rollback: drop the two triggers and the two trigger functions, then re-run the panel function of
 -- 20261022130000_painel_sem_reembolso.sql; ref_limpo can stay.
 
@@ -25,10 +27,12 @@ begin
   return new;
 end $$;
 
-create or replace function public.atribuicao_code_limpo() returns trigger
+-- orbis_atribuicao is a VIEW (built from profiles.origem_ref, Hotmart coupons and leads), so the
+-- sign-up side is cleaned where it is written: profiles.origem_ref.
+create or replace function public.perfil_origem_limpa() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  new.code := coalesce(public.ref_limpo(new.code), new.code);
+  new.origem_ref := public.ref_limpo(new.origem_ref);
   return new;
 end $$;
 
@@ -36,12 +40,12 @@ drop trigger if exists leads_ref_limpo on public.leads;
 create trigger leads_ref_limpo before insert or update of ref on public.leads
   for each row execute function public.leads_ref_limpo();
 
-drop trigger if exists orbis_atribuicao_code_limpo on public.orbis_atribuicao;
-create trigger orbis_atribuicao_code_limpo before insert or update of code on public.orbis_atribuicao
-  for each row execute function public.atribuicao_code_limpo();
+drop trigger if exists profiles_origem_limpa on public.profiles;
+create trigger profiles_origem_limpa before insert or update of origem_ref on public.profiles
+  for each row execute function public.perfil_origem_limpa();
 
 revoke all on function public.leads_ref_limpo() from public, anon, authenticated;
-revoke all on function public.atribuicao_code_limpo() from public, anon, authenticated;
+revoke all on function public.perfil_origem_limpa() from public, anon, authenticated;
 
 -- ---------- panel: same counts, codes read clean ----------
 create or replace function public.orbis_painel_periodo(p_inicio date, p_fim date, p_comissao numeric default null)
