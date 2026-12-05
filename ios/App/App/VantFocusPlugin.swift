@@ -49,7 +49,10 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
     /// the session is closed here too, so it never comes back on its own if the permission is given again.
     @available(iOS 16.0, *)
     static func conferirPermissao() {
-        if FocoArmazem.ativo && AuthorizationCenter.shared.authorizationStatus != .approved {
+        // 05/12 (build 46): only a real refusal ends the session. Right after launch iOS can still report
+        // .notDetermined for a permission given before; treating that as "taken away" closed the session
+        // and locked the setup screen ("permissão retirada" with the picker disabled).
+        if FocoArmazem.ativo && AuthorizationCenter.shared.authorizationStatus == .denied {
             FocoArmazem.encerrarTudo("permissao_revogada")
         }
         // Build 41: keep the shield's "ask for access" honest about notifications (on load / foreground).
@@ -81,8 +84,20 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
         switch AuthorizationCenter.shared.authorizationStatus {
         case .approved: FocoArmazem.jaAprovado = true; return "aprovado"
         case .denied: return FocoArmazem.jaAprovado ? "revogado" : "negado"
-        default: return FocoArmazem.jaAprovado ? "revogado" : "pendente"
+        // 05/12: not decided yet (or not read yet after launch) is never "taken away": asking again is
+        // silent when the permission was already given, and shows Apple's prompt otherwise
+        default: return "pendente"
         }
+    }
+
+    /// 05/12: asks for the Screen Time permission when it is not decided (silent if it was given before)
+    /// and answers the new state. A refusal is not asked again here (only Settings can undo it).
+    @available(iOS 16.0, *)
+    @MainActor static func garantirPermissao() async -> String {
+        if AuthorizationCenter.shared.authorizationStatus == .notDetermined {
+            try? await AuthorizationCenter.shared.requestAuthorization(for: .individual)
+        }
+        return autorizacao()
     }
 
     /// The VANT page in the iPhone Settings (the public way in; Screen Time has no public link).
@@ -311,10 +326,17 @@ struct FocoConfiguracao: View {
             }
             .navigationBarTitleDisplayMode(.inline)
         }
-        .familyActivityPicker(isPresented: $escolhendo, selection: $selecao)
-        .onChange(of: selecao) { s in salvar(s) }
+        // 05/12 (build 46): Apple's picker in our own sheet with "Cancelar" / "Salvar" (pt-BR), the
+        // choice saved only on Salvar — the modifier version saved every tap and had no clear way to finish
+        .sheet(isPresented: $escolhendo) {
+            FocoSeletor(inicial: selecao) { escolha in
+                escolhendo = false
+                if let s = escolha { selecao = s; salvar(s) }
+            }
+        }
+        .task { autorizacao = await VantFocusPlugin.garantirPermissao() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
-            autorizacao = VantFocusPlugin.autorizacao()   // back from Settings
+            Task { @MainActor in autorizacao = await VantFocusPlugin.garantirPermissao() }   // back from Settings
         }
         .confirmationDialog("Tempo de Uso", isPresented: $infoPermissao, titleVisibility: .visible) {
             Button("Abrir Ajustes do iPhone") { abrirAjustes() }
@@ -344,7 +366,7 @@ struct FocoConfiguracao: View {
                     try? await AuthorizationCenter.shared.requestAuthorization(for: .individual)
                     autorizacao = VantFocusPlugin.autorizacao()
                 }
-            } else { infoPermissao = true }
+            } else { infoPermissao = true }   // aprovado (info) / negado / revogado (only Settings undoes a refusal)
         } label: {
             HStack(spacing: 14) {
                 ZStack {
