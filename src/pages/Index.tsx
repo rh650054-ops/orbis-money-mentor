@@ -4,9 +4,9 @@ import { ChevronRight } from "lucide-react";
 import { useToast } from "@/shared/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import QuickExpenseButton from "@/components/QuickExpenseButton";
 import { formatCurrency } from "@/shared/lib/utils";
 import { vendidoDoDia } from "@/shared/lib/vendido";
+import { guardarCacheConta, lerCacheConta, quandoFoiSalvo, semConexao } from "@/shared/lib/cache-conta";
 import { getBrazilDate, getBrazilMonthStart, getBrazilDateDaysAgo } from "@/shared/lib/date-utils";
 import { useRefetchOnFocus } from "@/shared/hooks/use-refetch-on-focus";
 import { MissaoDoDia } from "@/components/jornada/MissaoDoDia";
@@ -30,7 +30,8 @@ import ConfirmarEmailNudge from "@/components/ConfirmarEmailNudge";
 import { lembrarMetaDia } from "@/shared/lib/offline-day";
 import { avisar } from "@/shared/lib/avisar";
 import { useMissaoResumo } from "@/features/objetivo-lucro";
-import { ChamaTopo, ConstanciaPainel, FimDoDia, fimDoDiaPendente, limparFimDoDia, useConstanciaQuery } from "@/features/constancia";
+import { financeiroDashboard, useFinanceiroMes } from "@/features/financas-resumo";
+import { ChamaTopo, ConstanciaPainel, FimDoDia, fimDoDiaPendente, limparFimDoDia, useCelebrarConstancia, useConstanciaQuery } from "@/features/constancia";
 
 const REWARD_TIERS = [
   { name: "Semente", emoji: "🌱", threshold: 10_000, accent: "140 70% 45%", rarity: "Comum" },
@@ -42,6 +43,7 @@ const REWARD_TIERS = [
 export default function Index() {
   const navigate = useNavigate();
   const { user, loading } = useAuth();
+  const core = useFinanceiroMes(user?.id);
   const jornada = useJornada();
   const { toast } = useToast();
 
@@ -65,12 +67,16 @@ export default function Index() {
   const [monthlyGoal, setMonthlyGoal] = useState(4200);
   const [dailyGoalPlan, setDailyGoalPlan] = useState(0); // meta do dia definida pelo usuário (mesma do DEFCON / daily_goal_plans)
   const [nickname, setNickname] = useState<string>("");
+  // 05/12 (build 46): null = live data; "HH:MM" = offline, showing the account's data of that time; "indisponivel" = offline, nothing kept
+  const [dadosDe, setDadosDe] = useState<string | null>(null);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [isFiltering, setIsFiltering] = useState(false);
   const [filterType, setFilterType] = useState<"day" | "week" | "month" | "all" | "custom">("month");
   const [salesCountToday, setSalesCountToday] = useState(0);
   const [monthExpensesTotal, setMonthExpensesTotal] = useState(0);
+  // 05/12 (build 46): each day's sold and cost, so a day sold without cost is never a 100% margin
+  const [diasMes, setDiasMes] = useState<{ vendido: number; custo: number }[]>([]);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isLoadingData, setIsLoadingData] = useState(true);
   // Tem cache do dashboard? Sem cache (1º acesso), mostrar a tela real durante o load
@@ -85,7 +91,6 @@ export default function Index() {
   // (ex.: CMV vindo do DEFCON) ficava INAPAGÁVEL fora do DEFCON: o vendedor
   // apagava as vendas, o custo sobrava na linha do dia e o lucro ficava errado
   // pra sempre — caso real do Emerson em 13/08/2026 (R$ 2.225 fantasmas).
-  const [showCustos, setShowCustos] = useState(false);
   const [showEditPlanning, setShowEditPlanning] = useState(false);
   // 29/10 (Rick): "Editar planejamento" pergunta lucro × faturamento; lucro abre a missão
   const [desafioOpen, setDesafioOpen] = useState(false);
@@ -94,10 +99,19 @@ export default function Index() {
   const constancia = useConstanciaQuery(user?.id, getBrazilDate().slice(0, 7) + "-01");
   const [fimDoDia, setFimDoDia] = useState(false);
   const [painelChama, setPainelChama] = useState(false);
+  const celebrar = useCelebrarConstancia();
+  const celebrarAgora = celebrar.mutate;
   useEffect(() => {
+    if (!user?.id || !constancia.data) return;
+    // 05/12 (constância v2): the server says when a day was conquered and its animation did not play on
+    // any device; marked on the server the moment it opens (no replay on reopen, reconnect or another phone)
+    if (constancia.data.versao === 2) {
+      if (constancia.data.celebrar && !fimDoDia) { celebrarAgora(); setFimDoDia(true); }
+      return;
+    }
     // 06/11: cleared as soon as it opens — closing the app mid-animation must not replay it on every open
-    if (user?.id && constancia.data && fimDoDiaPendente(user.id)) { limparFimDoDia(user.id); setFimDoDia(true); }
-  }, [user?.id, constancia.data]);
+    if (fimDoDiaPendente(user.id)) { limparFimDoDia(user.id); setFimDoDia(true); }
+  }, [user?.id, constancia.data, celebrarAgora, fimDoDia]);
   const [isRestDay, setIsRestDay] = useState(false);
   // 01/11 (Rick): com missão de lucro ativa, a meta do mês é o faturamento do plano dela e a
   // folga é a do plano (o perfil volta a valer quando a missão acabar)
@@ -212,16 +226,7 @@ export default function Index() {
     }
 
     // Fan-out: profile + today + week + month in parallel (was 4 serial awaits).
-    const [
-      { data: profile },
-      { data: todayData },
-      { data: weekData },
-      { data: monthData },
-      { data: todayChallenge },
-      { data: monthExpenses },
-      { data: todayGoalPlan },
-      { data: diasTrabalhadosRpc },
-    ] = await Promise.all([
+    const respostas = await Promise.all([
       supabase.from("profiles").select("monthly_goal, nickname").eq("user_id", user.id).maybeSingle(),
       supabase.from("daily_sales").select("*").eq("user_id", user.id).eq("date", today),
       supabase.from("daily_sales").select("*").eq("user_id", user.id).gte("date", sessentaDiasAtras).order("date", { ascending: true }),
@@ -235,6 +240,23 @@ export default function Index() {
       // e via a semana toda com "×" (caso do Oempresariodofarol, 12/09/2026).
       (supabase.rpc as any)("orbis_dias_trabalhados", { p_desde: sessentaDiasAtras }),
     ]);
+    // 05/12 (build 46): without internet, the account's last valid data (never "Vendedor" / an empty plan);
+    // only the default month view is cached, and only after a successful load
+    const padrao = !customStartDate && !customEndDate;
+    const semRede = respostas.some((r) => semConexao((r as { error?: { message?: string } | null }).error));
+    let dados = respostas.map((r) => (r as { data: unknown }).data);
+    if (semRede && padrao) {
+      const c = lerCacheConta<unknown[]>(user.id, "dashboard");
+      if (c) { dados = c.dados; setDadosDe(quandoFoiSalvo(c.salvoEm)); }
+      else setDadosDe("indisponivel");
+    } else if (padrao && !respostas.some((r) => (r as { error?: unknown }).error)) {
+      guardarCacheConta(user.id, "dashboard", dados);
+      setDadosDe(null);
+    }
+    const [profile, todayData, weekData, monthData, todayChallenge, monthExpenses, todayGoalPlan, diasTrabalhadosRpc] = dados as [
+      { monthly_goal: number | null; nickname: string | null } | null, any[] | null, any[] | null, any[] | null,
+      any[] | null, any[] | null, { daily_goal: number } | null, unknown,
+    ];
 
     /* ---- DIA TRABALHADO (constância) ----
        A regra mora na RPC orbis_dias_trabalhados: precisa das DUAS coisas no
@@ -283,6 +305,7 @@ export default function Index() {
       const totalIncome = monthData.reduce((sum, day) => sum + vendidoDoDia(day), 0);
       const totalExpenses = monthData.reduce((sum, day) => sum + (day.total_debt || 0), 0); // o que faltou cair: mostrado à parte
       const totalCost = monthData.reduce((sum, day) => sum + (day.cost || 0), 0);
+      setDiasMes(monthData.map((day) => ({ vendido: vendidoDoDia(day), custo: day.cost || 0 })));
       const totalTransport = monthData.reduce((sum, day) => sum + (Number((day as any).transport_cost) || 0), 0);
       const totalFood = monthData.reduce((sum, day) => sum + (Number((day as any).food_cost) || 0), 0);
       // Custos lançados no botão "Custos do dia" (personal_expenses) também abatem do líquido.
@@ -453,9 +476,13 @@ export default function Index() {
   const recebidoHoje = todaySales?.total_profit || 0;
   const naoCaiuHoje = todaySales?.total_debt || 0;
   const dailyProfit = recebidoHoje + naoCaiuHoje;
-  const faturamentoMes = monthlyStats.totalIncome;
   const recebidoMes = Math.max(0, monthlyStats.totalIncome - (monthlyStats.totalExpenses || 0));
-  const lucroLiquido = monthlyStats.totalIncome - monthlyStats.totalCost - monthlyStats.totalTransport - monthlyStats.totalFood - monthExpensesTotal;
+  // 05/12 (build 46): one rule with Finanças/Relatório. Released accounts read the Financial Core;
+  // the others keep the daily numbers. A cost that is unknown is never zero: no profit figure then.
+  const financeiro = financeiroDashboard(core.data, {
+    faturamento: monthlyStats.totalIncome, custoMercadoria: monthlyStats.totalCost, transporte: monthlyStats.totalTransport,
+    alimentacao: monthlyStats.totalFood, outros: monthExpensesTotal, dias: diasMes,
+  });
   const progressoMeta = calculateGoalProgress();
 
   // Daily goal calc
@@ -463,7 +490,6 @@ export default function Index() {
   // cai pra meta mensal ÷ 26 quando ainda não há meta do dia definida.
   const dailyGoal = dailyGoalPlan > 0 ? dailyGoalPlan : (monthlyGoal > 0 ? Math.round(monthlyGoal / 26) : 200);
   const totalSalesToday = salesCountToday;
-  const custosTotal = monthlyStats.totalCost + monthlyStats.totalTransport + monthlyStats.totalFood + monthExpensesTotal;
   // O que aparece ao lado da meta do mês é a DIÁRIA DO PLANO dele (a mesma do
   // "Editar Planejamento": meta ÷ 4 ÷ dias por semana). Antes era "o que falta ÷
   // dias restantes" — no dia 31 isso dava "R$ 20.348/dia", número que não ajuda.
@@ -500,6 +526,12 @@ export default function Index() {
      - todo assunto num Bloco com a mesma borda — é a borda que dá contexto;
      - régua: 28px entre blocos (space-y-7). */
   return <div className="orbis-stagger bg-background px-1 pt-3 pb-10 space-y-7 overflow-x-hidden max-w-2xl mx-auto">
+      {dadosDe && (
+        <p className="text-[12px] font-semibold text-center rounded-full px-3 py-1.5 mx-auto" role="status"
+          style={{ color: "var(--orbis-fg-3)", background: "rgba(255,255,255,.05)", border: "1px solid var(--orbis-line)" }}>
+          {dadosDe === "indisponivel" ? "Sem internet · seus dados aparecem quando a conexão voltar" : `Sem internet · mostrando seus dados de ${dadosDe}`}
+        </p>
+      )}
       <HeaderV9 nome={nickname || "vendedor"} chama={<ChamaTopo userId={user.id} onAbrir={() => setPainelChama(true)} />} />
       <ConstanciaPainel userId={user.id} open={painelChama} onOpenChange={setPainelChama} />
       {/* 05/11 (Rick): the DEFCON 4 closed → "Aperte pra acender o fogo" → the +1 plays once → "Combinado!" opens the calendar panel */}
@@ -546,7 +578,7 @@ export default function Index() {
       <div>
       <SemanaRow workingDays={workingDays} diasTrabalhados={diasTrabalhados} folgaMissao={missao?.folgas ?? null} />
       <HeroCard
-        faturamento={faturamentoMes}
+        faturamento={financeiro.faturamento}
         meta={missao ? missao.faturamento : monthlyGoal}
         diaria={ritmoDia}
         vendidoHoje={dailyProfit}
@@ -561,24 +593,11 @@ export default function Index() {
       {/* X1 saiu do Dashboard (Rick, 09/09): a Home responde "como estou hoje",
           e convite de duelo vive na tela de Competições. */}
 
-      {/* Financeiro: bloco com borda própria — "Ver detalhes" abre os custos */}
-      <Bloco titulo="Financeiro" acao="Ver detalhes" onAcao={() => setShowCustos(true)}>
-        <FinanceiroFlat lucro={lucroLiquido} custos={custosTotal} />
+      {/* Financeiro: "Ver detalhes" abre a tela de Finanças (05/12, Rick). O gerenciador de custos
+          continua no DEFCON, onde os custos do dia são lançados. */}
+      <Bloco titulo="Financeiro" acao="Ver detalhes" onAcao={() => navigate("/finances")}>
+        <FinanceiroFlat lucro={financeiro.lucro} custos={financeiro.custos} falta={financeiro.falta} />
       </Bloco>
-
-      {/* Gerenciador de custos (mesmo do DEFCON): lista custos manuais E o CMV de
-          cada dia, com apagar/zerar. Ao fechar, recarrega o painel — o lucro muda
-          na frente do vendedor, sem F5. */}
-      {showCustos && (
-        <QuickExpenseButton
-          open={showCustos}
-          hideFab
-          onOpenChange={(o) => {
-            setShowCustos(o);
-            if (!o) loadDashboardData();
-          }}
-        />
-      )}
 
 
       {/* Seu jogo: lista neutra (patente, ranking, competições) — a identidade forte

@@ -17,12 +17,15 @@ const SUB = "#b9b3a6";
 export function textoDoEstado(c: Constancia): { titulo: string; texto: string; cor: string } | null {
   if (c.estado === "congelada") return { titulo: "Sua chama congelou", cor: "#9FD6F5",
     texto: c.hoje_trabalhou ? "Você vendeu hoje: ela descongela no fim do dia." : `Você não trabalhou ${c.faltas === 1 ? "um dia" : `${c.faltas} dias`} de trabalho. Pra descongelar, vende hoje.` };
+  // 05/12 (build 46, constância v2): no rescue — a planned day without work ended the streak; the next one starts at 1
+  if (c.estado === "perdeu" && c.versao === 2) return { titulo: "Sua chama apagou", cor: "#e5737f",
+    texto: `Um dia de trabalho planejado passou sem venda. Venda hoje e ela acende de novo: 1 dia. Seu recorde de ${c.recorde} ${c.recorde === 1 ? "dia" : "dias"} continua seu.` };
   if (c.estado === "perdeu") return { titulo: "Sua chama apagou", cor: "#e5737f",
     texto: `3 dias de trabalho sem vender. Você tinha ${c.guardados} dias: venda 7 dias de trabalho seguidos e eles voltam, com mais 7.` };
   if (c.estado === "resgate") return { titulo: `Resgate: ${c.resgate} de 7 dias`, cor: OURO,
     texto: `Faltam ${7 - c.resgate}. Complete e sua chama volta com ${c.guardados + 7} dias. Faltou 1 dia de trabalho, perde tudo.` };
   if (c.estado === "acesa" && c.hoje_trabalha && !c.hoje_trabalhou && c.dias > 0) return { titulo: "Hoje é dia de trabalho", cor: OURO,
-    texto: "Abra o Foco e sua chama cresce mais um dia." };
+    texto: c.versao === 2 ? "Uma venda hoje (ou um bloco com abordagens) e sua chama cresce mais um dia." : "Abra o Foco e sua chama cresce mais um dia." };
   return null;
 }
 

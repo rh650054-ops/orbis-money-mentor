@@ -12,6 +12,8 @@ export const financeiroMesSchema = z.object({
   a_receber: n,
   cmv: n,
   faturamento_sem_custo: n,
+  // 05/12 (build 46): sales found by the bank (reconciled), inside faturamento, cost unknown; absent on an older server
+  vendas_banco: n.optional().catch(0).default(0),
   sem_custo: z.object({ sem_produto: n, produto_sem_custo: n }),
   despesas_operacionais: n,
   // 29/11 (Entrega 2): operating expenses split; absent on an older server

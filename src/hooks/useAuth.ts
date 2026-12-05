@@ -52,13 +52,24 @@ function getSnapshot(): AuthState {
   return state;
 }
 
+/** An offline day still waiting to be sent (synced_at empty and something recorded). */
+export function diaOfflinePendente(chave: string): boolean {
+  try {
+    const d = JSON.parse(localStorage.getItem(chave) || "null") as { synced_at?: string | null; sales?: unknown[]; approaches?: number } | null;
+    return !!d && !d.synced_at && ((d.sales?.length ?? 0) > 0 || (d.approaches ?? 0) > 0);
+  } catch { return true; }   // unreadable: keep it rather than risk a sale
+}
+
 const signOut = async () => {
   // Limpa o estado local do usuário antes de sair — senão a PRÓXIMA conta no
   // mesmo navegador "herda" flags (onboarding, tours, lembretes, cache) da
   // conta anterior. (As chaves já são por usuário, mas isso garante a limpeza.)
   try {
     Object.keys(localStorage).forEach((k) => {
-      if (k.startsWith("orbis_") || k.startsWith("last")) localStorage.removeItem(k);
+      // 05/12 (build 46): an offline day not sent yet is a pending SALE, not a preference: it stays on the
+      // phone (keyed by its account) and goes up when that account signs in again — never lost on sign-out
+      if (k.startsWith("orbis_dia_offline_") && diaOfflinePendente(k)) return;
+      if (k.startsWith("orbis_") || k.startsWith("last") || k.startsWith("vant_cache_")) localStorage.removeItem(k);
     });
   } catch (e) {
     avisar.silencioso("useAuth: limpar chaves locais no logout", e);

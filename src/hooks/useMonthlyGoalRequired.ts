@@ -29,11 +29,20 @@ export function useMonthlyGoalRequired(userId: string | undefined): UseMonthlyGo
     
     try {
       // Get user profile
-      const { data: profile } = await supabase
+      const { data: profile, error } = await supabase
         .from("profiles")
         .select("monthly_goal, week_start_date, goal_hours, weekly_work_days")
         .eq("user_id", userId)
         .maybeSingle();
+
+      // 05/12 (build 46): no answer (offline, server down) is NOT "never planned": never force the
+      // first-time planning on an existing account because the profile could not be read
+      if (error || (profile == null && typeof navigator !== "undefined" && navigator.onLine === false)) {
+        setIsRequired(false);
+        setReason(null);
+        setIsLoading(false);
+        return;
+      }
 
       // Check if it's the first time (no monthly goal set or zero)
       const hasMonthlyGoal = profile?.monthly_goal && profile.monthly_goal > 0;

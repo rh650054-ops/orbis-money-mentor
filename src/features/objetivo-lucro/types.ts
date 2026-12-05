@@ -85,6 +85,14 @@ export const desafioSchema = z.object({
     ritmo: z.enum(["adiantado", "no_plano", "atrasado"]).nullable().catch(null),
     atraso: z.coerce.number().nullable().catch(null),
   }),
+  /** 05/12 (build 46): what today's target is made of, on the Financial Core's rule (absent on an older server) */
+  meta: z.object({
+    faturar: num, faturar_total: num, /** contribution margin %, never the net margin */ margem_contribuicao: num, margem_fonte: z.string().catch("missao"),
+    despesas_previstas: num, dias_restantes: num,
+    horas: z.coerce.number().nullable().catch(null), por_hora: z.coerce.number().nullable().catch(null),
+    lucro_apurado: z.boolean().catch(true), vendido_sem_custo: num,
+    faltam_dados: z.array(z.string()).catch([]),
+  }).nullable().optional().catch(null),
   dias: z.array(z.object({ dia: z.string(), unid: num, lucro: num })).catch([]),
   /** 28/10: the day-by-day plan he accepted (empty for missions created before) */
   plano: z.array(z.object({ d: z.string(), t: z.boolean().catch(false), u: num })).catch([]),
