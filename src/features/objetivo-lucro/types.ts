@@ -87,7 +87,7 @@ export const desafioSchema = z.object({
   }),
   /** 05/12 (build 46): what today's target is made of, on the Financial Core's rule (absent on an older server) */
   meta: z.object({
-    faturar: num, faturar_total: num, margem: num, margem_fonte: z.string().catch("missao"),
+    faturar: num, faturar_total: num, /** contribution margin %, never the net margin */ margem_contribuicao: num, margem_fonte: z.string().catch("missao"),
     despesas_previstas: num, dias_restantes: num,
     horas: z.coerce.number().nullable().catch(null), por_hora: z.coerce.number().nullable().catch(null),
     lucro_apurado: z.boolean().catch(true), vendido_sem_custo: num,
