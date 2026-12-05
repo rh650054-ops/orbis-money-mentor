@@ -41,8 +41,13 @@ describe("Dashboard Financeiro — one rule (homologation build 46)", () => {
     expect(financeiroDashboard(vazio, legado([]))).toMatchObject({ lucro: 0, falta: null });
   });
 
-  it("not released: a day sold without cost hides the profit", () => {
-    const r = financeiroDashboard(null, legado([{ vendido: 180, custo: 44.55 }, { vendido: 511, custo: 0 }]));
+  it("not released: a day sold without cost takes his own cost ratio (build 47)", () => {
+    const r = financeiroDashboard(null, legado([{ vendido: 200, custo: 50 }, { vendido: 400, custo: 0 }], { faturamento: 600 }));
+    expect(r).toMatchObject({ custos: 150, lucro: 450, falta: null });
+  });
+
+  it("not released with no costed day at all: still not measured", () => {
+    const r = financeiroDashboard(null, legado([{ vendido: 511, custo: 0 }]));
     expect(r.lucro).toBeNull();
     expect(r.falta).toContain("511");
   });
