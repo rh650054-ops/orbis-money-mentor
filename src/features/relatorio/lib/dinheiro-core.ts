@@ -8,6 +8,7 @@ export interface LinhaCore { chave: string; titulo: string; origem: string; valo
 export interface DinheiroCore { caiu: number; lucro: { selo: Selo; valor: number | null; faixa: [number, number] | null }; linhas: LinhaCore[] }
 
 const pct = (v: number, base: number) => Math.round((100 * v) / base);
+const reaisInteiro = (v: number) => `R$ ${Math.round(v).toLocaleString("pt-BR")}`;
 
 export function dinheiroCore(f: FinanceiroMes, caiuSemCore: number): DinheiroCore {
   const r = f.resultados;
@@ -29,7 +30,7 @@ export function dinheiroCore(f: FinanceiroMes, caiuSemCore: number): DinheiroCor
     caiu,
     lucro,
     linhas: [
-      { chave: "vendeu", titulo: "Vendeu", origem: "vendas do DEFCON", valor: f.faturamento },
+      { chave: "vendeu", titulo: "Vendeu", origem: f.vendas_banco > 0 ? `vendas registradas + ${reaisInteiro(f.vendas_banco)} achadas no banco` : "vendas registradas (DEFCON, Quick e Vender)", valor: f.faturamento },
       { chave: "caiu", titulo: "Caiu no bolso", origem: r ? "Pix, dinheiro e cartão + recebidos depois" : "Pix + dinheiro + cartão", valor: caiu },
       { chave: "receber", titulo: "A receber", origem: "pendente: ainda pode cair, não é calote", valor: f.a_receber },
       { chave: "calotes", titulo: "Calotes confirmados", origem: recuperado > 0 ? `você marcou "não vai pagar" · R$ ${recuperado.toLocaleString("pt-BR")} recuperado depois` : `você marcou "não vai pagar"`, valor: perdas },

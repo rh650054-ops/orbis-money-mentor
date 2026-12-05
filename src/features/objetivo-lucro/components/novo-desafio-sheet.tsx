@@ -73,7 +73,8 @@ export function NovoDesafioSheet({ open, onOpenChange }: { open: boolean; onOpen
     const planoDias = crono.dias.map((d) => ({ d: d.data, t: d.trabalha, u: d.unid }));
     criar.mutate({ alvo, dias, diasTrabalho: trabalho, ia, plano: planoDias, caloteFonte: fonte }, {
       onSuccess: () => { toast({ title: "Desafio criado", description: `${brl0(alvo)} de lucro em ${dias} dias. Bora!` }); fechar(false); },
-      onError: () => toast({ title: "Não deu pra criar o desafio", description: "Tenta de novo em instantes.", variant: "destructive" }),
+      // 05/12 (build 46): say plainly that nothing was saved (an offline tap looked like a created mission)
+      onError: () => toast({ title: "A missão não foi criada", description: navigator.onLine === false ? "Sem internet: nada foi salvo. Conecte e toque de novo." : "O servidor não confirmou. Nada foi salvo — toque de novo.", variant: "destructive" }),
     });
   };
 

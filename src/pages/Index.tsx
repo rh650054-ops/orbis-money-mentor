@@ -29,6 +29,7 @@ import ConfirmarEmailNudge from "@/components/ConfirmarEmailNudge";
 import { lembrarMetaDia } from "@/shared/lib/offline-day";
 import { avisar } from "@/shared/lib/avisar";
 import { useMissaoResumo } from "@/features/objetivo-lucro";
+import { financeiroDashboard, useFinanceiroMes } from "@/features/financas-resumo";
 import { ChamaTopo, ConstanciaPainel, FimDoDia, fimDoDiaPendente, limparFimDoDia, useCelebrarConstancia, useConstanciaQuery } from "@/features/constancia";
 
 const REWARD_TIERS = [
@@ -41,6 +42,7 @@ const REWARD_TIERS = [
 export default function Index() {
   const navigate = useNavigate();
   const { user, loading } = useAuth();
+  const core = useFinanceiroMes(user?.id);
   const jornada = useJornada();
   const { toast } = useToast();
 
@@ -70,6 +72,8 @@ export default function Index() {
   const [filterType, setFilterType] = useState<"day" | "week" | "month" | "all" | "custom">("month");
   const [salesCountToday, setSalesCountToday] = useState(0);
   const [monthExpensesTotal, setMonthExpensesTotal] = useState(0);
+  // 05/12 (build 46): each day's sold and cost, so a day sold without cost is never a 100% margin
+  const [diasMes, setDiasMes] = useState<{ vendido: number; custo: number }[]>([]);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isLoadingData, setIsLoadingData] = useState(true);
   // Tem cache do dashboard? Sem cache (1º acesso), mostrar a tela real durante o load
@@ -290,6 +294,7 @@ export default function Index() {
       const totalIncome = monthData.reduce((sum, day) => sum + vendidoDoDia(day), 0);
       const totalExpenses = monthData.reduce((sum, day) => sum + (day.total_debt || 0), 0); // o que faltou cair: mostrado à parte
       const totalCost = monthData.reduce((sum, day) => sum + (day.cost || 0), 0);
+      setDiasMes(monthData.map((day) => ({ vendido: vendidoDoDia(day), custo: day.cost || 0 })));
       const totalTransport = monthData.reduce((sum, day) => sum + (Number((day as any).transport_cost) || 0), 0);
       const totalFood = monthData.reduce((sum, day) => sum + (Number((day as any).food_cost) || 0), 0);
       // Custos lançados no botão "Custos do dia" (personal_expenses) também abatem do líquido.
@@ -460,9 +465,13 @@ export default function Index() {
   const recebidoHoje = todaySales?.total_profit || 0;
   const naoCaiuHoje = todaySales?.total_debt || 0;
   const dailyProfit = recebidoHoje + naoCaiuHoje;
-  const faturamentoMes = monthlyStats.totalIncome;
   const recebidoMes = Math.max(0, monthlyStats.totalIncome - (monthlyStats.totalExpenses || 0));
-  const lucroLiquido = monthlyStats.totalIncome - monthlyStats.totalCost - monthlyStats.totalTransport - monthlyStats.totalFood - monthExpensesTotal;
+  // 05/12 (build 46): one rule with Finanças/Relatório. Released accounts read the Financial Core;
+  // the others keep the daily numbers. A cost that is unknown is never zero: no profit figure then.
+  const financeiro = financeiroDashboard(core.data, {
+    faturamento: monthlyStats.totalIncome, custoMercadoria: monthlyStats.totalCost, transporte: monthlyStats.totalTransport,
+    alimentacao: monthlyStats.totalFood, outros: monthExpensesTotal, dias: diasMes,
+  });
   const progressoMeta = calculateGoalProgress();
 
   // Daily goal calc
@@ -470,7 +479,6 @@ export default function Index() {
   // cai pra meta mensal ÷ 26 quando ainda não há meta do dia definida.
   const dailyGoal = dailyGoalPlan > 0 ? dailyGoalPlan : (monthlyGoal > 0 ? Math.round(monthlyGoal / 26) : 200);
   const totalSalesToday = salesCountToday;
-  const custosTotal = monthlyStats.totalCost + monthlyStats.totalTransport + monthlyStats.totalFood + monthExpensesTotal;
   // O que aparece ao lado da meta do mês é a DIÁRIA DO PLANO dele (a mesma do
   // "Editar Planejamento": meta ÷ 4 ÷ dias por semana). Antes era "o que falta ÷
   // dias restantes" — no dia 31 isso dava "R$ 20.348/dia", número que não ajuda.
@@ -553,7 +561,7 @@ export default function Index() {
       <div>
       <SemanaRow workingDays={workingDays} diasTrabalhados={diasTrabalhados} folgaMissao={missao?.folgas ?? null} />
       <HeroCard
-        faturamento={faturamentoMes}
+        faturamento={financeiro.faturamento}
         meta={missao ? missao.faturamento : monthlyGoal}
         diaria={ritmoDia}
         vendidoHoje={dailyProfit}
@@ -571,7 +579,7 @@ export default function Index() {
       {/* Financeiro: "Ver detalhes" abre a tela de Finanças (05/12, Rick). O gerenciador de custos
           continua no DEFCON, onde os custos do dia são lançados. */}
       <Bloco titulo="Financeiro" acao="Ver detalhes" onAcao={() => navigate("/finances")}>
-        <FinanceiroFlat lucro={lucroLiquido} custos={custosTotal} />
+        <FinanceiroFlat lucro={financeiro.lucro} custos={financeiro.custos} falta={financeiro.falta} />
       </Bloco>
 
 
