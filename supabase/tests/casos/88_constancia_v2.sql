@@ -91,6 +91,31 @@ select pg_temp.dia(:'d', 4); select pg_temp.dia(:'d', 2); select pg_temp.dia(:'d
 select t.igual('N9 a break after the cutover ends the carried streak too (2 days since)', (pg_temp.c(:'d') ->> 'dias')::int, 2);
 select t.igual('N9b ...the record is preserved', (pg_temp.c(:'d') ->> 'recorde')::int, 87);
 
+-- L: the 48 h of the Quick sync and an undone sale
+select t.vendedor('Chama L') as l \gset
+select pg_temp.migrar(:'l', 3, 10, 10);
+select pg_temp.dia(:'l', 3); select pg_temp.dia(:'l', 2, 0); select pg_temp.dia(:'l', 1);
+select public.constancia_fechar_dia(:'l', t.dia(d)) from generate_series(1, 3) d;
+select t.igual('L1 day 2 closed without a sale: the streak broke (1)', (pg_temp.c(:'l') ->> 'dias')::int, 1);
+-- the offline sale of day 2 arrives the next day (synced with its original time)
+insert into public.defcon_sales (user_id, session_id, amount, method, created_at)
+select :'l', id, 20, 'pix', t.hora(2, '18:00') from public.challenge_sessions where user_id = :'l' and date = t.dia(2);
+select t.igual('L2 a legitimate sale synced the next day restores the day: no unfair loss (10 + 3)', (pg_temp.c(:'l') ->> 'dias')::int, 13);
+select public.constancia_fechar_dias();
+select t.verdade('L3 the nightly close records it on the closed day (plan untouched)', (select valido and planejado from public.constancia_dias where user_id = :'l' and dia = t.dia(2)));
+-- the last (only) sale of day 1 undone the next day: day 1 is no longer worked
+delete from public.defcon_sales s using public.challenge_sessions cs where cs.id = s.session_id and cs.user_id = :'l' and cs.date = t.dia(1);
+select t.igual('L4 the last sale of a day undone: that day does not count (break at day 1)', (pg_temp.c(:'l') ->> 'dias')::int, 0);
+select t.igual('L4b ...the record keeps the best streak', (select recorde from public.constancia_estado where user_id = :'l'), 13);
+-- a day older than the window is final
+select t.verdade('L5 a day older than 48 h is final', (select valido from public.constancia_dias where user_id = :'l' and dia = t.dia(3)));
+-- today: the last sale of today undone → not worked today
+select t.vendedor('Chama T') as tt \gset
+select pg_temp.migrar(:'tt', 0, 4, 4);
+select pg_temp.dia(:'tt', 0);
+delete from public.defcon_sales s using public.challenge_sessions cs where cs.id = s.session_id and cs.user_id = :'tt';
+select t.verdade('L6 today''s only sale undone: today not worked, no celebration', (pg_temp.c(:'tt') ->> 'dias')::int = 4 and not (pg_temp.c(:'tt') ->> 'celebrar')::boolean);
+
 -- E: today's work and the animation once
 select t.vendedor('Chama E') as e \gset
 select pg_temp.migrar(:'e', 0, 4, 4);

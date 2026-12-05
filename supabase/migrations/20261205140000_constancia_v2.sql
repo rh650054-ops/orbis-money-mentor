@@ -98,6 +98,11 @@ begin
       perform public.constancia_fechar_dia(e.user_id, d);
       n := n + 1; d := d + 1;
     end loop;
+    -- the sync window: the last 2 closed days are re-read (worked only; their plan stays as closed)
+    update public.constancia_dias cd set valido = f.fonte is not null, fonte = f.fonte
+      from (select dd.dia, public.constancia_dia_fonte(e.user_id, dd.dia) as fonte
+              from public.constancia_dias dd where dd.user_id = e.user_id and dd.dia >= ontem - 1) f
+     where cd.user_id = e.user_id and cd.dia = f.dia and cd.valido is distinct from (f.fonte is not null);
     update public.constancia_estado x set recorde = greatest(x.recorde, (public.constancia_v2_de(e.user_id, null) ->> 'dias')::int)
      where x.user_id = e.user_id;
   end loop;
@@ -117,7 +122,13 @@ begin
   if not found then return public.constancia_calcular(p_user, p_mes); end if;   -- not migrated: the old flame
 
   -- closed days from the ledger; days not closed yet (the nightly close did not run) read live, never written here
-  with fechados as (select x.dia, x.valido, x.planejado from public.constancia_dias x where x.user_id = p_user),
+  -- 05/12 (Rick): a quick sale kept offline can arrive up to 48 h later, and the last sale of a day can be
+  -- undone: the last 2 closed days keep THEIR plan but their "worked" is read live (a legitimate late sale
+  -- never costs the streak; an undone sale never keeps it). Older days are final.
+  with fechados as (select x.dia,
+                           case when x.dia >= hoje - 2 then public.constancia_dia_fonte(p_user, x.dia) is not null else x.valido end as valido,
+                           x.planejado
+                      from public.constancia_dias x where x.user_id = p_user),
   abertos as (select g::date as dia, public.constancia_dia_fonte(p_user, g::date) is not null as valido, public.constancia_dia_trabalho(p_user, g::date) as planejado
                 from generate_series(greatest(e.desde, coalesce((select max(f.dia) + 1 from fechados f), e.desde), hoje - 7), hoje - 1, interval '1 day') g),
   todos as (select * from fechados union all select * from abertos)
@@ -149,7 +160,8 @@ begin
                when d > hoje then case when public.constancia_dia_trabalho(p_user, d) then 'futuro' else 'folga' end
                when dl.dia is null then case when public.constancia_dia_fonte(p_user, d) is not null then 'trabalhou'
                                              when public.constancia_dia_trabalho(p_user, d) then 'faltou' else 'folga' end
-               when dl.valido then 'trabalhou' when dl.planejado then 'faltou' else 'folga' end);
+               when (case when d >= hoje - 2 then public.constancia_dia_fonte(p_user, d) is not null else dl.valido end) then 'trabalhou'
+               when dl.planejado then 'faltou' else 'folga' end);
       end if;
       d := d + 1;
     end loop;
