@@ -198,5 +198,69 @@ QuickArmazem.limpar()
 checar("13f sign-out wipes every cached answer", QuickArmazem.painelServidor == nil)
 try? FileManager.default.removeItem(at: pastaTeste)
 
+// ---- 14. "Meta do mês" widget (02/12/2026): month total, what is left and the pace per working day ----
+do {
+    let quarta = ISO8601DateFormatter().date(from: "2026-12-02T15:00:00Z")!   // Wed 02/12, 12:00 in Brazil
+    func mes(dia: String = "2026-12-02", mes: String = "2026-12", ateOntem: Double, doDia: Double, meta: Double = 6000,
+             semana: [Int] = [2, 3, 4, 5, 6, 7]) -> QuickArmazem.Mes {
+        .init(conta: "c", mes: mes, dia: dia, ateOntem: ateOntem, doDia: doDia, meta: meta, diasTrabalho: semana, atualizadoEm: 0)
+    }
+    let a = MesConta.calcular(mes(ateOntem: 1215, doDia: 25), hojeAoVivo: 25, agora: quarta)!
+    checar("14a today written and live are the same day: counted once", abs(a.vendido - 1240) < 0.001 && abs(a.restante - 4760) < 0.001)
+    checar("14b Mon-Sat from 02/12 to 31/12 = 26 working days (4 Sundays out)", a.diasRestantes == 26)
+    checar("14c pace = left / working days left, rounded to R$ 10 like the month card", a.ritmo == 180)
+    let b = MesConta.calcular(mes(ateOntem: 1215, doDia: 25), hojeAoVivo: 40, agora: quarta)!
+    checar("14d a Quick-button sale (live > recorded) counts at once", abs(b.vendido - 1255) < 0.001)
+    let c = MesConta.calcular(mes(dia: "2026-12-01", ateOntem: 1000, doDia: 200), hojeAoVivo: 50, agora: quarta)!
+    checar("14e written yesterday: yesterday counts whole, plus today's live", abs(c.vendido - 1250) < 0.001 && !c.atualizado)
+    checar("14f another month: nothing shown (open the app)", MesConta.calcular(mes(mes: "2026-11", ateOntem: 5000, doDia: 0), hojeAoVivo: nil, agora: quarta) == nil)
+    let d = MesConta.calcular(mes(ateOntem: 6100, doDia: 25), hojeAoVivo: nil, agora: quarta)!
+    checar("14g goal reached: nothing left, no pace, shows the amount above", d.restante == 0 && d.ritmo == nil && abs(d.acima - 125) < 0.001)
+    checar("14h every day set: 30 days left", MesConta.calcular(mes(ateOntem: 0, doDia: 0, semana: [1, 2, 3, 4, 5, 6, 7]), hojeAoVivo: nil, agora: quarta)!.diasRestantes == 30)
+    // 14j profit mission (Rick 02/12): goal = mission revenue, days = the mission's work dates from today
+    var comMissao = mes(ateOntem: 0, doDia: 25, meta: 14205)
+    comMissao.datasTrabalho = (1...21).map { String(format: "2026-12-%02d", $0) }   // 01/12 is past; 20 from today
+    comMissao.lucroAlvo = 10000
+    let e = MesConta.calcular(comMissao, hojeAoVivo: 25, agora: quarta)!
+    checar("14j mission: goal is its revenue, profit target carried", abs(e.meta - 14205) < 0.001 && e.lucroAlvo == 10000 && abs(e.restante - 14180) < 0.001)
+    checar("14k mission: days are its work dates from today (past ones out), pace per those days", e.diasRestantes == 20 && e.ritmo == 710)
+    let ultimo = ISO8601DateFormatter().date(from: "2026-12-31T15:00:00Z")!
+    checar("14i last day of the month (a working day) = 1 day, pace = all that is left",
+           MesConta.diasDeTrabalho(desde: ultimo, semana: [2, 3, 4, 5, 6, 7]) == 1)
+}
+
+// 15. sales kept on the phone without a connection (homologation build 46, 05/12/2026)
+do {
+    let pastaFila = FileManager.default.temporaryDirectory.appendingPathComponent("vq-fila-\(UUID().uuidString)")
+    QuickArmazem.pastaDeTeste = pastaFila
+    defer { try? FileManager.default.removeItem(at: pastaFila); QuickArmazem.pastaDeTeste = nil }
+    func venda(_ id: String, conta: String = "A", quando: Double, valor: Double = 20) -> QuickArmazem.VendaGuardada {
+        .init(id: id, conta: conta, quando: quando, origem: "atividade", opcao: "p:prod1:1", valor: valor, metodo: "pix",
+              produto: "prod1", qtd: 1, sessao: "S1", bloco: 2, estado: "guardada")
+    }
+    QuickArmazem.guardarVenda(venda("v1", quando: 1000))
+    QuickArmazem.guardarVenda(venda("v2", quando: 2000, valor: 35))
+    QuickArmazem.guardarVenda(venda("v1", quando: 1000))
+    checar("15a a kept sale is written once per tap id (a second write of the same tap never duplicates)", QuickArmazem.vendasGuardadas.count == 2)
+    let lida = QuickArmazem.vendasGuardadas.first { $0.id == "v2" }!
+    checar("15b price, product, quantity, method, session, block and original time survive on disk",
+           lida.valor == 35 && lida.produto == "prod1" && lida.qtd == 1 && lida.metodo == "pix" && lida.sessao == "S1" && lida.bloco == 2 && lida.quando == 2000)
+    QuickArmazem.vendaTentada("v1")
+    checar("15c no answer: kept, one more attempt counted", QuickArmazem.vendasGuardadas.first { $0.id == "v1" }?.tentativas == 1)
+    QuickArmazem.vendaParaRevisao("v2", motivo: "revisao_mais_de_48h")
+    let rev = QuickArmazem.vendasGuardadas.first { $0.id == "v2" }
+    checar("15d a refusal never drops the sale: it waits for review with the reason", rev?.estado == "revisao" && rev?.motivo == "revisao_mais_de_48h")
+    QuickArmazem.vendaSincronizada("v1")
+    checar("15e only a confirmed sync removes it", QuickArmazem.vendasGuardadas.map(\.id) == ["v2"])
+    QuickArmazem.guardarVenda(venda("b1", conta: "B", quando: 3000))
+    QuickArmazem.limpar()
+    checar("15f signing out keeps the kept sales (each one carries its account)", QuickArmazem.vendasGuardadas.count == 2)
+    checar("15g server confirmed (200, ok) = synced", QuickServidor.situacaoDaSincronia(status: 200, ok: true, motivo: nil) == .sincronizada)
+    checar("15h a duplicate resend answered ok (the server applies an id once) = synced", QuickServidor.situacaoDaSincronia(status: 200, ok: true, motivo: "repetido") == .sincronizada)
+    checar("15i server error / no signal = still kept", QuickServidor.situacaoDaSincronia(status: 503, ok: false, motivo: nil) == .inconclusiva)
+    checar("15j expired credential is not the sale's fault = still kept", QuickServidor.situacaoDaSincronia(status: 200, ok: false, motivo: "credencial_expirada") == .inconclusiva)
+    checar("15k older than 48 h = review, never dropped", QuickServidor.situacaoDaSincronia(status: 200, ok: false, motivo: "revisao_mais_de_48h") == .revisao("revisao_mais_de_48h"))
+}
+
 print("\n\(total - falhas)/\(total) ok")
 exit(falhas == 0 ? 0 : 1)

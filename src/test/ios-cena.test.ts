@@ -24,3 +24,40 @@ describe("iOS window root", () => {
     expect(ler("ios/App/App/Base.lproj/Main.storyboard")).toMatch(/customClass="MainViewController"/);
   });
 });
+
+describe("VANT Focus base (29/11/2026)", () => {
+  it("MainViewController also registers VANT Focus, VANT Quick stays", () => {
+    const vc = ler("ios/App/App/MainViewController.swift");
+    expect(vc).toMatch(/registerPluginInstance\(VantQuickPlugin\(\)\)/);
+    expect(vc).toMatch(/registerPluginInstance\(VantFocusPlugin\(\)\)/);
+  });
+
+  it("app and the three extensions carry Family Controls and the shared App Group; VANT Quick unchanged", () => {
+    for (const f of ["App/App.entitlements", "VantFocusMonitor/VantFocusMonitor.entitlements", "VantFocusEscudo/VantFocusEscudo.entitlements", "VantFocusAcao/VantFocusAcao.entitlements"]) {
+      const e = ler(`ios/App/${f}`);
+      expect(e, f).toMatch(/com\.apple\.developer\.family-controls<\/key>\s*<true\/>/);
+      expect(e, f).toMatch(/group\.app\.vant\.vendas/);
+    }
+    expect(ler("ios/App/VantQuick/VantQuick.entitlements")).not.toMatch(/family-controls/);
+  });
+
+  it("each extension declares its Screen Time extension point and principal class", () => {
+    const esperado: Record<string, [string, string]> = {
+      VantFocusMonitor: ["com.apple.deviceactivity.monitor-extension", "FocoMonitor"],
+      VantFocusEscudo: ["com.apple.ManagedSettingsUI.shield-configuration-service", "FocoEscudo"],
+      VantFocusAcao: ["com.apple.ManagedSettings.shield-action-service", "FocoAcao"],
+    };
+    for (const [alvo, [ponto, classe]] of Object.entries(esperado)) {
+      const p = ler(`ios/App/${alvo}/Info.plist`);
+      expect(p).toContain(`<string>${ponto}</string>`);
+      expect(p).toContain(`<string>$(PRODUCT_MODULE_NAME).${classe}</string>`);
+    }
+  });
+
+  it("the project builds the extensions with their final bundle ids and embeds them in the app", () => {
+    const pbx = ler("ios/App/App.xcodeproj/project.pbxproj");
+    for (const b of ["app.vant.vendas.focusmonitor", "app.vant.vendas.focusescudo", "app.vant.vendas.focusacao"]) expect(pbx).toContain(`PRODUCT_BUNDLE_IDENTIFIER = ${b};`);
+    for (const x of ["VantFocusMonitor", "VantFocusEscudo", "VantFocusAcao"]) expect(pbx).toContain(`${x}.appex in Embed Foundation Extensions`);
+    expect(pbx).toContain("VantQuick.appex in Embed Foundation Extensions");
+  });
+});

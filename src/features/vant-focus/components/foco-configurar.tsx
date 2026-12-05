@@ -5,6 +5,7 @@ import { Check, ChevronRight, Lock } from "lucide-react";
 import { Folha } from "@/shared/components/vant-ui";
 import { Cartao, COR, haptic } from "@/components/financas/planejar/ui";
 import { Capacitor } from "@capacitor/core";
+import { vantFocus } from "../api/ponte";
 import { useAcaoFoco, useEstadoFoco } from "../api/use-foco";
 import { pronto, resumoEscolha } from "../lib/regras";
 import { definirFocoLigado, focoLigado } from "../lib/sessao";
@@ -41,14 +42,22 @@ export function FocoConfigurar({ aberta, onFechar, conta }: { aberta: boolean; o
   const escolha = resumoEscolha(e);
   const permissaoSub = autorizado ? "Liberado" : android
     ? `${e?.usoLiberado ? "✓" : "•"} Acesso ao uso  ${e?.sobreposicaoLiberada ? "✓" : "•"} Sobrepor apps`
-    : e?.demo ? "Toque para simular a permissão" : e?.autorizacao === "negado" ? "Negado · libere em Ajustes > Tempo de Uso" : "Tempo de Uso do iPhone";
+    : e?.demo ? "Toque para simular a permissão" : e?.autorizacao === "negado" ? "Negado · libere em Ajustes > Tempo de Uso"
+    : e?.autorizacao === "revogado" ? "Retirada · libere de novo em Ajustes" : "Tempo de Uso do iPhone";
+  // "Ver" used to call autorizar again: with the permission already given iOS shows nothing (Rick, 01/12).
+  // Granted → open the system settings (Android: its usage / overlay pages via autorizar). Demo: nothing to see.
+  const permissao = () => {
+    if (!autorizado) return acao.mutate({ tipo: "autorizar" });
+    if (android) return acao.mutate({ tipo: "autorizar" });
+    if (!e?.demo) void vantFocus.abrirAjustes();
+  };
 
   return (
     <Folha aberta={aberta} onFechar={onFechar} titulo="VANT Focus" sub="Bloqueia os apps que tiram seu foco enquanto o DEFCON roda.">
       {e?.demo && <AvisoDemo />}
       <Cartao className="py-1">
-        <Passo n={1} feito={autorizado} titulo="Permissão" sub={permissaoSub} acao={autorizado ? "Ver" : "Permitir"}
-          ocupado={acao.isPending} onClick={() => acao.mutate({ tipo: "autorizar" })} />
+        <Passo n={1} feito={autorizado} titulo="Permissão" sub={permissaoSub} acao={autorizado ? (e?.demo ? "" : "Ajustes") : "Permitir"}
+          ocupado={acao.isPending || (autorizado && e?.demo === true)} onClick={permissao} />
         <div className="border-t" style={{ borderColor: "rgba(255,255,255,.06)" }} />
         <Passo n={2} feito={!!escolha} titulo="Apps para bloquear" sub={escolha || "Nenhum escolhido"} acao={escolha ? "Trocar" : "Escolher"}
           ocupado={acao.isPending || !autorizado} onClick={() => (usaLista ? setLista(true) : acao.mutate({ tipo: "escolherApps" }))} />

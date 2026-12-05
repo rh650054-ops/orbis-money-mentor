@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { getBrazilDate } from "@/shared/lib/date-utils";
 import { quick, temQuick } from "../api/ponte";
+import { quickKeys } from "../api/credencial";
 import { lerConfig } from "../lib/memoria";
 import { atividadeDoBloco, painelDoDia } from "../lib/regras";
 
@@ -28,6 +30,7 @@ const ATIVA = new Set(["running", "break", "lunch_pause", "block_report"]);
     The Live Activity exists only while a DEFCON session is on (block or pause) and ends with it. */
 export function useEspelhoQuick(conta: string | null, d: DefconParaEspelho) {
   const tempo = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const qc = useQueryClient();
   useEffect(() => {
     // while loading, totals are 0 and phase is "idle" by default: mirroring them would blank the
     // widget and end the Live Activity every time the DEFCON screen opens or comes back (build 29)
@@ -39,9 +42,12 @@ export function useEspelhoQuick(conta: string | null, d: DefconParaEspelho) {
         conta, data: getBrazilDate(), faturamento: d.totalSold, meta: d.dailyGoal,
         vendas: d.totalSalesCount, abordagens: d.totalApproaches, agora: Date.now(),
       }));
+      // 02/12 (Rick): the "Meta do mês" widget re-reads the month too, at once: a sale, or a DEFCON
+      // ended and reset (its day goes back to zero), never waits for the 5-minute refresh
+      void qc.invalidateQueries({ queryKey: [...quickKeys.byUser(conta), "mes"] });
     }, 800);
     return () => { if (tempo.current) clearTimeout(tempo.current); };
-  }, [conta, d.loading, d.totalSold, d.dailyGoal, d.totalSalesCount, d.totalApproaches]);
+  }, [conta, d.loading, d.totalSold, d.dailyGoal, d.totalSalesCount, d.totalApproaches, qc]);
 
   const bloco = d.blocks[d.currentBlockIndex];
   const inicio = d.blockStartedAt?.getTime() ?? null, fim = d.blockEndTime?.getTime() ?? null;

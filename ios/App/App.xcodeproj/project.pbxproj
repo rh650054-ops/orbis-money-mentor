@@ -27,6 +27,7 @@
 		A7C0DE000000000000000016 /* QuickIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000006 /* QuickIntents.swift */; };
 		A7C0DE000000000000000017 /* VantQuickBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000007 /* VantQuickBundle.swift */; };
 		A7C0DE000000000000000018 /* PainelWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000008 /* PainelWidget.swift */; };
+		A7C0DE0000000000000000F1 /* MesWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE0000000000000000F0 /* MesWidget.swift */; };
 		A7C0DE000000000000000019 /* VendaRapidaWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000009 /* VendaRapidaWidget.swift */; };
 		A7C0DE00000000000000001A /* DefconAtividade.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE00000000000000000A /* DefconAtividade.swift */; };
 		A7C0DE00000000000000001B /* Estilo.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE00000000000000000B /* Estilo.swift */; };
@@ -35,6 +36,19 @@
 		A7C0DE000000000000000103 /* QuickCofre.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000101 /* QuickCofre.swift */; };
 		A7C0DE000000000000000105 /* QuickServidor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000104 /* QuickServidor.swift */; };
 		A7C0DE000000000000000106 /* QuickServidor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000104 /* QuickServidor.swift */; };
+		F0C05E000000000000000104 /* VantFocusPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0C05E000000000000000103 /* VantFocusPlugin.swift */; };
+		F0C05E000000000000000105 /* FocoArmazem.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0C05E000000000000000101 /* FocoArmazem.swift */; };
+		F0C05E00000000000000010B /* FocoMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0C05E000000000000000106 /* FocoMonitor.swift */; };
+		F0C05E00000000000000010C /* FocoArmazem.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0C05E000000000000000101 /* FocoArmazem.swift */; };
+		F0C05E000000000000000114 /* VantFocusMonitor.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F0C05E00000000000000010A /* VantFocusMonitor.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		F0C05E00000000000000011C /* FocoEscudo.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0C05E000000000000000117 /* FocoEscudo.swift */; };
+		F0C05E000000000000000124 /* VantFocusEscudo.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F0C05E00000000000000011B /* VantFocusEscudo.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		F0C05E00000000000000012C /* FocoAcao.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0C05E000000000000000127 /* FocoAcao.swift */; };
+		F0C05E00000000000000012D /* FocoArmazem.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0C05E000000000000000101 /* FocoArmazem.swift */; };
+		F0C05E000000000000000135 /* VantFocusAcao.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F0C05E00000000000000012B /* VantFocusAcao.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		F0C05E0000000000000001A3 /* foco-marca.png in Resources */ = {isa = PBXBuildFile; fileRef = F0C05E0000000000000001A0 /* foco-marca.png */; };
+		F0C05E0000000000000001A4 /* foco-marca@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = F0C05E0000000000000001A1 /* foco-marca@2x.png */; };
+		F0C05E0000000000000001A5 /* foco-marca@3x.png in Resources */ = {isa = PBXBuildFile; fileRef = F0C05E0000000000000001A2 /* foco-marca@3x.png */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -58,6 +72,7 @@
 		A7C0DE000000000000000006 /* QuickIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickIntents.swift; sourceTree = "<group>"; };
 		A7C0DE000000000000000007 /* VantQuickBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VantQuickBundle.swift; sourceTree = "<group>"; };
 		A7C0DE000000000000000008 /* PainelWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PainelWidget.swift; sourceTree = "<group>"; };
+		A7C0DE0000000000000000F0 /* MesWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MesWidget.swift; sourceTree = "<group>"; };
 		A7C0DE000000000000000009 /* VendaRapidaWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VendaRapidaWidget.swift; sourceTree = "<group>"; };
 		A7C0DE00000000000000000A /* DefconAtividade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DefconAtividade.swift; sourceTree = "<group>"; };
 		A7C0DE00000000000000000B /* Estilo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Estilo.swift; sourceTree = "<group>"; };
@@ -66,6 +81,23 @@
 		A7C0DE00000000000000000E /* VantQuick.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = VantQuick.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A7C0DE000000000000000101 /* QuickCofre.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickCofre.swift; sourceTree = "<group>"; };
 		A7C0DE000000000000000104 /* QuickServidor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickServidor.swift; sourceTree = "<group>"; };
+		F0C05E000000000000000101 /* FocoArmazem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocoArmazem.swift; sourceTree = "<group>"; };
+		F0C05E000000000000000103 /* VantFocusPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VantFocusPlugin.swift; sourceTree = "<group>"; };
+		F0C05E000000000000000106 /* FocoMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocoMonitor.swift; sourceTree = "<group>"; };
+		F0C05E000000000000000107 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F0C05E000000000000000108 /* VantFocusMonitor.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = VantFocusMonitor.entitlements; sourceTree = "<group>"; };
+		F0C05E00000000000000010A /* VantFocusMonitor.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = VantFocusMonitor.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F0C05E000000000000000117 /* FocoEscudo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocoEscudo.swift; sourceTree = "<group>"; };
+		F0C05E000000000000000118 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F0C05E000000000000000119 /* VantFocusEscudo.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = VantFocusEscudo.entitlements; sourceTree = "<group>"; };
+		F0C05E00000000000000011B /* VantFocusEscudo.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = VantFocusEscudo.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F0C05E000000000000000127 /* FocoAcao.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocoAcao.swift; sourceTree = "<group>"; };
+		F0C05E000000000000000128 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F0C05E000000000000000129 /* VantFocusAcao.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = VantFocusAcao.entitlements; sourceTree = "<group>"; };
+		F0C05E00000000000000012B /* VantFocusAcao.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = VantFocusAcao.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F0C05E0000000000000001A0 /* foco-marca.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "foco-marca.png"; sourceTree = "<group>"; };
+		F0C05E0000000000000001A1 /* foco-marca@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "foco-marca@2x.png"; sourceTree = "<group>"; };
+		F0C05E0000000000000001A2 /* foco-marca@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "foco-marca@3x.png"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -84,6 +116,27 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F0C05E00000000000000010E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0C05E00000000000000011E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0C05E00000000000000012F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -95,6 +148,10 @@
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				504EC3051FED79650016851F /* Products */,
+				F0C05E000000000000000102 /* VantFocusCompartilhado */,
+				F0C05E000000000000000109 /* VantFocusMonitor */,
+				F0C05E00000000000000011A /* VantFocusEscudo */,
+				F0C05E00000000000000012A /* VantFocusAcao */,
 			);
 			sourceTree = "<group>";
 		};
@@ -103,6 +160,9 @@
 			children = (
 				A7C0DE00000000000000000E /* VantQuick.appex */,
 				504EC3041FED79650016851F /* App.app */,
+				F0C05E00000000000000010A /* VantFocusMonitor.appex */,
+				F0C05E00000000000000011B /* VantFocusEscudo.appex */,
+				F0C05E00000000000000012B /* VantFocusAcao.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -123,6 +183,7 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				F0C05E000000000000000103 /* VantFocusPlugin.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -144,6 +205,7 @@
 			children = (
 				A7C0DE000000000000000007 /* VantQuickBundle.swift */,
 				A7C0DE000000000000000008 /* PainelWidget.swift */,
+				A7C0DE0000000000000000F0 /* MesWidget.swift */,
 				A7C0DE000000000000000009 /* VendaRapidaWidget.swift */,
 				A7C0DE00000000000000000A /* DefconAtividade.swift */,
 				A7C0DE00000000000000000B /* Estilo.swift */,
@@ -151,6 +213,47 @@
 				A7C0DE00000000000000000D /* VantQuick.entitlements */,
 			);
 			path = VantQuick;
+			sourceTree = "<group>";
+		};
+		F0C05E000000000000000102 /* VantFocusCompartilhado */ = {
+			isa = PBXGroup;
+			children = (
+				F0C05E000000000000000101 /* FocoArmazem.swift */,
+			);
+			path = VantFocusCompartilhado;
+			sourceTree = "<group>";
+		};
+		F0C05E000000000000000109 /* VantFocusMonitor */ = {
+			isa = PBXGroup;
+			children = (
+				F0C05E000000000000000106 /* FocoMonitor.swift */,
+				F0C05E000000000000000107 /* Info.plist */,
+				F0C05E000000000000000108 /* VantFocusMonitor.entitlements */,
+			);
+			path = VantFocusMonitor;
+			sourceTree = "<group>";
+		};
+		F0C05E00000000000000011A /* VantFocusEscudo */ = {
+			isa = PBXGroup;
+			children = (
+				F0C05E000000000000000117 /* FocoEscudo.swift */,
+				F0C05E000000000000000118 /* Info.plist */,
+				F0C05E000000000000000119 /* VantFocusEscudo.entitlements */,
+				F0C05E0000000000000001A0 /* foco-marca.png */,
+				F0C05E0000000000000001A1 /* foco-marca@2x.png */,
+				F0C05E0000000000000001A2 /* foco-marca@3x.png */,
+			);
+			path = VantFocusEscudo;
+			sourceTree = "<group>";
+		};
+		F0C05E00000000000000012A /* VantFocusAcao */ = {
+			isa = PBXGroup;
+			children = (
+				F0C05E000000000000000127 /* FocoAcao.swift */,
+				F0C05E000000000000000128 /* Info.plist */,
+				F0C05E000000000000000129 /* VantFocusAcao.entitlements */,
+			);
+			path = VantFocusAcao;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -169,6 +272,9 @@
 			);
 			dependencies = (
 				A7C0DE000000000000000028 /* PBXTargetDependency */,
+				F0C05E000000000000000116 /* PBXTargetDependency */,
+				F0C05E000000000000000126 /* PBXTargetDependency */,
+				F0C05E000000000000000137 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -195,6 +301,57 @@
 			productReference = A7C0DE00000000000000000E /* VantQuick.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		F0C05E000000000000000113 /* VantFocusMonitor */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F0C05E000000000000000112 /* Build configuration list for PBXNativeTarget "VantFocusMonitor" */;
+			buildPhases = (
+				F0C05E00000000000000010D /* Sources */,
+				F0C05E00000000000000010E /* Frameworks */,
+				F0C05E00000000000000010F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = VantFocusMonitor;
+			productName = VantFocusMonitor;
+			productReference = F0C05E00000000000000010A /* VantFocusMonitor.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		F0C05E000000000000000123 /* VantFocusEscudo */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F0C05E000000000000000122 /* Build configuration list for PBXNativeTarget "VantFocusEscudo" */;
+			buildPhases = (
+				F0C05E00000000000000011D /* Sources */,
+				F0C05E00000000000000011E /* Frameworks */,
+				F0C05E00000000000000011F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = VantFocusEscudo;
+			productName = VantFocusEscudo;
+			productReference = F0C05E00000000000000011B /* VantFocusEscudo.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		F0C05E000000000000000134 /* VantFocusAcao */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F0C05E000000000000000133 /* Build configuration list for PBXNativeTarget "VantFocusAcao" */;
+			buildPhases = (
+				F0C05E00000000000000012E /* Sources */,
+				F0C05E00000000000000012F /* Frameworks */,
+				F0C05E000000000000000130 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = VantFocusAcao;
+			productName = VantFocusAcao;
+			productReference = F0C05E00000000000000012B /* VantFocusAcao.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -204,6 +361,18 @@
 				LastSwiftUpdateCheck = 0920;
 				LastUpgradeCheck = 0920;
 				TargetAttributes = {
+					F0C05E000000000000000134 = {
+						CreatedOnToolsVersion = 16.0;
+						ProvisioningStyle = Automatic;
+					};
+					F0C05E000000000000000123 = {
+						CreatedOnToolsVersion = 16.0;
+						ProvisioningStyle = Automatic;
+					};
+					F0C05E000000000000000113 = {
+						CreatedOnToolsVersion = 16.0;
+						ProvisioningStyle = Automatic;
+					};
 					A7C0DE000000000000000026 = {
 						CreatedOnToolsVersion = 15.0;
 						ProvisioningStyle = Automatic;
@@ -233,6 +402,9 @@
 			targets = (
 				A7C0DE000000000000000026 /* VantQuick */,
 				504EC3031FED79650016851F /* App */,
+				F0C05E000000000000000113 /* VantFocusMonitor */,
+				F0C05E000000000000000123 /* VantFocusEscudo */,
+				F0C05E000000000000000134 /* VantFocusAcao */,
 			);
 		};
 /* End PBXProject section */
@@ -259,6 +431,30 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F0C05E00000000000000010F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0C05E00000000000000011F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F0C05E0000000000000001A3 /* foco-marca.png in Resources */,
+				F0C05E0000000000000001A4 /* foco-marca@2x.png in Resources */,
+				F0C05E0000000000000001A5 /* foco-marca@3x.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0C05E000000000000000130 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -275,6 +471,8 @@
 				A7C0DE00000000000000000F /* VantQuickPlugin.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
+				F0C05E000000000000000104 /* VantFocusPlugin.swift in Sources */,
+				F0C05E000000000000000105 /* FocoArmazem.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -289,9 +487,36 @@
 				A7C0DE000000000000000016 /* QuickIntents.swift in Sources */,
 				A7C0DE000000000000000017 /* VantQuickBundle.swift in Sources */,
 				A7C0DE000000000000000018 /* PainelWidget.swift in Sources */,
+				A7C0DE0000000000000000F1 /* MesWidget.swift in Sources */,
 				A7C0DE000000000000000019 /* VendaRapidaWidget.swift in Sources */,
 				A7C0DE00000000000000001A /* DefconAtividade.swift in Sources */,
 				A7C0DE00000000000000001B /* Estilo.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0C05E00000000000000010D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F0C05E00000000000000010B /* FocoMonitor.swift in Sources */,
+				F0C05E00000000000000010C /* FocoArmazem.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0C05E00000000000000011D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F0C05E00000000000000011C /* FocoEscudo.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0C05E00000000000000012E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F0C05E00000000000000012C /* FocoAcao.swift in Sources */,
+				F0C05E00000000000000012D /* FocoArmazem.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -324,6 +549,9 @@
 			dstSubfolderSpec = 13;
 			files = (
 				A7C0DE00000000000000001C /* VantQuick.appex in Embed Foundation Extensions */,
+				F0C05E000000000000000114 /* VantFocusMonitor.appex in Embed Foundation Extensions */,
+				F0C05E000000000000000124 /* VantFocusEscudo.appex in Embed Foundation Extensions */,
+				F0C05E000000000000000135 /* VantFocusAcao.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -338,6 +566,27 @@
 			remoteGlobalIDString = A7C0DE000000000000000026;
 			remoteInfo = VantQuick;
 		};
+		F0C05E000000000000000115 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F0C05E000000000000000113;
+			remoteInfo = VantFocusMonitor;
+		};
+		F0C05E000000000000000125 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F0C05E000000000000000123;
+			remoteInfo = VantFocusEscudo;
+		};
+		F0C05E000000000000000136 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F0C05E000000000000000134;
+			remoteInfo = VantFocusAcao;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXTargetDependency section */
@@ -345,6 +594,21 @@
 			isa = PBXTargetDependency;
 			target = A7C0DE000000000000000026 /* VantQuick */;
 			targetProxy = A7C0DE000000000000000027 /* PBXContainerItemProxy */;
+		};
+		F0C05E000000000000000116 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F0C05E000000000000000113 /* VantFocusMonitor */;
+			targetProxy = F0C05E000000000000000115 /* PBXContainerItemProxy */;
+		};
+		F0C05E000000000000000126 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F0C05E000000000000000123 /* VantFocusEscudo */;
+			targetProxy = F0C05E000000000000000125 /* PBXContainerItemProxy */;
+		};
+		F0C05E000000000000000137 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F0C05E000000000000000134 /* VantFocusAcao */;
+			targetProxy = F0C05E000000000000000136 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -556,6 +820,162 @@
 			};
 			name = Release;
 		};
+		F0C05E000000000000000110 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = VantFocusMonitor/VantFocusMonitor.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = VantFocusMonitor/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.vant.vendas.focusmonitor;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+			};
+			name = Debug;
+		};
+		F0C05E000000000000000111 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = VantFocusMonitor/VantFocusMonitor.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = VantFocusMonitor/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.vant.vendas.focusmonitor;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+			};
+			name = Release;
+		};
+		F0C05E000000000000000120 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = VantFocusEscudo/VantFocusEscudo.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = VantFocusEscudo/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.vant.vendas.focusescudo;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+			};
+			name = Debug;
+		};
+		F0C05E000000000000000121 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = VantFocusEscudo/VantFocusEscudo.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = VantFocusEscudo/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.vant.vendas.focusescudo;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+			};
+			name = Release;
+		};
+		F0C05E000000000000000131 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = VantFocusAcao/VantFocusAcao.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = VantFocusAcao/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.vant.vendas.focusacao;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+			};
+			name = Debug;
+		};
+		F0C05E000000000000000132 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = VantFocusAcao/VantFocusAcao.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = VantFocusAcao/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.vant.vendas.focusacao;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -582,6 +1002,33 @@
 			buildConfigurations = (
 				A7C0DE000000000000000023 /* Debug */,
 				A7C0DE000000000000000024 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F0C05E000000000000000112 /* Build configuration list for PBXNativeTarget "VantFocusMonitor" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0C05E000000000000000110 /* Debug */,
+				F0C05E000000000000000111 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F0C05E000000000000000122 /* Build configuration list for PBXNativeTarget "VantFocusEscudo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0C05E000000000000000120 /* Debug */,
+				F0C05E000000000000000121 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F0C05E000000000000000133 /* Build configuration list for PBXNativeTarget "VantFocusAcao" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0C05E000000000000000131 /* Debug */,
+				F0C05E000000000000000132 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

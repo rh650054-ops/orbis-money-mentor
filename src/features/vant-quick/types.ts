@@ -25,6 +25,31 @@ export interface Painel {
   atualizadoEm: number;
 }
 
+/** Month goal widget ("Meta do mês", Rick 02/12): what the app knows of the month. The widget adds
+    today's live figure (the same one the "Hoje" widget shows), so a sale made with the Quick buttons
+    counts at once. Display only: no token, nothing sensitive. */
+export interface Mes {
+  conta: string;
+  /** YYYY-MM of these numbers: another month makes the widget ask to open the app */
+  mes: string;
+  /** Brazil date (YYYY-MM-DD) these numbers were written */
+  dia: string;
+  /** sold this month BEFORE `dia` (same "vendido" as the Home: caiu + faltou cair) */
+  ateOntem: number;
+  /** sold on `dia` itself, as recorded (daily_sales) */
+  doDia: number;
+  /** the month goal of the profile (0 = not set) */
+  meta: number;
+  /** working weekdays, Calendar style: 1 = Sunday ... 7 = Saturday */
+  diasTrabalho: number[];
+  /** with an active profit mission (02/12): its work dates (YYYY-MM-DD) from today on, which replace
+      the weekdays, and its profit target (the goal above is then the revenue the mission asks for) */
+  datasTrabalho?: string[];
+  lucroAlvo?: number | null;
+  /** ms since epoch */
+  atualizadoEm: number;
+}
+
 /** The current DEFCON block, for the Live Activity (lock screen and Dynamic Island). */
 export interface Atividade {
   conta: string;

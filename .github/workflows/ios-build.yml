@@ -52,7 +52,9 @@ permissions:
 
 jobs:
   ios:
-    runs-on: macos-15
+    # 01/12: GitHub's arm64 macOS runners were not acquired twice (capacity); the Intel image of
+    # macOS 15 has the same Xcode set. Homologation branch only.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     defaults:
       run:
@@ -167,7 +169,9 @@ jobs:
 
             # The two App Store profiles are read from Apple with the API key (that part is allowed).
             mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-            for NOME in "VANT App Store" "VANT Quick App Store"; do
+            # VANT Focus (29/11/2026): three Screen Time extensions, each with its own App Store profile.
+            # Their App IDs need Apple's Family Controls (Distribution) approval before the profiles exist.
+            for NOME in "VANT App Store" "VANT Quick App Store" "VANT Focus Monitor App Store" "VANT Focus Escudo App Store" "VANT Focus Acao App Store"; do
               curl -s -G -H "Authorization: Bearer $JWT" --data-urlencode "filter[name]=$NOME" \
                 --data-urlencode "filter[profileState]=ACTIVE" "https://api.appstoreconnect.apple.com/v1/profiles" > "$RUNNER_TEMP/perfil.json"
               ARQ="$RUNNER_TEMP/perfil.mobileprovision"
@@ -180,6 +184,10 @@ jobs:
               cp "$ARQ" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$UUID.mobileprovision"
               security cms -D -i "$ARQ" | grep -q 'group.app.vant.vendas' \
                 || { echo "::error::Profile \"$NOME\" was made before App Groups was enabled. Edit it in the portal (Save) to regenerate."; exit 1; }
+              if [ "$NOME" != "VANT Quick App Store" ]; then
+                security cms -D -i "$ARQ" | grep -q 'com.apple.developer.family-controls' \
+                  || { echo "::error::Profile \"$NOME\" has no Family Controls. Apple must approve Family Controls (Distribution) for its App ID, then enable it on the App ID and Save the profile."; exit 1; }
+              fi
               echo "::notice::Profile \"$NOME\" installed ($UUID), with the App Group."
             done
             rm -f "$RUNNER_TEMP/perfil.json" "$RUNNER_TEMP/perfil.mobileprovision"
@@ -192,8 +200,13 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             MARKETING_VERSION="$VERSION_NAME" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             archive | tail -40
-          test -d "$RUNNER_TEMP/VANT.xcarchive/Products/Applications/App.app/PlugIns/VantQuick.appex" \
-            || { echo "::error::The VANT Quick extension is not embedded in the archive."; exit 1; }
+          for EXT in VantQuick VantFocusMonitor VantFocusEscudo VantFocusAcao; do
+            test -d "$RUNNER_TEMP/VANT.xcarchive/Products/Applications/App.app/PlugIns/$EXT.appex" \
+              || { echo "::error::The $EXT extension is not embedded in the archive."; exit 1; }
+          done
+          # The shield shows the VANT Focus mark from its own bundle; without it iOS falls back to the lock.
+          ls "$RUNNER_TEMP/VANT.xcarchive/Products/Applications/App.app/PlugIns/VantFocusEscudo.appex/" | grep -q "foco-marca" \
+            || { echo "::error::The VANT Focus mark is missing from the shield extension."; exit 1; }
           # The export re-signs each binary with the entitlements it finds in the binary's own
           # signature, and an unsigned binary has none: the App Group of VANT Quick would be lost.
           # So stamp them with a local ad-hoc signature ("-", no certificate, nothing at Apple),
@@ -201,6 +214,9 @@ jobs:
           APPDIR="$RUNNER_TEMP/VANT.xcarchive/Products/Applications/App.app"
           find "$APPDIR/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - {} \; 2>/dev/null || true
           codesign --force --sign - --entitlements ios/App/VantQuick/VantQuick.entitlements "$APPDIR/PlugIns/VantQuick.appex"
+          for EXT in VantFocusMonitor VantFocusEscudo VantFocusAcao; do
+            codesign --force --sign - --entitlements "ios/App/$EXT/$EXT.entitlements" "$APPDIR/PlugIns/$EXT.appex"
+          done
           codesign --force --sign - --entitlements ios/App/App/App.entitlements "$APPDIR"
           [ "$ENVIAR" = "false" ] && DESTINO=export || DESTINO=upload
 
@@ -227,6 +243,9 @@ jobs:
             <key>provisioningProfiles</key><dict>
               <key>app.vant.vendas</key><string>VANT App Store</string>
               <key>app.vant.vendas.quick</key><string>VANT Quick App Store</string>
+              <key>app.vant.vendas.focusmonitor</key><string>VANT Focus Monitor App Store</string>
+              <key>app.vant.vendas.focusescudo</key><string>VANT Focus Escudo App Store</string>
+              <key>app.vant.vendas.focusacao</key><string>VANT Focus Acao App Store</string>
             </dict>
           </dict></plist>
           PLIST
@@ -254,13 +273,17 @@ jobs:
             echo "::notice::Signing check only, nothing uploaded. Signed by: ${ASSINATURA#Authority=}"
             [[ "$ASSINATURA" == *"Apple Distribution"* ]] || { echo "::error::The export is not signed with an Apple Distribution certificate."; exit 1; }
             # VANT Quick: the extension must be signed too, and both must carry the shared App Group.
-            for ALVO in "$RUNNER_TEMP"/ipa/Payload/*.app "$RUNNER_TEMP"/ipa/Payload/*.app/PlugIns/VantQuick.appex; do
+            for ALVO in "$RUNNER_TEMP"/ipa/Payload/*.app "$RUNNER_TEMP"/ipa/Payload/*.app/PlugIns/*.appex; do
               NOME=$(basename "$ALVO")
               QUEM=$(codesign -dvv "$ALVO" 2>&1 | grep '^Authority=' | head -1)
               [[ "$QUEM" == *"Apple Distribution"* ]] || { echo "::error::$NOME is not signed with Apple Distribution."; exit 1; }
               codesign -d --entitlements :- "$ALVO" 2>/dev/null > "$RUNNER_TEMP/ent-$NOME.plist"
               grep -q 'group.app.vant.vendas' "$RUNNER_TEMP/ent-$NOME.plist" \
                 || { echo "::error::$NOME is missing the App Group group.app.vant.vendas."; cat "$RUNNER_TEMP/ent-$NOME.plist"; exit 1; }
+              if [ "$NOME" != "VantQuick.appex" ]; then
+                grep -q 'com.apple.developer.family-controls' "$RUNNER_TEMP/ent-$NOME.plist" \
+                  || { echo "::error::$NOME is missing Family Controls (VANT Focus)."; exit 1; }
+              fi
               echo "::notice::$NOME signed (${QUEM#Authority=}) with App Group group.app.vant.vendas."
               # entitlements are public metadata (no secrets): print them for the record
               echo "--- entitlements of $NOME ---"; plutil -p "$RUNNER_TEMP/ent-$NOME.plist"
