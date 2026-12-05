@@ -58,13 +58,30 @@ describe("Vender × Sobrar no card do mês", () => {
 });
 
 describe("SobrarLinha: a month with sales of unknown cost (30/11)", () => {
-  it("never shows a 100% margin: no 'limpos', asks to confirm the close", async () => {
+  it("never shows a 100% margin: no 'limpos', asks for a cost only with nothing to calculate from", async () => {
     const { render, screen } = await import("@testing-library/react");
     const { SobrarLinha } = await import("./mes-sobrar");
     render(<SobrarLinha s={{ hoje: "2026-11-30", vendas_mes: 1000, unidades_mes: 50, dias_mes: 5, lucro_unid: 20, lucro_mes: null, ticket: 20,
       lucro_status: "incompleto", fonte_custo: "receita", produto_nome: "Batida", custo_corre_dia: 0, calote_pct: 0, calote_unid: 0, missao: null }}
       fecha={2000} bate={false} onDefinirLucro={() => {}} onProduto={() => {}} />);
     expect(screen.queryByText(/limpos/)).not.toBeInTheDocument();
-    expect(screen.getByText(/confirme no fechamento/)).toBeInTheDocument();
+    expect(screen.getByText(/cadastre o custo de um produto/)).toBeInTheDocument();
+  });
+});
+
+describe("Sobrar com custo estimado (05/12 15:25)", () => {
+  it("shows the month's estimate, said as estimated, and asks nothing", () => {
+    const s: SobrarMes = { ...SOBRAR, lucro_mes: null, lucro_status: "incompleto", lucro_mes_estimado: 865 };
+    render(<MesCard m={META} onReplanejar={vi.fn()} sobrar={s} onDefinirLucro={vi.fn()} onProduto={vi.fn()} />);
+    expect(screen.getByText(/R\$ 865/)).toBeTruthy();
+    expect(screen.getByText(/de lucro estimado/)).toBeTruthy();
+    expect(screen.queryByText(/confirme/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /cadastrar/ })).toBeNull();
+  });
+
+  it("nothing to calculate from: only then it asks for a cost", () => {
+    const s: SobrarMes = { ...SOBRAR, lucro_mes: null, lucro_status: "incompleto", lucro_mes_estimado: null };
+    render(<MesCard m={META} onReplanejar={vi.fn()} sobrar={s} onDefinirLucro={vi.fn()} onProduto={vi.fn()} />);
+    expect(screen.getByText(/cadastre o custo de um produto/)).toBeTruthy();
   });
 });
