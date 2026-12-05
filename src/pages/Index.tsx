@@ -4,7 +4,6 @@ import { ChevronRight } from "lucide-react";
 import { useToast } from "@/shared/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import QuickExpenseButton from "@/components/QuickExpenseButton";
 import { formatCurrency } from "@/shared/lib/utils";
 import { vendidoDoDia } from "@/shared/lib/vendido";
 import { getBrazilDate, getBrazilMonthStart, getBrazilDateDaysAgo } from "@/shared/lib/date-utils";
@@ -85,7 +84,6 @@ export default function Index() {
   // (ex.: CMV vindo do DEFCON) ficava INAPAGÁVEL fora do DEFCON: o vendedor
   // apagava as vendas, o custo sobrava na linha do dia e o lucro ficava errado
   // pra sempre — caso real do Emerson em 13/08/2026 (R$ 2.225 fantasmas).
-  const [showCustos, setShowCustos] = useState(false);
   const [showEditPlanning, setShowEditPlanning] = useState(false);
   // 29/10 (Rick): "Editar planejamento" pergunta lucro × faturamento; lucro abre a missão
   const [desafioOpen, setDesafioOpen] = useState(false);
@@ -561,24 +559,11 @@ export default function Index() {
       {/* X1 saiu do Dashboard (Rick, 09/09): a Home responde "como estou hoje",
           e convite de duelo vive na tela de Competições. */}
 
-      {/* Financeiro: bloco com borda própria — "Ver detalhes" abre os custos */}
-      <Bloco titulo="Financeiro" acao="Ver detalhes" onAcao={() => setShowCustos(true)}>
+      {/* Financeiro: "Ver detalhes" abre a tela de Finanças (05/12, Rick). O gerenciador de custos
+          continua no DEFCON, onde os custos do dia são lançados. */}
+      <Bloco titulo="Financeiro" acao="Ver detalhes" onAcao={() => navigate("/finances")}>
         <FinanceiroFlat lucro={lucroLiquido} custos={custosTotal} />
       </Bloco>
-
-      {/* Gerenciador de custos (mesmo do DEFCON): lista custos manuais E o CMV de
-          cada dia, com apagar/zerar. Ao fechar, recarrega o painel — o lucro muda
-          na frente do vendedor, sem F5. */}
-      {showCustos && (
-        <QuickExpenseButton
-          open={showCustos}
-          hideFab
-          onOpenChange={(o) => {
-            setShowCustos(o);
-            if (!o) loadDashboardData();
-          }}
-        />
-      )}
 
 
       {/* Seu jogo: lista neutra (patente, ranking, competições) — a identidade forte
