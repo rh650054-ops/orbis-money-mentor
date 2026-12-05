@@ -50,7 +50,7 @@ export function SobrarLinha({ s, fecha, bate, onDefinirLucro, onProduto }: {
         </p>
       ) : (
         <>
-          <p className="orbis-num text-[17px] font-extrabold leading-none mt-1.5"><span className="text-foreground">{brl0(est ?? s.lucro_mes ?? 0)}</span><span className="text-[12px] font-bold" style={{ color: "var(--orbis-fg-3)" }}>{est != null ? " limpos · estimado" : ` limpos · ${brl2(s.lucro_unid)} por ${un}`}</span></p>
+          <p className="orbis-num text-[17px] font-extrabold leading-none mt-1.5"><span className="text-foreground">{brl0(est ?? s.lucro_mes ?? 0)}</span><span className="text-[12px] font-bold" style={{ color: "var(--orbis-fg-3)" }}>{est != null ? " de lucro estimado" : ` limpos · ${brl2(s.lucro_unid)} por ${un}`}</span></p>
           <p className="text-[11.5px] mt-1.5 leading-snug" style={{ color: "var(--orbis-fg-2)" }}>
             {missao
               ? <>Missão: <b className="text-foreground">{brl0(missao.lucro ?? 0)}</b> de {brl0(missao.alvo)} · dia {missao.dia}/{missao.dias}</>

@@ -74,7 +74,7 @@ describe("Sobrar com custo estimado (05/12 15:25)", () => {
     const s: SobrarMes = { ...SOBRAR, lucro_mes: null, lucro_status: "incompleto", lucro_mes_estimado: 865 };
     render(<MesCard m={META} onReplanejar={vi.fn()} sobrar={s} onDefinirLucro={vi.fn()} onProduto={vi.fn()} />);
     expect(screen.getByText(/R\$ 865/)).toBeTruthy();
-    expect(screen.getByText(/limpos · estimado/)).toBeTruthy();
+    expect(screen.getByText(/de lucro estimado/)).toBeTruthy();
     expect(screen.queryByText(/confirme/)).toBeNull();
     expect(screen.queryByRole("button", { name: /cadastrar/ })).toBeNull();
   });
