@@ -1,5 +1,5 @@
 /* Reads my flame (and one month of the calendar) from constancia_minha(). The rule lives on the server. */
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createQueryKeys, supabase } from "@/shared/api";
 import { constanciaSchema, type Constancia } from "../types";
 
@@ -26,4 +26,16 @@ export function useConstanciaQuery(userId: string | undefined, mes?: string) {
 export function useAtualizarConstancia() {
   const qc = useQueryClient();
   return () => qc.invalidateQueries({ queryKey: constanciaKeys.all });
+}
+
+/** 05/12 (v2): the animation of today's conquered day played: marked on the server, never again. */
+export function useCelebrarConstancia() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { error } = await rpc("constancia_celebrar");
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: constanciaKeys.all }),
+  });
 }

@@ -25,7 +25,7 @@ export async function buildOrbisUserContext(userId: string): Promise<string> {
     const startTs7 = `${d7ISO}T00:00:00Z`;
     const startTs30 = `${d30ISO}T00:00:00Z`;
 
-    const [salesR, blocksR, hoursR, expR, goalR, profR, rankR, prodLogR, prodR, billsR] = await Promise.all([
+    const [salesR, blocksR, hoursR, expR, goalR, profR, rankR, prodLogR, prodR, billsR, chamaR] = await Promise.all([
       sb.from("daily_sales")
         .select("date,total_profit,total_debt,cost,transport_cost,food_cost,unpaid_units")
         .eq("user_id", userId).gte("date", d30ISO).lte("date", todayISO),
@@ -56,6 +56,8 @@ export async function buildOrbisUserContext(userId: string): Promise<string> {
       sb.from("planned_bills")
         .select("name,amount,saved_amount,due_date,paid,recurring,paid_cycle,duration_months,cycles_paid")
         .eq("user_id", userId).eq("paid", false),
+      // 05/12 (constância v2): the streak from the same source as the flame, not the old profiles.streak_days
+      (sb.rpc as unknown as (fn: string) => PromiseLike<{ data: unknown }>)("constancia_minha"),
     ]);
 
     const sales = (salesR.data as Record<string, unknown>[]) || [];
@@ -136,7 +138,7 @@ export async function buildOrbisUserContext(userId: string): Promise<string> {
     const prof = (profR.data as Record<string, unknown> | null) || {};
     const rank = (rankR.data as Record<string, unknown> | null) || {};
     const meta = num((goalR.data as Record<string, unknown> | null)?.daily_goal);
-    const streak = num(prof.streak_days);
+    const streak = num((chamaR.data as Record<string, unknown> | null)?.dias ?? prof.streak_days);
     const metaMes = num(prof.monthly_goal);
 
     const lines: (string | null)[] = [

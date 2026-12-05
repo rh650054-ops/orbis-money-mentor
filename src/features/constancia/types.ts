@@ -25,5 +25,8 @@ export const constanciaSchema = z.object({
   /** the state right before today's session counted — the end-of-day animation goes from it to `dias` */
   antes: z.object({ dias: num, estado: estadoSchema, resgate: num, guardados: num }).catch({ dias: 0, estado: "nunca", resgate: 0, guardados: 0 }),
   mes: z.array(diaCalendarioSchema).catch([]),
+  /** 05/12 (v2): one source on the server; `celebrar` = today was conquered and its animation did not play yet (any device) */
+  versao: z.coerce.number().catch(1).default(1),
+  celebrar: z.boolean().catch(false).default(false),
 });
 export type Constancia = z.infer<typeof constanciaSchema>;

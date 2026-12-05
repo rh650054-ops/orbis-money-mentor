@@ -80,3 +80,26 @@ describe("fim do dia: aperte pra acender", () => {
     vi.useRealTimers();
   });
 });
+
+describe("constância v2 (05/12, build 46): one source, no rescue", () => {
+  const v2 = (x: Partial<Constancia> = {}) => base({ versao: 2, guardados: 0, resgate: 0, ...x });
+  it("the server's v2 answer is parsed with its celebrate flag (older server: v1, no flag)", () => {
+    expect(v2({ celebrar: true }).celebrar).toBe(true);
+    expect(base().versao).toBe(1);
+    expect(base().celebrar).toBe(false);
+  });
+  it("the end-of-day animation goes from yesterday's streak to today's, never a rescue sum", () => {
+    expect(numerosDoDia(v2({ dias: 90, estado: "acesa", antes: { dias: 89, estado: "acesa", resgate: 0, guardados: 0 } }))).toMatchObject({ velho: 89, novo: 90, resgate: false });
+  });
+  it("lost flame: no rescue promise, the next sale lights 1, the record stays", () => {
+    const t = textoDoEstado(v2({ dias: 0, estado: "perdeu", recorde: 87 }))!;
+    expect(t.texto).toContain("1 dia");
+    expect(t.texto).toContain("87");
+    expect(t.texto).not.toMatch(/\b7 dias de trabalho|resgate|voltam/i);
+  });
+  it("a work day not worked yet: a sale (or a block with approaches) counts, not opening the Foco", () => {
+    const t = textoDoEstado(v2({ dias: 5, estado: "acesa", hoje_trabalha: true, hoje_trabalhou: false }))!;
+    expect(t.texto).toContain("Uma venda hoje");
+    expect(t.texto).not.toContain("Abra o Foco");
+  });
+});
