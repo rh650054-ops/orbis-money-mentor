@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { vendidoTotal } from "@/shared/lib/vendido";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, Lock, Check, Sparkles, Trophy, Zap, Crown, Star, Target, ChevronRight } from "lucide-react";
+import { ChevronLeft, Lock, Check, Sparkles, Trophy, Zap, Crown, Star, Target } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { formatCurrency } from "@/shared/lib/utils";
@@ -13,7 +13,6 @@ type Tier = {
   name: string;
   threshold: number;
   tagline: string;
-  rewards: string[];
   accent: string;
   emoji: string;
   icon: React.ReactNode;
@@ -41,11 +40,6 @@ const TIERS: Tier[] = [
     rarity: "Comum",
     rarityColor: "text-success",
     bgGradient: "from-success/10 via-transparent to-transparent",
-    rewards: [
-      "Selo Semente no perfil",
-      "Acesso à comunidade Vant",
-      "Trilha de planejamento avançado",
-    ],
   },
   {
     name: "Brasa",
@@ -61,11 +55,6 @@ const TIERS: Tier[] = [
     rarity: "Incomum",
     rarityColor: "text-tier-bronze",
     bgGradient: "from-tier-bronze/10 via-transparent to-transparent",
-    rewards: [
-      "1 mês grátis de assinatura",
-      "Selo Brasa exclusivo",
-      "Workshops mensais ao vivo",
-    ],
   },
   {
     name: "Forja",
@@ -81,12 +70,6 @@ const TIERS: Tier[] = [
     rarity: "Raro",
     rarityColor: "text-tier-gold",
     bgGradient: "from-tier-gold/10 via-transparent to-transparent",
-    rewards: [
-      "Viagem internacional com tudo pago (ex.: Dubai) ✈️",
-      "3 meses grátis de assinatura",
-      "Convite para grupo VIP",
-      "Mentoria coletiva trimestral",
-    ],
   },
   {
     name: "Lenda",
@@ -102,11 +85,6 @@ const TIERS: Tier[] = [
     rarity: "Lendário",
     rarityColor: "text-tier-legendary",
     bgGradient: "from-tier-legendary/10 via-transparent to-transparent",
-    rewards: [
-      "Mentoria 1:1 com fundador",
-      "Acesso vitalício à Vant",
-      "Reconhecimento na Hall of Fame",
-    ],
   },
 ];
 
@@ -114,7 +92,6 @@ export default function Rewards() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [totalRevenue, setTotalRevenue] = useState(0);
-  const [expanded, setExpanded] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -148,7 +125,7 @@ export default function Rewards() {
           >
             <ChevronLeft className="h-5 w-5 text-foreground" />
           </button>
-          <h1 className="text-base font-semibold text-foreground">Recompensas</h1>
+          <h1 className="text-base font-semibold text-foreground">Patentes</h1>
           <div className="w-9" />
         </div>
       </div>
@@ -209,7 +186,6 @@ export default function Rewards() {
           {TIERS.map((tier, idx) => {
             const isUnlocked = totalRevenue >= tier.threshold;
             const isCurrent = !isUnlocked && idx === nextTierIdx;
-            const isExpanded = expanded === tier.name;
             const prevThreshold = idx === 0 ? 0 : TIERS[idx - 1]!.threshold;
             const tierProgress = isUnlocked
               ? 100
@@ -222,11 +198,7 @@ export default function Rewards() {
                 );
 
             return (
-              <button
-                key={tier.name}
-                onClick={() => setExpanded(isExpanded ? null : tier.name)}
-                className="w-full text-left group"
-              >
+              <div key={tier.name} className="w-full text-left group">
                 <div
                   className="relative overflow-hidden rounded-2xl border transition-[colors,transform,opacity]"
                   style={{
@@ -332,11 +304,6 @@ export default function Rewards() {
                       >
                         {formatThreshold(tier.threshold)}
                       </p>
-                      <ChevronRight
-                        className={`h-4 w-4 text-muted-foreground transition-transform ${
-                          isExpanded ? "rotate-90" : ""
-                        }`}
-                      />
                     </div>
                   </div>
 
@@ -360,49 +327,14 @@ export default function Rewards() {
                     </div>
                   )}
 
-                  {isExpanded && (
-                    <div className="relative px-4 pb-4 pt-0 animate-fade-in">
-                      <div
-                        className="rounded-xl p-4 space-y-2"
-                        style={{
-                          background: isUnlocked ? `${tier.accent}12` : "hsl(var(--muted) / 0.4)",
-                          border: `1px solid ${isUnlocked ? tier.accent + "35" : "hsl(var(--border))"}`,
-                        }}
-                      >
-                        <div className="flex items-center gap-2 mb-2">
-                          {!isUnlocked && <Lock className="h-3 w-3 text-muted-foreground" />}
-                          <p className="text-xs font-black uppercase tracking-wider text-muted-foreground">
-                            {isUnlocked ? "Recompensas conquistadas" : "Você desbloqueia"}
-                          </p>
-                        </div>
-                        {tier.rewards.map((r) => (
-                          <div key={r} className="flex items-start gap-2.5">
-                            <div
-                              className="mt-1.5 w-1.5 h-1.5 rounded-full shrink-0"
-                              style={{
-                                background: isUnlocked ? tier.accent : "hsl(var(--muted-foreground))",
-                              }}
-                            />
-                            <p
-                              className={`text-sm ${
-                                isUnlocked ? "text-foreground" : "text-muted-foreground"
-                              }`}
-                            >
-                              {r}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
 
         <p className="text-center text-xs text-muted-foreground pt-2">
-          Recompensas baseadas no seu faturamento total acumulado
+          Patentes baseadas no seu faturamento total acumulado
         </p>
       </div>
     </div>
