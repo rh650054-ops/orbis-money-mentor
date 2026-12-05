@@ -15,6 +15,16 @@ interface PluginQuick {
   atividade(o: { acao: "atualizar"; dados: Atividade } | { acao: "encerrar" }): Promise<void>;
   limpar(): Promise<void>;
   estado(): Promise<EstadoQuick>;
+  filaOffline(o: { sincronizar: boolean }): Promise<FilaOffline>;
+}
+
+/** 05/12 (build 46): quick sales kept on the phone without a connection (this account only). */
+export interface FilaOffline {
+  guardadas: number;
+  revisao: number;
+  valorGuardado: number;
+  /** kept sales of another account (sent only when that account signs in again) */
+  outraConta: number;
 }
 
 /** Diagnosis of the widget channel (Minha Conta). */
@@ -54,4 +64,6 @@ export const quick = {
   encerrarAtividade: () => seguro(() => nativo.atividade({ acao: "encerrar" }), undefined),
   limpar: () => seguro(() => nativo.limpar(), undefined),
   estado: () => seguro<EstadoQuick | null>(() => nativo.estado(), null),
+  /** sends the kept sales first when asked, then says what is still kept (an older build: null) */
+  filaOffline: (sincronizar: boolean) => seguro<FilaOffline | null>(() => nativo.filaOffline({ sincronizar }), null),
 };

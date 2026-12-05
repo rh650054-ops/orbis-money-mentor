@@ -55,8 +55,11 @@ enum QuickAcao {
             await anunciar(id: id, tipo: tipo, estado: "recusada", texto: "Registro pelo widget indisponível", ok: false)
             return
         }
-        // a previous tap still without an answer is cleared up first (no new tap hides it)
+        // a previous tap still without an answer is cleared up first (no new tap hides it), and the
+        // sales kept on the phone go up first, in their order (05/12, build 46)
         await resolverDuvida()
+        await sincronizarFila()
+        let guardavel = tipo == "venda" ? retrato(id: id, conta: conta, origem: origem, opcao: opcao, valor: valor, agora: agora) : nil
         QuickArmazem.ultima = .init(id: id, tipo: tipo, estado: "registrando", texto: nil, quando: agora)
         recarregar()
         switch await QuickServidor.enviar(acao: tipo, id: id, origem: origem, opcao: opcao, valor: valor) {
@@ -72,10 +75,59 @@ enum QuickAcao {
             }
             await anunciar(id: id, tipo: tipo, estado: "recusada", texto: QuickServidor.frase(motivo), ok: false, painel: painel, conta: conta)
         case .inconclusiva:
-            // kept to be asked about later by its id: never shown as done, never sent again as new
-            QuickArmazem.duvida = .init(id: id, tipo: tipo, conta: conta, quando: Date().timeIntervalSince1970 * 1000)
-            await anunciar(id: id, tipo: tipo, estado: "nao_confirmada", texto: "Sem conexão — \(nome.lowercased()) não confirmada", ok: false, conta: conta)
+            if let v = guardavel {
+                // 05/12 (build 46): written on the phone BEFORE anything is said; sent again with the
+                // same id later (if the server did get it, the resend is answered "repetido": once)
+                QuickArmazem.guardarVenda(v)
+                await anunciar(id: id, tipo: tipo, estado: "guardada", texto: "Venda guardada no aparelho — envia quando a internet voltar", ok: true, conta: conta)
+            } else {
+                // an approach: kept to be asked about later by its id, never shown as done
+                QuickArmazem.duvida = .init(id: id, tipo: tipo, conta: conta, quando: Date().timeIntervalSince1970 * 1000)
+                await anunciar(id: id, tipo: tipo, estado: "nao_confirmada", texto: "Sem conexão — \(nome.lowercased()) não confirmada", ok: false, conta: conta)
+            }
         }
+    }
+
+    /// Everything of the moment of the tap, from the last server panel the phone has: the option's
+    /// price (or the button's), product and quantity ("p:<produto>:<qtd>"), method, session and block.
+    /// nil when there is not even a price to keep (then the tap is answered as before).
+    static func retrato(id: String, conta: String, origem: String, opcao: String?, valor: Double?, agora: Double) -> QuickArmazem.VendaGuardada? {
+        let p = QuickArmazem.painelServidor?.painel
+        let op = p?.opcoes?.first(where: { $0.id == opcao }) ?? (opcao == nil ? p?.opcoes?.first(where: { $0.fonte == "config" }) : nil)
+        guard let preco = valor ?? op?.valor ?? (opcao == nil ? QuickArmazem.config?.valor : nil), preco > 0 else { return nil }
+        let partes = (op?.id ?? opcao ?? "").split(separator: ":").map(String.init)
+        let produto = partes.count >= 2 && partes[0] == "p" ? partes[1] : nil
+        let qtd = op?.qtd.map(Double.init) ?? (partes.count >= 3 ? Double(partes[2]) : nil)
+        return .init(id: id, conta: conta, quando: agora, origem: origem, opcao: op?.id ?? opcao, valor: preco,
+                     metodo: op?.metodo ?? p?.rapida?.metodo, produto: produto, qtd: qtd,
+                     sessao: p?.sessao, bloco: p?.bloco, estado: "guardada")
+    }
+
+    /// The kept sales of the signed-in account go up, oldest first. Stops at the first one without
+    /// an answer (still no signal): the rest wait, in order. Never removes a sale the server did not
+    /// confirm; a refusal keeps it as "revisao" (shown in the app).
+    static func sincronizarFila() async {
+        guard let conta = QuickArmazem.conta else { return }
+        let fila = QuickArmazem.vendasGuardadas.filter { $0.conta == conta && $0.estado == "guardada" }.sorted { $0.quando < $1.quando }
+        guard !fila.isEmpty else { return }
+        var enviadas = 0, revisao = 0
+        var ultimo: QuickServidor.Painel? = nil
+        for v in fila {
+            let (r, painel) = await QuickServidor.sincronizar(v)
+            if let painel { ultimo = painel }
+            switch r {
+            case .sincronizada: QuickArmazem.vendaSincronizada(v.id); enviadas += 1
+            case .revisao(let motivo): QuickArmazem.vendaParaRevisao(v.id, motivo: motivo); revisao += 1
+            case .inconclusiva: QuickArmazem.vendaTentada(v.id)
+            }
+            if r == .inconclusiva { break }
+        }
+        guard enviadas + revisao > 0, QuickArmazem.conta == conta else { return }
+        if let ultimo { QuickArmazem.guardarPainelServidor(conta: conta, ultimo) }
+        let texto = revisao > 0
+            ? "\(revisao) venda\(revisao == 1 ? "" : "s") guardada\(revisao == 1 ? "" : "s") precisa\(revisao == 1 ? "" : "m") de revisão"
+            : "\(enviadas) venda\(enviadas == 1 ? "" : "s") guardada\(enviadas == 1 ? "" : "s") sincronizada\(enviadas == 1 ? "" : "s")"
+        await anunciar(id: UUID().uuidString.lowercased(), tipo: "venda", estado: revisao > 0 ? "revisao" : "sincronizada", texto: texto, ok: revisao == 0, painel: ultimo, conta: conta)
     }
 
     /// Asks the server about the tap whose answer never arrived, by ITS id: "existe" → confirmed with
