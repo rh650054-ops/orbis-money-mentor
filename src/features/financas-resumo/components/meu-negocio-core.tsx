@@ -45,7 +45,8 @@ export function MeuNegocioCore({ f, userId }: { f: FinanceiroMes; hoje?: HojePro
   const [aberto, setAberto] = useState(false);
   // 04/12: days sold without a known cost can be completed here (automatic closes, earlier days)
   const [completar, setCompletar] = useState(false);
-  const faltaCusto = !!userId && (f.status === "incompleto" || f.status === "sem_custos") && f.faturamento_sem_custo > 0;
+  // 05/12 15:25: ask only when there is nothing to calculate from (no automatic cost)
+  const faltaCusto = !!userId && !f.custo_automatico && (f.status === "incompleto" || f.status === "sem_custos") && f.faturamento_sem_custo > 0;
   return (
     <Cartao>
       <div className="flex items-center justify-between gap-2">
