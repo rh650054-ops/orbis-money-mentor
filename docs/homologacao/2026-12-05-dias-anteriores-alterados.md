@@ -17,7 +17,10 @@ Why days before 04/12 still move: the reconciliation reads each day after its ba
 6 days; days before `faturamento_regra_desde()` (04/12) keep the old rule. These 7 days were in an **open**
 period (week 30/11–06/12, not frozen). The window naturally stops reaching days before 04/12 on 10/12.
 
-Closed periods: on 05/12 we also found day rows rewritten inside frozen prize periods (Nov month: 25 rows /
-21 accounts; weeks 16–22/11 and 23–29/11: 16 and 13 rows; none of a prize winner; the frozen prize values
-never changed). From migration `20261205150000_reconciliacao_respeita_periodo_encerrado` on, the
-reconciliation skips any day inside a frozen weekly or monthly prize period (SQL case 89).
+Closed periods (decision of Rick, 05/12): competitive closing ≠ financial closing. Day rows inside a frozen
+prize period may still change for financial reasons (a late receipt, a paid debt via FAT-01, a bank sale): the
+seller's money and finance stay up to date. What a closed competition guarantees is the competition: a
+homologated prize is never rewritten (premio_congelar), the ranking cache is frozen up to the last homologated
+period, and from migration `20261205150000_ranking_encerrado_imutavel` on the monthly ranking total also counts
+homologated days with their frozen value (SQL case 89: Sunday sale paid on Tuesday after the weekly closing).
+Provisional periods keep their 7-day re-check by design.
