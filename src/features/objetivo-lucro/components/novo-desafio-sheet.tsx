@@ -13,6 +13,7 @@ import { useAnalisarComIaMutation, useCriarDesafioMutation, type AnaliseIa } fro
 import { useClimaPlano } from "../api/use-clima-plano";
 import { diasSugeridos, planoLucro } from "../lib/plano";
 import { cronograma, type DiasFixos } from "../lib/cronograma";
+import { alternarDiaFixo, ajustarDiasFixos } from "../lib/dias-fixos";
 import { baseComCalote } from "../lib/calote";
 import type { FonteCalote } from "../types";
 import { brl0 } from "../lib/formato";
@@ -59,10 +60,14 @@ export function NovoDesafioSheet({ open, onOpenChange }: { open: boolean; onOpen
     });
   };
   const alternarDia = (data: string) => {
-    const atual = crono?.dias.find((d) => d.data === data);
-    if (!atual) return;
-    setFixos((f) => { const n = new Map(f); n.set(data, !atual.trabalha); return n; });
+    if (!crono) return;
+    setFixos(alternarDiaFixo(crono.dias, data));
     setDiasTrabalho(null);
+  };
+  // after he picked days by hand, + / − change one day and keep the others
+  const mudarDiasTrabalho = (n: number) => {
+    if (crono && fixos.size > 0 && n !== trabalho) { setFixos(ajustarDiasFixos(crono.dias, n > trabalho ? 1 : -1)); return; }
+    setDiasTrabalho(n); setFixos(new Map());
   };
   const fechar = (o: boolean) => {
     onOpenChange(o);
@@ -105,7 +110,7 @@ export function NovoDesafioSheet({ open, onOpenChange }: { open: boolean; onOpen
             <VereditoHero b={b} p={plano} ia={ia} alvo={alvo} dias={dias} unidDia={unidDia} diasTrabalho={trabalho} />
             <FontesLidas b={b} fonteCalote={fonte} onFonteCalote={setFonteCalote} />
             <CronogramaDias b={b} c={crono} impacto={clima.impacto} dias={dias} diasTrabalho={trabalho} sugestaoIa={ia?.dias_trabalho ?? null}
-              onDiasTrabalho={(n) => { setDiasTrabalho(n); setFixos(new Map()); }} fixos={fixos as DiasFixos} onAlternarDia={alternarDia} />
+              onDiasTrabalho={mudarDiasTrabalho} fixos={fixos as DiasFixos} onAlternarDia={alternarDia} />
             <CurvaMissao c={crono} alvo={alvo} />
             <PainelMissao b={b} c={crono} diasTrabalho={trabalho} />
             <PlanoIaCard ia={ia} />
