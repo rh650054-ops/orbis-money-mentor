@@ -84,8 +84,9 @@ describe("Mês Blindado", () => {
     expect(screen.getByText("A guardar hoje")).toBeInTheDocument();
     expect(screen.queryByText(/Guardou/)).toBeNull();
     expect(screen.getByText("40%")).toBeInTheDocument();
-    expect(screen.getByText(/Falta no mês R\$ 600/)).toBeInTheDocument();
-    expect(screen.getByText(/12% do lucro de hoje/)).toBeInTheDocument();
+    // 05/12 refino: compact — "guardado X de Y" once, no repeated "falta no mês" / "% do lucro"
+    expect(screen.getByText(/Guardado/).textContent?.replace(/\s/g, " ")).toBe("Guardado R$ 400 de R$ 1.000");
+    expect(screen.queryByText(/Falta no mês/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Guardar R\$\s85/ }));
     fireEvent.click(screen.getByRole("button", { name: "Planejamento" }));
     fireEvent.click(screen.getByRole("button", { name: "Progresso" }));
