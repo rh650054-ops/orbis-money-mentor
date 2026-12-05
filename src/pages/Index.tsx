@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/shared/lib/utils";
 import { vendidoDoDia } from "@/shared/lib/vendido";
+import { guardarCacheConta, lerCacheConta, quandoFoiSalvo, semConexao } from "@/shared/lib/cache-conta";
 import { getBrazilDate, getBrazilMonthStart, getBrazilDateDaysAgo } from "@/shared/lib/date-utils";
 import { useRefetchOnFocus } from "@/shared/hooks/use-refetch-on-focus";
 import { MissaoDoDia } from "@/components/jornada/MissaoDoDia";
@@ -66,6 +67,8 @@ export default function Index() {
   const [monthlyGoal, setMonthlyGoal] = useState(4200);
   const [dailyGoalPlan, setDailyGoalPlan] = useState(0); // meta do dia definida pelo usuário (mesma do DEFCON / daily_goal_plans)
   const [nickname, setNickname] = useState<string>("");
+  // 05/12 (build 46): null = live data; "HH:MM" = offline, showing the account's data of that time; "indisponivel" = offline, nothing kept
+  const [dadosDe, setDadosDe] = useState<string | null>(null);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [isFiltering, setIsFiltering] = useState(false);
@@ -223,16 +226,7 @@ export default function Index() {
     }
 
     // Fan-out: profile + today + week + month in parallel (was 4 serial awaits).
-    const [
-      { data: profile },
-      { data: todayData },
-      { data: weekData },
-      { data: monthData },
-      { data: todayChallenge },
-      { data: monthExpenses },
-      { data: todayGoalPlan },
-      { data: diasTrabalhadosRpc },
-    ] = await Promise.all([
+    const respostas = await Promise.all([
       supabase.from("profiles").select("monthly_goal, nickname").eq("user_id", user.id).maybeSingle(),
       supabase.from("daily_sales").select("*").eq("user_id", user.id).eq("date", today),
       supabase.from("daily_sales").select("*").eq("user_id", user.id).gte("date", sessentaDiasAtras).order("date", { ascending: true }),
@@ -246,6 +240,23 @@ export default function Index() {
       // e via a semana toda com "×" (caso do Oempresariodofarol, 12/09/2026).
       (supabase.rpc as any)("orbis_dias_trabalhados", { p_desde: sessentaDiasAtras }),
     ]);
+    // 05/12 (build 46): without internet, the account's last valid data (never "Vendedor" / an empty plan);
+    // only the default month view is cached, and only after a successful load
+    const padrao = !customStartDate && !customEndDate;
+    const semRede = respostas.some((r) => semConexao((r as { error?: { message?: string } | null }).error));
+    let dados = respostas.map((r) => (r as { data: unknown }).data);
+    if (semRede && padrao) {
+      const c = lerCacheConta<unknown[]>(user.id, "dashboard");
+      if (c) { dados = c.dados; setDadosDe(quandoFoiSalvo(c.salvoEm)); }
+      else setDadosDe("indisponivel");
+    } else if (padrao && !respostas.some((r) => (r as { error?: unknown }).error)) {
+      guardarCacheConta(user.id, "dashboard", dados);
+      setDadosDe(null);
+    }
+    const [profile, todayData, weekData, monthData, todayChallenge, monthExpenses, todayGoalPlan, diasTrabalhadosRpc] = dados as [
+      { monthly_goal: number | null; nickname: string | null } | null, any[] | null, any[] | null, any[] | null,
+      any[] | null, any[] | null, { daily_goal: number } | null, unknown,
+    ];
 
     /* ---- DIA TRABALHADO (constância) ----
        A regra mora na RPC orbis_dias_trabalhados: precisa das DUAS coisas no
@@ -515,6 +526,12 @@ export default function Index() {
      - todo assunto num Bloco com a mesma borda — é a borda que dá contexto;
      - régua: 28px entre blocos (space-y-7). */
   return <div className="orbis-stagger bg-background px-1 pt-3 pb-10 space-y-7 overflow-x-hidden max-w-2xl mx-auto">
+      {dadosDe && (
+        <p className="text-[12px] font-semibold text-center rounded-full px-3 py-1.5 mx-auto" role="status"
+          style={{ color: "var(--orbis-fg-3)", background: "rgba(255,255,255,.05)", border: "1px solid var(--orbis-line)" }}>
+          {dadosDe === "indisponivel" ? "Sem internet · seus dados aparecem quando a conexão voltar" : `Sem internet · mostrando seus dados de ${dadosDe}`}
+        </p>
+      )}
       <HeaderV9 nome={nickname || "vendedor"} chama={<ChamaTopo userId={user.id} onAbrir={() => setPainelChama(true)} />} />
       <ConstanciaPainel userId={user.id} open={painelChama} onOpenChange={setPainelChama} />
       {/* 05/11 (Rick): the DEFCON 4 closed → "Aperte pra acender o fogo" → the +1 plays once → "Combinado!" opens the calendar panel */}
