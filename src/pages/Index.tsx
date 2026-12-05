@@ -29,7 +29,7 @@ import ConfirmarEmailNudge from "@/components/ConfirmarEmailNudge";
 import { lembrarMetaDia } from "@/shared/lib/offline-day";
 import { avisar } from "@/shared/lib/avisar";
 import { useMissaoResumo } from "@/features/objetivo-lucro";
-import { ChamaTopo, ConstanciaPainel, FimDoDia, fimDoDiaPendente, limparFimDoDia, useConstanciaQuery } from "@/features/constancia";
+import { ChamaTopo, ConstanciaPainel, FimDoDia, fimDoDiaPendente, limparFimDoDia, useCelebrarConstancia, useConstanciaQuery } from "@/features/constancia";
 
 const REWARD_TIERS = [
   { name: "Semente", emoji: "🌱", threshold: 10_000, accent: "140 70% 45%", rarity: "Comum" },
@@ -92,10 +92,19 @@ export default function Index() {
   const constancia = useConstanciaQuery(user?.id, getBrazilDate().slice(0, 7) + "-01");
   const [fimDoDia, setFimDoDia] = useState(false);
   const [painelChama, setPainelChama] = useState(false);
+  const celebrar = useCelebrarConstancia();
+  const celebrarAgora = celebrar.mutate;
   useEffect(() => {
+    if (!user?.id || !constancia.data) return;
+    // 05/12 (constância v2): the server says when a day was conquered and its animation did not play on
+    // any device; marked on the server the moment it opens (no replay on reopen, reconnect or another phone)
+    if (constancia.data.versao === 2) {
+      if (constancia.data.celebrar && !fimDoDia) { celebrarAgora(); setFimDoDia(true); }
+      return;
+    }
     // 06/11: cleared as soon as it opens — closing the app mid-animation must not replay it on every open
-    if (user?.id && constancia.data && fimDoDiaPendente(user.id)) { limparFimDoDia(user.id); setFimDoDia(true); }
-  }, [user?.id, constancia.data]);
+    if (fimDoDiaPendente(user.id)) { limparFimDoDia(user.id); setFimDoDia(true); }
+  }, [user?.id, constancia.data, celebrarAgora, fimDoDia]);
   const [isRestDay, setIsRestDay] = useState(false);
   // 01/11 (Rick): com missão de lucro ativa, a meta do mês é o faturamento do plano dela e a
   // folga é a do plano (o perfil volta a valer quando a missão acabar)
