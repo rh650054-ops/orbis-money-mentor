@@ -150,7 +150,7 @@ enum QuickServidor {
         case "defcon_nao_habilitado", "desativado", "bloqueado": return "Registro rápido indisponível"
         case "credencial_invalida", "credencial_expirada": return "Abra a VANT para reconectar"
         case "encerrada": return "Não registrada — toque de novo"
-        case "revisao_mais_de_48h", "revisao_horario", "revisao_sessao", "revisao_ranking_encerrado", "revisao_valor", "revisao_produto":
+        case "revisao_mais_de_48h", "revisao_horario", "revisao_sessao", "revisao_ranking_encerrado", "revisao_valor", "revisao_produto", "revisao_nao_gravada":
             return "Venda guardada precisa de revisão"
         default: return "Não registrada"
         }

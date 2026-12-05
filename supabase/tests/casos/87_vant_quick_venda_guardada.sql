@@ -1,6 +1,8 @@
 -- VANT Quick: a quick sale kept on the phone without a connection, sent later (05/12/2026, P0-2).
 -- Fictional data.
 \set ON_ERROR_STOP on
+create table if not exists public.competitions (id uuid primary key default gen_random_uuid(), starts_at timestamptz, ends_at timestamptz, status text);
+create table if not exists public.competition_participants (id uuid primary key default gen_random_uuid(), competition_id uuid, user_id uuid);
 \ir ../../migrations/20261205130000_vant_quick_venda_guardada.sql
 
 create or replace function pg_temp.u(p text) returns uuid language sql immutable as $$ select md5('u-' || p)::uuid $$;
@@ -68,6 +70,32 @@ delete from public.challenge_sessions where id = pg_temp.id('sess-velha');
 select t.verdade('G8 a deleted session: review', pg_temp.sinc(:'v_tk', 'g8', pg_temp.id('sess-velha'), now() - interval '5 minutes', 20) ->> 'motivo' = 'revisao_sessao');
 -- G9 a value outside the limits of any sale: review
 select t.verdade('G9 a value above the limit of any sale: review', pg_temp.sinc(:'v_tk', 'g9', :'v_s'::uuid, now() - interval '5 minutes', 9000) ->> 'motivo' = 'revisao_valor');
+-- G12 synced after the DEFCON was closed: written in its (closed) session at the original time
+update public.challenge_sessions set status = 'completed', ended_at = now() - interval '1 minute' where id = :'v_s'::uuid;
+select pg_temp.sinc(:'v_tk', 'g12', :'v_s'::uuid, now() - interval '30 minutes', 20) as j \gset g12_
+select t.verdade('G12 the DEFCON already closed: still written in its session', (:'g12_j'::jsonb ->> 'ok')::boolean
+  and exists (select 1 from public.defcon_sales where id = pg_temp.id('g12') and session_id = :'v_s'::uuid));
+-- G13 sold before midnight, synced the next day: the day of the sale, not the day of the sync
+insert into public.challenge_sessions (id, user_id, date, daily_goal, status, total_blocks, current_block_index)
+values (pg_temp.id('ontem'), pg_temp.u('vend'), pg_temp.hoje() - 1, 300, 'completed', 3, 0);
+select pg_temp.sinc(:'v_tk', 'g13', pg_temp.id('ontem'), ((pg_temp.hoje() - 1)::timestamp + time '23:50') at time zone 'America/Sao_Paulo', 20) as j \gset g13_
+select t.verdade('G13 yesterday 23:50, synced today: written in yesterday''s session at 23:50',
+  (:'g13_j'::jsonb ->> 'ok')::boolean
+  and (select (created_at at time zone 'America/Sao_Paulo')::time = time '23:50' and session_id = pg_temp.id('ontem') from public.defcon_sales where id = pg_temp.id('g13')));
+-- G14 stock, cost and revenue once, however many times the phone sends it
+update public.products set stock_quantity = 50 where id = pg_temp.id('prod');
+select pg_temp.sinc(:'v_tk', 'g14', :'v_s'::uuid, now() - interval '3 minutes', 20, pg_temp.id('prod'));
+select pg_temp.sinc(:'v_tk', 'g14', :'v_s'::uuid, now() - interval '3 minutes', 20, pg_temp.id('prod'));
+select pg_temp.sinc(:'v_tk', 'g14', :'v_s'::uuid, now() - interval '3 minutes', 20, pg_temp.id('prod'));
+select t.igual('G14 one sale', (select count(*) from public.defcon_sales where id = pg_temp.id('g14')), 1);
+select t.igual('G14 ...stock taken once', (select stock_quantity from public.products where id = pg_temp.id('prod')), 49);
+select t.igual('G14 ...one cost line', (select count(*) from public.product_sales_log where defcon_sale_id = pg_temp.id('g14')), 1);
+-- G15 a frozen weekly prize over that day: review (never changes a closed ranking)
+insert into public.premio_fechamento (tipo, inicio, fim, user_id, posicao, valor, dias, verificado, leva_premio, congelado_em, status)
+values ('semanal', pg_temp.hoje() - 1, pg_temp.hoje() - 1, pg_temp.u('outro'), 1, 100, 1, true, true, now(), 'congelado');
+select t.verdade('G15 a frozen weekly prize over that day: review',
+  pg_temp.sinc(:'v_tk', 'g15', pg_temp.id('ontem'), ((pg_temp.hoje() - 1)::timestamp + time '22:00') at time zone 'America/Sao_Paulo', 20) ->> 'motivo' = 'revisao_ranking_encerrado');
+
 -- G10 a revoked credential: refused (the phone keeps the sale and sends it with the new credential)
 update public.vant_quick_credenciais set revogado_em = now() where user_id = pg_temp.u('vend');
 select t.verdade('G10 revoked credential: refused, nothing written or kept for review',

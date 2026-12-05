@@ -10,7 +10,8 @@
 --   * up to 48 h after the tap, a valid sale is written at its original time in its session and block
 --     (defcon_lancar_conta with p_criado_em: same totals, stock, ranking and audit paths as any sale);
 --   * after 48 h, a time in the future, a session that is not the account's / not of that day / gone,
---     a month whose ranking is closed, or an id already closed: never written, never dropped —
+--     a month whose ranking is closed, a frozen weekly/monthly prize or an ended competition over that
+--     day, or an id already closed: never written, never dropped —
 --     kept in vant_quick_revisao for review (the phone shows "precisa de revisão");
 --   * the usage limits of live taps (interval, per day) do not apply: a queue of real sales sent
 --     together is not a burst of taps.
@@ -68,6 +69,12 @@ begin
     when p_produto is not null and not exists (select 1 from public.products pr where pr.id = p_produto and pr.user_id = cr.user_id) then 'produto'
     -- a month whose ranking already closed is never changed by a late sale
     when date_trunc('month', v_dia) < date_trunc('month', (now() at time zone 'America/Sao_Paulo')::date) then 'ranking_encerrado'
+    -- a weekly / monthly prize already frozen for a period containing that day (Desafio Avante)
+    when exists (select 1 from public.premio_fechamento pf where v_dia between pf.inicio and pf.fim and pf.congelado_em is not null) then 'ranking_encerrado'
+    -- a competition of this seller that already ended over that day
+    when exists (select 1 from public.competitions c join public.competition_participants cp on cp.competition_id = c.id and cp.user_id = cr.user_id
+                  where v_dia between (c.starts_at at time zone 'America/Sao_Paulo')::date and (c.ends_at at time zone 'America/Sao_Paulo')::date
+                    and c.ends_at < now()) then 'ranking_encerrado'
   end;
   if v_motivo is null then
     select * into s from public.challenge_sessions where id = p_sessao for update;
@@ -87,6 +94,11 @@ begin
   if coalesce((r ->> 'encerrado')::boolean, false) then
     insert into public.vant_quick_revisao (id, user_id, motivo, dados) values (p_id, cr.user_id, 'sessao', v_dados) on conflict (id) do nothing;
     return jsonb_build_object('ok', false, 'motivo', 'revisao_sessao');
+  end if;
+  -- "synced" only when the sale is really there: otherwise the phone would drop a sale that was not written
+  if not exists (select 1 from public.defcon_sales where id = p_id and user_id = cr.user_id) then
+    insert into public.vant_quick_revisao (id, user_id, motivo, dados) values (p_id, cr.user_id, 'nao_gravada', v_dados) on conflict (id) do nothing;
+    return jsonb_build_object('ok', false, 'motivo', 'revisao_nao_gravada');
   end if;
   return jsonb_build_object('ok', true, 'aplicado', coalesce((r ->> 'aplicado')::boolean, true), 'painel', public.vant_quick_painel(cr.user_id));
 end $function$;
