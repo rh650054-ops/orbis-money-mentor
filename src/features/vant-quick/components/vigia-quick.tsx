@@ -5,6 +5,7 @@ import { quick, temQuick } from "../api/ponte";
 import { revogarComToken } from "../api/credencial";
 import { useCredencialQuick } from "../hooks/use-credencial-quick";
 import { useEspelhoMes } from "../hooks/use-espelho-mes";
+import { useFilaOffline } from "../hooks/use-fila-offline";
 import { esquecerConta, idDoAparelho, lerConfig } from "../lib/memoria";
 
 /** VANT Quick's guard, for the whole app (iPhone only):
@@ -22,6 +23,7 @@ export function VigiaQuick() {
   const acesso = useRef<string | null>(null);
   useCredencialQuick(temQuick() ? conta : null);
   useEspelhoMes(temQuick() ? conta : null);   // "Meta do mês" widget (02/12)
+  useFilaOffline(temQuick() ? conta : null);  // quick sales kept on the phone without a connection (05/12)
 
   useEffect(() => {
     if (!temQuick() || loading) return;

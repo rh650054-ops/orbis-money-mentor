@@ -219,6 +219,55 @@ enum QuickArmazem {
 
     static func remover(_ id: String) { alterarPendentes { $0.filter { $0.id != id } } }
 
+    // MARK: sales kept on the phone without a connection (homologation build 46, 05/12/2026)
+    //
+    // A quick sale tapped with no answer from the server (no signal, airplane mode) is written HERE
+    // before the widget says anything: the price, product, quantity, method, session and block of the
+    // moment of the tap, its own id and its original time. It is sent again (same id: the server applies
+    // an id once, never twice) when the app comes to the front, and before the next tap. It is never
+    // dropped: a refusal moves it to "revisao" (kept, shown); only a confirmed sync removes it.
+    // Its own file, outside `Chave.todas`: signing out does not erase it (each sale carries its
+    // account and is sent only with that account's credential).
+    struct VendaGuardada: Codable, Equatable {
+        let id: String
+        let conta: String
+        let quando: Double            // ms since epoch, the moment of the tap
+        let origem: String
+        let opcao: String?
+        let valor: Double             // the price at the moment of the tap (Rick, 05/12)
+        let metodo: String?
+        let produto: String?
+        let qtd: Double?
+        let sessao: String?
+        let bloco: Int?
+        var estado: String            // "guardada" | "revisao"
+        var motivo: String? = nil
+        var tentativas: Int = 0
+    }
+    private static let chaveFila = "fila-offline"
+    static var vendasGuardadas: [VendaGuardada] { ler([VendaGuardada].self, chaveFila) ?? [] }
+
+    private static func alterarFila(_ f: ([VendaGuardada]) -> [VendaGuardada]) {
+        guard let url = arquivo(chaveFila), let pasta else { return }
+        trava.lock(); defer { trava.unlock() }
+        try? FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
+        let atuais = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode([VendaGuardada].self, from: $0) } ?? []
+        let novas = f(atuais)
+        if novas.isEmpty { try? FileManager.default.removeItem(at: url) } else { escrever(novas, url) }
+    }
+    /// Keeps a sale (a second write of the same id replaces it: never two copies of one tap).
+    static func guardarVenda(_ v: VendaGuardada) { alterarFila { fila in fila.filter { $0.id != v.id } + [v] } }
+    static func vendaSincronizada(_ id: String) { alterarFila { $0.filter { $0.id != id } } }
+    static func vendaParaRevisao(_ id: String, motivo: String) {
+        alterarFila { fila in fila.map { v in
+            guard v.id == id else { return v }
+            var n = v; n.estado = "revisao"; n.motivo = motivo; n.tentativas += 1; return n
+        } }
+    }
+    static func vendaTentada(_ id: String) {
+        alterarFila { fila in fila.map { v in v.id == id ? { var n = v; n.tentativas += 1; return n }() : v } }
+    }
+
     /// Sign-out or account switch: everything of VANT Quick goes (also the old UserDefaults keys of build 29).
     static func limpar() {
         for c in Chave.todas { gravar(Optional<Texto>.none, c) }

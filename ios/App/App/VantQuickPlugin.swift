@@ -22,7 +22,8 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "definirInterativo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "atividade", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "limpar", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "estado", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "estado", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "filaOffline", returnType: CAPPluginReturnPromise)
     ]
 
     /// Performance widget reloads: at most one per 30 s (WidgetKit budget), but never dropped. A change
@@ -35,9 +36,12 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
 
     override public func load() {
         // coming back to the app: the widgets and the Live Activity re-read the SERVER's totals
+        // 05/12 (build 46): and the quick sales kept on the phone without a connection go up first
+        // (iOS gives no guaranteed background run: this, the app's start and the next tap are the moments)
         observador = NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
-            Task { await VantQuickPlugin.puxarDoServidor() }
+            Task { await QuickAcao.sincronizarFila(); await VantQuickPlugin.puxarDoServidor() }
         }
+        Task { await QuickAcao.sincronizarFila() }
         // leaving the app (home screen, lock): the widgets get the last numbers right away
         observadorFundo = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
@@ -205,6 +209,25 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
             if let d = l.painelData { r["widgetPainelData"] = d }
         }
         call.resolve(r)
+    }
+
+    /// 05/12 (build 46): the quick sales kept on the phone, for the app to show. Sends them first when
+    /// asked to ("sincronizar"), then answers what is still kept ("guardada") or waits for review.
+    @objc func filaOffline(_ call: CAPPluginCall) {
+        let enviar = call.getBool("sincronizar") ?? false
+        Task {
+            if enviar { await QuickAcao.sincronizarFila() }
+            let conta = QuickArmazem.conta
+            let fila = QuickArmazem.vendasGuardadas
+            let daConta = fila.filter { $0.conta == conta }
+            call.resolve([
+                "guardadas": daConta.filter { $0.estado == "guardada" }.count,
+                "revisao": daConta.filter { $0.estado == "revisao" }.count,
+                "valorGuardado": daConta.filter { $0.estado == "guardada" }.reduce(0) { $0 + $1.valor },
+                "outraConta": fila.count - daConta.count,
+                "itens": daConta.map { ["id": $0.id, "quando": $0.quando, "valor": $0.valor, "estado": $0.estado, "motivo": $0.motivo ?? ""] as [String: Any] },
+            ])
+        }
     }
 
     @objc func limpar(_ call: CAPPluginCall) {

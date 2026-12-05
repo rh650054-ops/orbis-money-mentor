@@ -30,10 +30,14 @@ export function useDadosMes(conta: string | null) {
     queryFn: async () => {
       const hoje = getBrazilDate();
       const inicio = `${hoje.slice(0, 7)}-01`;
-      const [perfil, dias, desafio] = await Promise.all([
+      const ontem = new Date(Date.parse(`${hoje}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+      const [perfil, dias, desafio, core] = await Promise.all([
         supabase.from("profiles").select("monthly_goal, working_days").eq("user_id", conta!).maybeSingle(),
         supabase.from("daily_sales").select("date, total_profit, total_debt").eq("user_id", conta!).gte("date", inicio).lte("date", hoje),
         rpc("objetivo_lucro_atual"),
+        // 05/12 (build 46): an account released to the Financial Core sees the Core's revenue for the days
+        // already past (same figure as the Home, the DEFCON month card and the Relatório); null = not released
+        hoje > inicio ? rpc("financeiro_periodo", { p_de: inicio, p_ate: ontem }) : Promise.resolve({ data: null, error: null }),
       ]);
       if (perfil.error) throw perfil.error;
       if (dias.error) throw dias.error;
@@ -41,6 +45,13 @@ export function useDadosMes(conta: string | null) {
       for (const d of dias.data ?? []) {
         const k = String(d.date).slice(0, 10);
         vendidoPorDia[k] = (vendidoPorDia[k] ?? 0) + vendidoDoDia(d);
+      }
+      const fatCore = core.error ? null : Number((core.data as { faturamento?: unknown } | null)?.faturamento ?? NaN);
+      if (fatCore !== null && Number.isFinite(fatCore)) {
+        const doDia = vendidoPorDia[hoje] ?? 0;
+        for (const k of Object.keys(vendidoPorDia)) delete vendidoPorDia[k];
+        vendidoPorDia[inicio] = fatCore;
+        vendidoPorDia[hoje] = doDia;
       }
       // a mission that cannot be read never breaks the widget: it falls back to the profile goal
       const m = desafio.error ? null : MissaoSchema.parse(desafio.data ?? null);

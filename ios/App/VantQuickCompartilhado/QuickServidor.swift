@@ -104,6 +104,38 @@ enum QuickServidor {
         return .inconclusiva
     }
 
+    /// 05/12 (build 46): a sale kept on the phone goes up with everything of the moment of the tap.
+    enum Sincronia: Equatable { case sincronizada, revisao(String), inconclusiva }
+    static func sincronizar(_ v: QuickArmazem.VendaGuardada) async -> (Sincronia, Painel?) {
+        guard let url = endereco(), let token = QuickCofre.ler() else { return (.inconclusiva, nil) }
+        var corpo: [String: Any] = ["acao": "sincronizar", "id": v.id, "origem": v.origem, "quando": v.quando, "valor": v.valor]
+        if let x = v.opcao { corpo["opcao"] = x }
+        if let x = v.metodo { corpo["metodo"] = x }
+        if let x = v.produto { corpo["produto"] = x }
+        if let x = v.qtd { corpo["qtd"] = x }
+        if let x = v.sessao { corpo["sessao"] = x }
+        if let x = v.bloco { corpo["bloco"] = x }
+        guard let dados = try? JSONSerialization.data(withJSONObject: corpo) else { return (.inconclusiva, nil) }
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.httpBody = dados
+        guard let (resp, http) = try? await URLSession.shared.data(for: req), let h = http as? HTTPURLResponse,
+              let r = try? JSONDecoder().decode(Resposta.self, from: resp) else { return (.inconclusiva, nil) }
+        return (situacaoDaSincronia(status: h.statusCode, ok: r.ok, motivo: r.motivo), r.painel)
+    }
+    /// Pure, for the tests: an answer of the server decides; nothing else ever removes a kept sale.
+    /// A credential problem is not the sale's fault: it stays kept and is sent again later.
+    static func situacaoDaSincronia(status: Int, ok: Bool, motivo: String?) -> Sincronia {
+        if status == 200 && ok { return .sincronizada }
+        if status >= 500 || status == 0 { return .inconclusiva }
+        switch motivo ?? "" {
+        case "credencial_invalida", "credencial_expirada", "desativado", "bloqueado": return .inconclusiva
+        default: return .revisao(motivo ?? "recusada")
+        }
+    }
+
     /// The seller's words for each refusal: short, about what to do, never a technical code.
     /// Shown only as the discreet "last operation" line, never as a fixed part of the layout.
     static func frase(_ motivo: String) -> String {
@@ -118,6 +150,8 @@ enum QuickServidor {
         case "defcon_nao_habilitado", "desativado", "bloqueado": return "Registro rápido indisponível"
         case "credencial_invalida", "credencial_expirada": return "Abra a VANT para reconectar"
         case "encerrada": return "Não registrada — toque de novo"
+        case "revisao_mais_de_48h", "revisao_horario", "revisao_sessao", "revisao_ranking_encerrado", "revisao_valor", "revisao_produto", "revisao_nao_gravada":
+            return "Venda guardada precisa de revisão"
         default: return "Não registrada"
         }
     }

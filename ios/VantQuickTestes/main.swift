@@ -229,5 +229,38 @@ do {
            MesConta.diasDeTrabalho(desde: ultimo, semana: [2, 3, 4, 5, 6, 7]) == 1)
 }
 
+// 15. sales kept on the phone without a connection (homologation build 46, 05/12/2026)
+do {
+    let pastaFila = FileManager.default.temporaryDirectory.appendingPathComponent("vq-fila-\(UUID().uuidString)")
+    QuickArmazem.pastaDeTeste = pastaFila
+    defer { try? FileManager.default.removeItem(at: pastaFila); QuickArmazem.pastaDeTeste = nil }
+    func venda(_ id: String, conta: String = "A", quando: Double, valor: Double = 20) -> QuickArmazem.VendaGuardada {
+        .init(id: id, conta: conta, quando: quando, origem: "atividade", opcao: "p:prod1:1", valor: valor, metodo: "pix",
+              produto: "prod1", qtd: 1, sessao: "S1", bloco: 2, estado: "guardada")
+    }
+    QuickArmazem.guardarVenda(venda("v1", quando: 1000))
+    QuickArmazem.guardarVenda(venda("v2", quando: 2000, valor: 35))
+    QuickArmazem.guardarVenda(venda("v1", quando: 1000))
+    checar("15a a kept sale is written once per tap id (a second write of the same tap never duplicates)", QuickArmazem.vendasGuardadas.count == 2)
+    let lida = QuickArmazem.vendasGuardadas.first { $0.id == "v2" }!
+    checar("15b price, product, quantity, method, session, block and original time survive on disk",
+           lida.valor == 35 && lida.produto == "prod1" && lida.qtd == 1 && lida.metodo == "pix" && lida.sessao == "S1" && lida.bloco == 2 && lida.quando == 2000)
+    QuickArmazem.vendaTentada("v1")
+    checar("15c no answer: kept, one more attempt counted", QuickArmazem.vendasGuardadas.first { $0.id == "v1" }?.tentativas == 1)
+    QuickArmazem.vendaParaRevisao("v2", motivo: "revisao_mais_de_48h")
+    let rev = QuickArmazem.vendasGuardadas.first { $0.id == "v2" }
+    checar("15d a refusal never drops the sale: it waits for review with the reason", rev?.estado == "revisao" && rev?.motivo == "revisao_mais_de_48h")
+    QuickArmazem.vendaSincronizada("v1")
+    checar("15e only a confirmed sync removes it", QuickArmazem.vendasGuardadas.map(\.id) == ["v2"])
+    QuickArmazem.guardarVenda(venda("b1", conta: "B", quando: 3000))
+    QuickArmazem.limpar()
+    checar("15f signing out keeps the kept sales (each one carries its account)", QuickArmazem.vendasGuardadas.count == 2)
+    checar("15g server confirmed (200, ok) = synced", QuickServidor.situacaoDaSincronia(status: 200, ok: true, motivo: nil) == .sincronizada)
+    checar("15h a duplicate resend answered ok (the server applies an id once) = synced", QuickServidor.situacaoDaSincronia(status: 200, ok: true, motivo: "repetido") == .sincronizada)
+    checar("15i server error / no signal = still kept", QuickServidor.situacaoDaSincronia(status: 503, ok: false, motivo: nil) == .inconclusiva)
+    checar("15j expired credential is not the sale's fault = still kept", QuickServidor.situacaoDaSincronia(status: 200, ok: false, motivo: "credencial_expirada") == .inconclusiva)
+    checar("15k older than 48 h = review, never dropped", QuickServidor.situacaoDaSincronia(status: 200, ok: false, motivo: "revisao_mais_de_48h") == .revisao("revisao_mais_de_48h"))
+}
+
 print("\n\(total - falhas)/\(total) ok")
 exit(falhas == 0 ? 0 : 1)
