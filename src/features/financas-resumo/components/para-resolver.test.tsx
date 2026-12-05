@@ -62,7 +62,7 @@ describe("Resumo · Resultado de caixa (E8)", () => {
     render(<ResultadoCaixa f={{ ...base, resultados: { apurado: 60, estimado: { valor: 60, minimo: 60, cmv_estimado: 0 }, falta: [],
       caixa: { recebido: 7064.36, despesas: 148.35, compras: 3947.17, valor: 2968.84, pendente: 366.95, status: "com_pendencias" } } }} />);
     expect(screen.getByText(/^R\$ 2\.969$/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /RESULTADO DE CAIXA/ })); // 05/12 refino: one line, explanation on a tap
+    fireEvent.click(screen.getByRole("button", { name: /Resultado de caixa/ })); // 05/12 refino: one line, explanation on a tap
     expect(sp(screen.getByText(/Caixa não é lucro/).textContent)).toBe("Entrou R$ 7.064, saiu R$ 4.096. Caixa não é lucro: as compras viram estoque.");
   });
 
