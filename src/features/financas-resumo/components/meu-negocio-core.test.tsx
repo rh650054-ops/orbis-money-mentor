@@ -26,7 +26,7 @@ const ver = (f: Partial<FinanceiroMes>) => render(
 describe("Meu negócio · compact (Rick, 29/11/2026 16:18)", () => {
   it("shows only: profit with its seal, revenue, costs, expenses, stock and one button (Raio-X look)", () => {
     ver({});
-    expect(screen.getByText("Lucro do mês")).toBeTruthy();
+    expect(screen.getByText("Lucro apurado")).toBeTruthy();
     expect(screen.getByText("Calculado")).toBeTruthy();
     expect(sp(screen.getByText(/^R\$ 855$/).textContent)).toBe("R$ 855");
     expect(screen.getByText("FATURAMENTO")).toBeTruthy();

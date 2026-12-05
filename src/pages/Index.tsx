@@ -596,7 +596,7 @@ export default function Index() {
       {/* Financeiro: "Ver detalhes" abre a tela de Finanças (05/12, Rick). O gerenciador de custos
           continua no DEFCON, onde os custos do dia são lançados. */}
       <Bloco titulo="Financeiro" acao="Ver detalhes" onAcao={() => navigate("/finances")}>
-        <FinanceiroFlat lucro={financeiro.lucro} custos={financeiro.custos} falta={financeiro.falta} />
+        <FinanceiroFlat lucro={financeiro.lucro} custos={financeiro.custos} falta={financeiro.falta} tipo={financeiro.tipo} />
       </Bloco>
 
 

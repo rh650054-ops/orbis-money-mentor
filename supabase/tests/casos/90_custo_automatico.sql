@@ -54,35 +54,44 @@ select t.igual('K0 his own ratio: cost ÷ price of his costed sales', (public.cu
 select t.verdade('K0b ... from his sales', public.custo_automatico_de(:'a', t.dia(1)) ->> 'fonte' = 'vendas');
 select pg_temp.core(:'a', 20, 1) as c \gset
 select t.igual('K1 revenue unchanged: 1300 + 200 + 60', (:'c'::jsonb ->> 'faturamento')::numeric, 1560);
-select t.igual('K2 nothing left "sem custo"', (:'c'::jsonb ->> 'faturamento_sem_custo')::numeric, 0);
-select t.igual('K3 automatic cost of the 260 without cost = 260 × 25%', (:'c'::jsonb -> 'custo_automatico' ->> 'valor')::numeric, 65);
-select t.igual('K4 cost of what was sold = 325 frozen + 65 automatic (never zero)', (:'c'::jsonb ->> 'cmv')::numeric, 390);
-select t.igual('K5 profit measured = 1560 − 390', (:'c'::jsonb -> 'resultados' ->> 'apurado')::numeric, 1170);
-select t.igual('K6 the operating profit says the same', (:'c'::jsonb ->> 'lucro_operacional')::numeric, 1170);
-select t.verdade('K7 status completo, nothing missing', :'c'::jsonb ->> 'status' = 'completo' and jsonb_array_length(:'c'::jsonb -> 'resultados' -> 'falta') = 0);
-select t.igual('K8 a period fully costed is untouched (no automatic line)', (select count(*) from (select pg_temp.core(:'a', 15, 4) as x) z where x ? 'custo_automatico'), 0);
+select t.igual('K2 automatic cost of the 260 without a real cost = 260 × 25%', (:'c'::jsonb -> 'custo_automatico' ->> 'valor')::numeric, 65);
+select t.igual('K3 Lucro estimado = 1560 − 325 real − 65 estimated', (:'c'::jsonb -> 'resultados' -> 'estimado' ->> 'valor')::numeric, 1170);
+select t.verdade('K4 an estimate is never apurado', (:'c'::jsonb -> 'resultados' ->> 'apurado') is null);
+select t.verdade('K5 says which: estimado', :'c'::jsonb ->> 'lucro_status' = 'estimado');
+select t.igual('K6 the real cost keeps priority and stays apart (cmv = 325 real only)', (:'c'::jsonb ->> 'cmv')::numeric, 325);
+select t.igual('K7 the estimated part is labelled as estimated (cmv_estimado)', (:'c'::jsonb -> 'resultados' -> 'estimado' ->> 'cmv_estimado')::numeric, 65);
+-- build 47 reads these: the Dashboard needs apurado (null → "não apurado"), Sobrar/DEFCON need status
+select t.verdade('K8 build 47: status stays incompleto (Dashboard and Sobrar never show it as definitive)', :'c'::jsonb ->> 'status' = 'incompleto');
+select t.igual('K9 build 47: what was sold without a real cost is still reported', (:'c'::jsonb ->> 'faturamento_sem_custo')::numeric, 260);
+select t.verdade('K10 a fully costed period is apurado, no automatic line', (select x ->> 'lucro_status' = 'apurado' and not x ? 'custo_automatico' from (select pg_temp.core(:'a', 15, 4) as x) z));
+select t.igual('K11 ... with its real profit (12 × 75)', (pg_temp.core(:'a', 15, 4) -> 'resultados' ->> 'apurado')::numeric, 900);
 
--- B: no cost anywhere (no costed sale, no product with cost): stays "não apurado"
+-- B: no cost anywhere (no costed sale, no product with cost): Lucro não apurado
 select t.vendedor('Auto B') as b \gset
 select t.foco(:'b', 2, '08:00', '17:00', 90, 0);
 update public.defcon_sales s set created_at = cs.started_at + interval '1 hour' from public.challenge_sessions cs where cs.id = s.session_id and s.user_id = :'b';
 select pg_temp.core(:'b', 5, 1) as cb \gset
-select t.verdade('B1 nothing to compute from: profit stays not measured', (:'cb'::jsonb -> 'resultados' ->> 'apurado') is null);
-select t.igual('B2 ... and the 90 still shows as sold without cost', (:'cb'::jsonb ->> 'faturamento_sem_custo')::numeric, 90);
+select t.verdade('B1 nothing to calculate from: neither apurado nor estimado', (:'cb'::jsonb -> 'resultados' ->> 'apurado') is null and (:'cb'::jsonb -> 'resultados' -> 'estimado' ->> 'valor') is null);
+select t.verdade('B2 says which: nao_apurado', :'cb'::jsonb ->> 'lucro_status' = 'nao_apurado');
 
 -- C: under 10 costed sales → his registered products (cost 5, price 20 → 25%)
 select t.vendedor('Auto C') as cc \gset
 insert into public.products (user_id, name, cost, sale_price, is_active) values (:'cc', 'Shake', 5, 20, true), (:'cc', 'Velho', 9, 10, false);
 select t.foco(:'cc', 2, '08:00', '17:00', 80, 0);
 update public.defcon_sales s set created_at = cs.started_at + interval '1 hour' from public.challenge_sessions cs where cs.id = s.session_id and s.user_id = :'cc';
-select t.igual('C1 few costed sales: the active products'' cost ÷ price (inactive ignored)', (public.custo_automatico_de(:'cc', t.dia(1)) ->> 'fator')::numeric, 0.25);
-select t.igual('C2 profit = 80 − 20', (pg_temp.core(:'cc', 5, 1) -> 'resultados' ->> 'apurado')::numeric, 60);
+select t.igual('C1 few costed sales: active products'' cost ÷ price (inactive ignored)', (public.custo_automatico_de(:'cc', t.dia(1)) ->> 'fator')::numeric, 0.25);
+select t.igual('C2 Lucro estimado = 80 − 20', (pg_temp.core(:'cc', 5, 1) -> 'resultados' -> 'estimado' ->> 'valor')::numeric, 60);
+select t.verdade('C3 ... still not apurado', (pg_temp.core(:'cc', 5, 1) -> 'resultados' ->> 'apurado') is null);
 
--- M: the mission on the same rule — the 200 and the bank 60 now give profit at his margin
+-- M: the mission keeps the real profit (only it can conclude a mission) and gets the estimate beside it
 insert into public.objetivos_lucro (user_id, alvo, inicio, fim, dias_trabalho, custo_unid, lucro_unid, plano)
 values (:'a', 1000, t.dia(3), t.dia(-6), 10, 10, 10, null) returning id as obj \gset
-select t.igual('M1 profit done = (100 − 25) + 60 × 75% + 200 × 75%',
-  (select sum(lucro) from public.objetivo_lucro_dias(:'obj', t.dia(1)) where d < t.dia(0)), 270);
+select t.igual('M1 real profit done = 100 − 25 (sales without a real cost add none)',
+  (select sum(lucro) from public.objetivo_lucro_dias(:'obj', t.dia(1)) where d < t.dia(0)), 75);
 select public.objetivo_lucro_meta_dia(:'a', t.dia(0)) as m \gset
-select t.verdade('M2 the mission no longer says the profit is not measured', (:'m'::jsonb ->> 'lucro_apurado')::boolean);
+select t.igual('M2 lucro_feito stays real', (:'m'::jsonb ->> 'lucro_feito')::numeric, 75);
+select t.verdade('M3 lucro_apurado stays false (build 47 note unchanged)', not (:'m'::jsonb ->> 'lucro_apurado')::boolean);
+select t.igual('M4 Lucro estimado = 75 + (260 − 65)', (:'m'::jsonb ->> 'lucro_estimado')::numeric, 270);
+select t.verdade('M5 says which: estimado', :'m'::jsonb ->> 'lucro_status' = 'estimado');
+select t.verdade('M6 an estimate never concludes the mission', (select status from public.objetivos_lucro where id = :'obj') = 'ativo');
 commit;

@@ -30,7 +30,7 @@ export function manchete(f: FinanceiroMes, leituraAntiga: { selo: string | null;
   }
   // 29/11 16:18 (Rick): one value on one line, never a range that takes the screen; the seal says what it is
   if (r.apurado != null) {
-    return { titulo: r.apurado < 0 ? "Prejuízo do mês" : "Lucro do mês", texto: valor(Math.round(r.apurado)), cor: corDe(r.apurado),
+    return { titulo: r.apurado < 0 ? "Prejuízo apurado" : "Lucro apurado", texto: valor(Math.round(r.apurado)), cor: corDe(r.apurado),
       selo: "Calculado", nota: "com o custo de cada venda e todas as despesas" };
   }
   const e = r.estimado;
@@ -40,9 +40,12 @@ export function manchete(f: FinanceiroMes, leituraAntiga: { selo: string | null;
     const nota = [semCusto ? `${reais(semCusto.valor)} vendidos sem custo` : null, menos ? `pode ser até ${reais(menos)} menor` : null].filter(Boolean).join(" · ");
     // 30/11: "estimado" = a cost the seller informed by approximation (merchandise bought)
     const porCompra = f.status === "estimado" ? "custo estimado pelo gasto com mercadoria" : null;
-    return { titulo: "Lucro do mês", texto: valor(Math.round(e.valor)), cor: COR.texto, selo: "Estimado", nota: porCompra || nota || "falta confirmar um gasto" };
+    // 05/12 15:03: a cost calculated from his own history (custo_automatico_de) is said as such
+    const a = f.custo_automatico;
+    const auto = a ? `custo de ${reais(a.sobre)} estimado ${a.fonte === "produtos" ? "pelos seus produtos" : "pelo seu histórico"}${menos ? ` · pode ser até ${reais(menos)} menor` : ""}` : null;
+    return { titulo: "Lucro estimado", texto: valor(Math.round(e.valor)), cor: COR.texto, selo: "Estimado", nota: auto || porCompra || nota || "falta confirmar um gasto" };
   }
   // 30/11: unknown cost is never a 100% margin: no profit, and what is missing
   const nota = f.faturamento_sem_custo > 0 ? `${reais(f.faturamento_sem_custo)} vendidos sem custo · confirme no fechamento` : "informe o custo dos produtos para calcular";
-  return { titulo: "Lucro do mês", texto: "—", cor: COR.mute, selo: "Incompleto", nota };
+  return { titulo: "Lucro não apurado", texto: "—", cor: COR.mute, selo: "Incompleto", nota };
 }

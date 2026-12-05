@@ -1,12 +1,18 @@
 -- Homologation build 47 (Rick, 05/12/2026 10:40): "o app tem que fazer isso sozinho".
--- The Dashboard said "Lucro não apurado · R$ 1.016 vendidos sem custo" for a seller whose every
--- product has a cost: those were sales tapped by value only (Quick / no product picked) and sales
--- found in the bank. The rule "unknown cost is never zero" stays: the cost of those sales is now
--- calculated automatically from the seller's OWN costs, never left blank and never zero:
+-- Rick 15:03: "custo calculado por proporção histórica ou pelos produtos é uma estimativa, não um
+-- custo apurado". Three results, never mixed:
+--   Lucro apurado     = every sale with its real cost and every expense confirmed (resultados.apurado);
+--   Lucro estimado    = a cost unknown, calculated from the seller's OWN history (resultados.estimado);
+--   Lucro não apurado = nothing of his to calculate from (both null).
+-- The real cost of a sale always comes first; only sales without one get the automatic cost:
 --   1. his cost ÷ price over the last 90 days of tapped sales that carry a frozen cost (≥ 10 sales);
 --   2. otherwise his active products' registered cost ÷ sale price;
 --   3. with neither (no product has a cost), it stays "não apurado" — there is nothing to compute from.
--- Nothing historical is written: these are read-only functions; no table, row or closed prize changes.
+-- Build 47 compatibility: apurado stays null and status stays "incompleto" whenever a cost was
+-- estimated, so the build-47 Dashboard keeps "Lucro não apurado" and Finanças/Relatório show the
+-- value with their "Estimado" seal — an estimate is never shown as a definitive profit.
+-- The mission keeps its real profit (it can mark a mission "concluído": never on an estimate) and
+-- gets the estimate beside it. Nothing historical is written: read-only functions only.
 -- The ranking, the prize and the revenue are untouched (they never used the profit).
 
 -- 1. the seller's own cost ratio --------------------------------------------------------------------
@@ -79,82 +85,135 @@ returns jsonb language plpgsql stable security definer set search_path to 'publi
 declare
   f jsonb := public.financeiro_periodo_banco_de(p_user, p_de, p_ate);
   v_sem numeric := coalesce((f ->> 'faturamento_sem_custo')::numeric, 0);
-  v_fat numeric := (f ->> 'faturamento')::numeric;
   v_banco numeric := coalesce((f ->> 'vendas_banco')::numeric, 0);
-  v_pend int := coalesce((f -> 'despesas_pendentes' ->> 'n')::int, 0);
   v_conf numeric := coalesce((f -> 'despesas_pendentes' ->> 'a_confirmar')::numeric, 0);
-  v_auto jsonb; v_custo numeric; v_cmv numeric; v_lo numeric; v_status text; r jsonb; v_falta jsonb := '[]'::jsonb; x jsonb;
+  v_auto jsonb; v_custo numeric; v_est numeric; r jsonb; v_falta jsonb := '[]'::jsonb; x jsonb;
 begin
-  if v_sem <= 0 then return f; end if;
+  if v_sem <= 0 then
+    return f || jsonb_build_object('lucro_status', case when (f -> 'resultados' ->> 'apurado') is not null then 'apurado'
+                                                        when (f -> 'resultados' -> 'estimado' ->> 'valor') is not null then 'estimado'
+                                                        else 'nao_apurado' end);
+  end if;
   v_auto := public.custo_automatico_de(p_user, p_ate);
-  if v_auto is null then return f; end if;   -- no cost of his to compute from: stays "não apurado"
+  if v_auto is null then return f || jsonb_build_object('lucro_status', 'nao_apurado'); end if;
 
+  -- real figures untouched (cmv, lucro_operacional, faturamento_sem_custo, status, apurado = null);
+  -- the estimate goes where every screen already reads an estimate
   v_custo := round(v_sem * (v_auto ->> 'fator')::numeric, 2);
-  v_cmv := round((f ->> 'cmv')::numeric + v_custo, 2);
   -- the bank sales were added to revenue only (not to the operating profit) by the bank layer
-  v_lo := round((f ->> 'lucro_operacional')::numeric + v_banco - v_custo, 2);
-  v_status := case when coalesce((f -> 'custos_vendidos' ->> 'estimativa')::numeric, 0) > 0
-                     or coalesce((f -> 'custos_vendidos' ->> 'previsto_pela_receita')::boolean, false) then 'estimado'
-                   else 'completo' end;
+  v_est := round((f ->> 'lucro_operacional')::numeric + v_banco - v_custo, 2);
   r := f -> 'resultados';
   for x in select * from jsonb_array_elements(coalesce(r -> 'falta', '[]'::jsonb)) loop
-    if x ->> 'tipo' <> 'vendas_sem_custo' then v_falta := v_falta || x; end if;
+    v_falta := v_falta || case when x ->> 'tipo' = 'vendas_sem_custo'
+                               then x || jsonb_build_object('como', 'custo estimado pelo histórico', 'estimado', v_custo)
+                               else x end;
   end loop;
 
   return f || jsonb_build_object(
-    'status', v_status,
-    'cmv', v_cmv,
-    'custos_vendidos', coalesce(f -> 'custos_vendidos', '{}'::jsonb) || jsonb_build_object('automatico', v_custo),
+    'lucro_status', 'estimado',
     'custo_automatico', v_auto || jsonb_build_object('valor', v_custo, 'sobre', v_sem, 'banco', v_banco),
-    'faturamento_com_custo', v_fat,
-    'faturamento_sem_custo', 0,
-    'sem_custo', jsonb_build_object('sem_produto', 0, 'produto_sem_custo', 0, 'banco', 0),
-    'lucro_bruto', round(v_fat - v_cmv, 2),
-    'lucro_operacional', v_lo,
-    'margem', case when v_fat > 0 then round(100 * v_lo / v_fat, 1) end,
+    'custos_vendidos', coalesce(f -> 'custos_vendidos', '{}'::jsonb) || jsonb_build_object('automatico', v_custo),
     'resultados', case when r is null then null else r || jsonb_build_object(
-      'apurado', case when v_status = 'completo' and v_pend = 0 then v_lo end,
-      'estimado', jsonb_build_object('valor', v_lo, 'minimo', round(v_lo - v_conf, 2),
-                                     'cmv_estimado', coalesce((f -> 'custos_vendidos' ->> 'estimativa')::numeric, 0)),
+      'apurado', null,
+      'estimado', jsonb_build_object('valor', v_est, 'minimo', round(v_est - v_conf, 2),
+                                     'cmv_estimado', round(coalesce((f -> 'custos_vendidos' ->> 'estimativa')::numeric, 0) + v_custo, 2)),
       'falta', v_falta) end);
 end $function$;
 revoke all on function public.financeiro_periodo_de(uuid, date, date) from public, anon, authenticated;
 
--- 3. the profit mission on the same rule: a sale without a frozen cost and a bank sale give
---    profit at the seller's own margin (same factor), instead of none. Columns unchanged.
-create or replace function public.objetivo_lucro_dias(p_obj uuid, p_ate date)
-returns table(d date, unid numeric, vendido numeric, lucro numeric, fechado boolean)
-language sql stable security definer set search_path to 'public' as $function$
-  with o as (select * from public.objetivos_lucro where id = p_obj),
-  hoje as (select (now() at time zone 'America/Sao_Paulo')::date as d),
-  fator as (select coalesce((public.custo_automatico_de(o.user_id, least(p_ate, o.fim)) ->> 'fator')::numeric, null) as f from o),
-  vs as (
-    select (s.created_at at time zone 'America/Sao_Paulo')::date as d, s.id, s.amount, s.method, coalesce(s.qty, 1) as qty
-      from public.defcon_sales s, o
-     where s.user_id = o.user_id and not coalesce(s.late, false) and coalesce(s.method, '') <> 'gorjeta'
-       and (s.created_at at time zone 'America/Sao_Paulo')::date between o.inicio and least(p_ate, o.fim)
-  ),
-  custo as (
-    select l.defcon_sale_id, sum(l.unit_cost * l.quantity) as cmv
-      from public.product_sales_log l where l.defcon_sale_id in (select id from vs) and coalesce(l.unit_cost, 0) > 0
-     group by 1
-  ),
-  vd as (
-    select vs.d, sum(vs.qty) as unid, sum(vs.amount) as vendido,
-           coalesce(sum(vs.amount - c.cmv) filter (where c.cmv is not null), 0)
-           + coalesce(sum(vs.amount * (1 - fator.f)) filter (where c.cmv is null and fator.f is not null), 0) as margem
-      from vs left join custo c on c.defcon_sale_id = vs.id cross join fator
-     group by vs.d
-  ),
-  banco as (select e.dia as d, e.valor from o, public.vendas_banco_extras_de(o.user_id, o.inicio, least(p_ate, o.fim)) e),
-  dias as (select d from vd union select d from banco)
-  select dias.d,
-         coalesce(vd.unid, 0),
-         round(coalesce(vd.vendido, 0) + coalesce(banco.valor, 0), 2),
-         round(coalesce(vd.margem, 0) + coalesce(banco.valor * (1 - (select f from fator)), 0)
-               - coalesce((public.despesas_conciliadas_de(o.user_id, dias.d, dias.d) ->> 'total')::numeric, 0), 2),
-         dias.d < (select d from hoje)
-    from dias cross join o
-    left join vd on vd.d = dias.d
-    left join banco on banco.d = dias.d
-$function$;
+-- 3. the profit mission: lucro_feito stays the real profit (and only it can conclude a mission);
+--    the estimate and which of the three it is come beside it.
+create or replace function public.objetivo_lucro_meta_dia(p_user uuid, p_dia date)
+returns jsonb language plpgsql stable security definer set search_path to 'public' as $function$
+declare
+  o objetivos_lucro%rowtype;
+  v_dias int; v_lucro_antes numeric; v_sem_custo numeric := 0; v_restante numeric;
+  v_tem_plano boolean; v_hoje jsonb; v_trabalha boolean := true; v_peso numeric := 0; v_soma numeric := 0;
+  v_dias_plano_rest int := 0; v_plan_unid_antes numeric := 0; v_plan_lucro_antes numeric; v_ritmo text;
+  v_preco numeric; v_margem numeric; v_fonte_margem text := 'historico'; v_hist jsonb; v_desp_dia numeric := 0;
+  v_dias_rest int; v_desp_prev numeric; v_fat_total numeric; v_faturar numeric; v_unid_meta numeric;
+  v_horas numeric; v_faltam jsonb := '[]'::jsonb; v_periodo jsonb; v_extra numeric;
+begin
+  select * into o from objetivos_lucro
+   where user_id = p_user and status = 'ativo' and p_dia between inicio and fim
+   order by criado_em desc limit 1;
+  if not found or coalesce(o.lucro_unid, 0) <= 0 then return null; end if;
+
+  select coalesce(sum(x.lucro), 0), count(*) filter (where x.vendido > 0)
+    into v_lucro_antes, v_dias
+    from public.objetivo_lucro_dias(o.id, p_dia - 1) x where x.d < p_dia;
+  if p_dia > o.inicio then
+    v_periodo := public.financeiro_periodo_de(p_user, o.inicio, p_dia - 1);
+    v_sem_custo := coalesce((v_periodo ->> 'faturamento_sem_custo')::numeric, 0);
+    -- what the sales without a real cost add at the seller's own margin (estimate, never in lucro_feito)
+    v_extra := case when v_periodo ? 'custo_automatico'
+                    then (v_periodo -> 'custo_automatico' ->> 'sobre')::numeric - (v_periodo -> 'custo_automatico' ->> 'valor')::numeric end;
+  end if;
+
+  v_restante := o.alvo - v_lucro_antes;
+  if v_restante <= 0 then return null; end if;
+  v_preco := o.custo_unid + o.lucro_unid;
+
+  -- the real margin and expenses (same Core, last 60 / 30 days before today)
+  v_hist := public.financeiro_periodo_de(p_user, p_dia - 60, p_dia - 1);
+  v_margem := (v_hist ->> 'margem_vendas_com_custo')::numeric / 100;
+  if v_margem is null or v_margem <= 0 or coalesce((v_hist ->> 'faturamento_com_custo')::numeric, 0) < 100 then
+    v_margem := o.lucro_unid / nullif(v_preco, 0);
+    v_fonte_margem := 'missao';
+    v_faltam := v_faltam || to_jsonb('historico de vendas com custo'::text);
+  end if;
+  select coalesce((public.despesas_conciliadas_de(p_user, p_dia - 30, p_dia - 1) ->> 'total')::numeric, 0)
+         / nullif(count(distinct cs.date), 0)
+    into v_desp_dia
+    from public.challenge_sessions cs where cs.user_id = p_user and cs.date between p_dia - 30 and p_dia - 1 and cs.ended_at is not null;
+  v_desp_dia := coalesce(v_desp_dia, 0);
+
+  v_tem_plano := o.plano is not null and jsonb_typeof(o.plano) = 'array' and jsonb_array_length(o.plano) > 0;
+  if v_tem_plano then
+    select x into v_hoje from jsonb_array_elements(o.plano) x where x ->> 'd' = p_dia::text limit 1;
+    v_trabalha := coalesce((v_hoje ->> 't')::boolean, false);
+    v_peso := coalesce((v_hoje ->> 'u')::numeric, 0);
+    select coalesce(sum((x ->> 'u')::numeric), 0), count(*) into v_soma, v_dias_plano_rest
+      from jsonb_array_elements(o.plano) x where (x ->> 'd')::date >= p_dia and coalesce((x ->> 't')::boolean, false);
+    select coalesce(sum((x ->> 'u')::numeric), 0) into v_plan_unid_antes
+      from jsonb_array_elements(o.plano) x where (x ->> 'd')::date < p_dia and coalesce((x ->> 't')::boolean, false);
+    v_plan_lucro_antes := v_plan_unid_antes * o.lucro_unid;
+    v_ritmo := case when v_lucro_antes >= v_plan_lucro_antes + greatest(20, o.lucro_unid * 3) then 'adiantado'
+                    when v_lucro_antes < v_plan_lucro_antes - greatest(20, o.lucro_unid * 3) then 'atrasado'
+                    else 'no_plano' end;
+    v_dias_rest := greatest(v_dias_plano_rest, 1);
+  else
+    v_dias_rest := greatest(1, o.dias_trabalho - v_dias);
+  end if;
+
+  v_desp_prev := round(v_desp_dia * v_dias_rest, 2);
+  v_fat_total := (v_restante + v_desp_prev) / v_margem;
+  if v_tem_plano and v_trabalha and v_soma > 0 then v_faturar := v_fat_total * v_peso / v_soma;
+  else v_faturar := v_fat_total / v_dias_rest; end if;
+  v_unid_meta := greatest(1, ceil(v_faturar / nullif(v_preco, 0)));
+
+  select count(*) into v_horas from public.hourly_goal_blocks b join public.daily_goal_plans p on p.id = b.plan_id
+   where p.user_id = p_user and p.date = p_dia;
+  if v_horas = 0 then v_horas := null; end if;
+  if v_sem_custo > 0 then v_faltam := v_faltam || to_jsonb('custo de ' || to_char(v_sem_custo, 'FM999G999D00') || ' vendidos'); end if;
+
+  return jsonb_build_object(
+    'id', o.id, 'alvo', o.alvo, 'fim', o.fim,
+    'lucro_feito', round(v_lucro_antes, 2), 'lucro_apurado', v_sem_custo = 0, 'vendido_sem_custo', round(v_sem_custo, 2),
+    'lucro_status', case when v_sem_custo = 0 then 'apurado' when v_extra is not null then 'estimado' else 'nao_apurado' end,
+    'lucro_estimado', case when v_sem_custo > 0 and v_extra is not null then round(v_lucro_antes + v_extra, 2) end,
+    'precisa_lucro', round(v_faturar * v_margem, 2),
+    'unid_meta', v_unid_meta, 'faturar', round(v_faturar, 2), 'faturar_total', round(v_fat_total, 2),
+    -- contribution margin (price − cost of the product), NOT the net margin: expenses are separate
+    'margem_contribuicao', round(v_margem * 100, 1), 'margem_fonte', v_fonte_margem,
+    'despesas_previstas', v_desp_prev, 'dias_restantes', v_dias_rest,
+    'horas', v_horas, 'por_hora', case when v_horas is not null then round(v_faturar / v_horas, 2) end,
+    'faltam_dados', v_faltam,
+    'produto', o.analise ->> 'produto_nome',
+    'trabalha', v_trabalha, 'ritmo', v_ritmo,
+    'atraso', case when v_tem_plano then round(v_lucro_antes - v_plan_lucro_antes, 2) end,
+    'dia', p_dia - o.inicio + 1, 'dias_periodo', o.fim - o.inicio + 1,
+    'dias_plano_restantes', case when v_tem_plano then v_dias_plano_rest end
+  );
+end $function$;
+revoke all on function public.objetivo_lucro_meta_dia(uuid, date) from public, anon, authenticated;

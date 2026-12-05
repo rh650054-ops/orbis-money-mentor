@@ -16,13 +16,13 @@ const antiga = { selo: null, nota: "antiga" };
 describe("Meu negócio · E6 headline (29/11/2026)", () => {
   it("nothing missing: the measured profit", () => {
     const m = manchete({ ...base, resultados: { apurado: 110, estimado: { valor: 110, minimo: 110, cmv_estimado: 0 }, falta: [], caixa } }, antiga);
-    expect(m).toMatchObject({ titulo: "Lucro do mês", texto: "R$ 110", selo: "Calculado" });
+    expect(m).toMatchObject({ titulo: "Lucro apurado", texto: "R$ 110", selo: "Calculado" });
   });
 
   it("sales without cost: an estimate, said as one, with what is missing (never as measured)", () => {
     const m = manchete({ ...base, resultados: { apurado: null, estimado: { valor: 90, minimo: 90, cmv_estimado: 20 },
       falta: [{ tipo: "vendas_sem_custo", valor: 50, n: 0, como: "custo estimado pela margem das vendas com custo" }], caixa } }, antiga);
-    expect(m.titulo).toBe("Lucro do mês");
+    expect(m.titulo).toBe("Lucro estimado");
     expect(m.texto).toBe("R$ 90");
     expect(m.selo).toBe("Estimado");
     expect(m.nota).toBe("R$ 50 vendidos sem custo");
@@ -38,7 +38,7 @@ describe("Meu negócio · E6 headline (29/11/2026)", () => {
   it("no base to estimate: no number at all", () => {
     const m = manchete({ ...base, resultados: { apurado: null, estimado: { valor: null, minimo: null, cmv_estimado: null },
       falta: [{ tipo: "vendas_sem_custo", valor: 80, n: 0, como: "sem base para estimar" }], caixa } }, antiga);
-    expect(m).toMatchObject({ titulo: "Lucro do mês", texto: "—", selo: "Incompleto" });
+    expect(m).toMatchObject({ titulo: "Lucro não apurado", texto: "—", selo: "Incompleto" });
   });
 
   it("an older server (no results): the Entrega 2 headline", () => {
