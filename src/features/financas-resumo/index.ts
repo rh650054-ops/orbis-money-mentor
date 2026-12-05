@@ -4,6 +4,8 @@ export { MeuNegocio } from "./components/meu-negocio";
 export { MeuNegocioCore } from "./components/meu-negocio-core";
 export { useFinanceiroMes, financasResumoKeys, type FinanceiroMes } from "./api/use-financeiro-mes";
 export { custosCore, type CustosCore, type LinhaCusto } from "./lib/custos-core";
+// 05/12 (build 46): the Dashboard's Financeiro card reads the same rule (no profit when a cost is unknown)
+export { financeiroDashboard, type FinanceiroDashboard } from "./lib/financeiro-dashboard";
 export { useFinanceiroPeriodo } from "./api/use-financeiro-periodo";
 // 29/11 (E5/E7/E8): one card for bank expenses to answer and money not received yet; cash in its own card
 export { ParaResolverResumo } from "./components/para-resolver-resumo";

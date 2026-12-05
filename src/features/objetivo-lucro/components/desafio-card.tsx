@@ -55,6 +55,9 @@ export function DesafioCard() {
         <div className="min-w-0 flex-1">
           <p className="vant-missao-num text-[36px] leading-none tracking-tight" style={{ color: COR.texto }}>{formatCurrency(d.lucro)}</p>
           <p className="text-[12.5px] mt-1" style={{ color: COR.sub }}>de <b className="orbis-num" style={{ color: cor }}>{brl0(d.alvo)}</b> de lucro em {d.dias_periodo} dias</p>
+          {d.meta && !d.meta.lucro_apurado && (
+            <p className="text-[11.5px] mt-1 leading-snug" style={{ color: COR.mute }}>Lucro apurado só das vendas com custo · {formatCurrency(d.meta.vendido_sem_custo)} vendidos sem custo</p>
+          )}
           <p className="orbis-num text-[11.5px] mt-1.5" style={{ color: COR.mute }}>{d.unidades} {un} · {d.dias_trabalhados}/{d.dias_trabalho} dias de trabalho{ativo ? ` · faltam ${faltam} dias` : ""}</p>
         </div>
       </div>
@@ -73,7 +76,7 @@ export function DesafioCard() {
             <p className="text-[16px] font-black mt-0.5 leading-tight" style={{ color: hojeOk ? COR.verde : COR.texto }}>
               {hojeOk ? "Batido ✓" : folga ? `Se for pra rua: ${d.hoje.unid_meta ?? "—"} ${un} adiantam` : `Vender ${d.hoje.unid_meta ?? "—"} ${un}`}
             </p>
-            <p className="orbis-num text-[11.5px] mt-0.5" style={{ color: COR.sub }}>{formatCurrency(d.hoje.lucro)} de lucro já{folga ? "" : ` · precisa ${formatCurrency(d.hoje.precisa)}`}</p>
+            <p className="orbis-num text-[11.5px] mt-0.5" style={{ color: COR.sub }}>{formatCurrency(d.hoje.lucro)} de lucro já{folga ? "" : d.meta ? ` · faturar ${formatCurrency(d.meta.faturar)}${d.meta.por_hora ? ` (${formatCurrency(d.meta.por_hora)}/h)` : ""}` : ` · precisa ${formatCurrency(d.hoje.precisa)}`}</p>
           </div>
           <span className="vant-missao-num text-[36px] leading-none shrink-0" style={{ color: hojeOk ? COR.verde : folga ? COR.sub : COR.ouro }}>{d.hoje.unid}<span className="text-[18px]" style={{ color: COR.mute }}>/{d.hoje.unid_meta ?? "—"}</span></span>
         </div>
