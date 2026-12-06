@@ -50,10 +50,6 @@ export function estadoCategoria(c: CategoriaRX, ref: CatAnalise | undefined, cor
   return { cor, texto, pct: Math.min(100, c.anterior > 0 ? (c.total / c.anterior) * 100 : 100) };
 }
 
-export function maisPesou(cats: CategoriaRX[], n = 3): CategoriaRX[] {
-  return cats.filter((c) => !FORA_DO_PESO.has(c.categoria) && c.total > 0).sort((a, b) => b.total - a.total).slice(0, n);
-}
-
 export function aplicarFiltros(lista: LancamentoRX[], f: Filtros): LancamentoRX[] {
   const q = f.texto.trim().toLowerCase();
   return lista.filter((l) => {
@@ -104,4 +100,17 @@ export function alertasValidos<A extends { categoria: string; total: number }>(
     if (!ref?.tem_teto || !(ref.normal > 0)) return true;
     return a.total >= ref.normal * 0.5;
   });
+}
+
+/** 06/12 Para onde foi: "near the teto" from 80% of it */
+export const PERTO_DO_TETO = 0.8;
+
+/** teto use (1 = all of it) when the category has a teto; null otherwise */
+export const usoTeto = (c: CategoriaRX, ref?: CatAnalise): number | null => (ref?.tem_teto && ref.normal > 0 ? c.total / ref.normal : null);
+
+/** 06/12 Para onde foi: spending categories only; over the teto first, then near it, then by amount */
+export function ordenarParaOndeFoi(cats: CategoriaRX[], refs: Record<string, CatAnalise>): CategoriaRX[] {
+  const peso = (c: CategoriaRX) => { const u = usoTeto(c, refs[c.categoria]); return u == null ? 0 : u > 1 ? 2 : u >= PERTO_DO_TETO ? 1 : 0; };
+  return cats.filter((c) => c.total > 0 && !FORA_DO_PESO.has(c.categoria))
+    .sort((a, b) => peso(b) - peso(a) || (peso(a) > 0 ? (usoTeto(b, refs[b.categoria]) ?? 0) - (usoTeto(a, refs[a.categoria]) ?? 0) : 0) || b.total - a.total);
 }
