@@ -1,4 +1,4 @@
-/* Mês Blindado numbers, the SAME formulas the Planejar tab uses (Finances.tsx, MesBlindadoCard):
+/* Mês Blindado numbers, the SAME formulas the Planejar tab uses (Finances.tsx, MesBlindadoHero):
    open bills of the month; protected = what was put aside, never more than each bill; done =
    nothing missing. Kept as a pure function so the Resumo shows exactly what Planejar shows. */
 export interface ContaPlanejada { amount?: number | string | null; saved_amount?: number | string | null; paid?: boolean | null }
