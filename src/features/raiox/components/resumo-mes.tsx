@@ -44,7 +44,7 @@ export function ResumoMes({ r, anterior, mesAnt, analise }: { r: ResumoRX; anter
       style={{ background: "#0d0d0c", borderColor: "rgba(245,184,0,.28)" }}>
       <Brilho />
       <p className="text-[12.5px] font-semibold" style={{ color: COR.sub }}>Diferença entre entradas e saídas</p>
-      <p className={`font-black tabular-nums leading-none tracking-tight mt-2 whitespace-nowrap ${texto.length > 13 ? "text-[30px]" : "text-[38px]"}`}
+      <p className={`font-black tabular-nums leading-none tracking-tight mt-2 whitespace-nowrap ${texto.length > 13 ? "text-[28px]" : "text-[32px]"}`}
         style={{ color: dif < 0 ? COR.coral : COR.verde }}>{texto}</p>
       <div className="flex gap-2 mt-4">
         <Pilula rotulo="Entradas" valor={r.entrou} cor={COR.verde} icone={<ArrowDownLeft className="w-3.5 h-3.5" aria-hidden />} />
