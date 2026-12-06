@@ -38,7 +38,7 @@ export function BancosAba({ h, userId, email, onGerenciar, onMudou }: Props) {
     <>
       <SaldoDisponivel c={c} oculto={oculto} onOcultar={alternar} />
       <div className="flex items-baseline justify-between pt-2 -mb-1">
-        <h2 className="text-[17px] font-black" style={{ color: COR.texto }}>Suas contas</h2>
+        <h2 className="text-[19px] font-black" style={{ color: COR.texto }}>Suas contas</h2>
         <button type="button" onClick={onGerenciar} className="text-[12.5px] font-extrabold min-h-9" style={{ color: COR.ouro }}>Gerenciar</button>
       </div>
       <GrupoContas tipo="sem" linhas={de("sem")} {...comuns} />
@@ -49,7 +49,7 @@ export function BancosAba({ h, userId, email, onGerenciar, onMudou }: Props) {
 
       {painelQ.data && (
         <>
-          <h2 className="text-[17px] font-black pt-2 -mb-1" style={{ color: COR.texto }}>Organização financeira</h2>
+          <h2 className="text-[19px] font-black pt-2 -mb-1" style={{ color: COR.texto }}>Organização financeira</h2>
           <OrganizacaoFinanceira p={painelQ.data} oculto={oculto} abrir={setGaveta} />
           <PainelGaveta p={painelQ.data} aba={gaveta} onFechar={() => setGaveta(null)} oculto={oculto} />
         </>
