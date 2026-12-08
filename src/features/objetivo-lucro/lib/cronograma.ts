@@ -80,8 +80,11 @@ export function cronograma(b: BaseLucro, alvo: number, dias: number, diasTrabalh
   const totalUnid = lucroUnid > 0 ? Math.ceil(alvo / lucroUnid) : 0;
   const somaPeso = cal.filter((c) => escolhidos.has(c.data)).reduce((s, c) => s + c.peso, 0) || 1;
   const flat = totalUnid / Math.max(1, trabalhoReal);
+  // 08/12 (Rick): the record caps a day only when the mission still fits under it. Before, a new
+  // seller (record 7) got 7 units a day and the whole rest dumped on the LAST day (570 units).
+  const teto = b.recorde_dia > 0 && b.recorde_dia * trabalhoReal >= totalUnid ? b.recorde_dia : Infinity;
 
-  let acumulado = 0; let acumuladoMedia = 0; let distribuido = 0; let i = 0; let estoque = b.estoque;
+  let acumulado = 0; let acumuladoMedia = 0; let distribuido = 0; let metaAcum = 0; let i = 0; let estoque = b.estoque;
   const porVenda = b.combos.unid_por_venda > 0 ? b.combos.unid_por_venda : 1;
   const lucroMediaDia = media * lucroUnid;
   const dias_: DiaPlano[] = cal.map((c) => {
@@ -89,9 +92,11 @@ export function cronograma(b: BaseLucro, alvo: number, dias: number, diasTrabalh
     let unid = 0;
     if (trabalha) {
       i += 1;
-      // Balanced: half by how strong the weekday is, half flat; never above his record.
+      // Balanced: half by how strong the weekday is, half flat; above his record only when it must.
       const alvoDia = 0.5 * (totalUnid * c.peso / somaPeso) + 0.5 * flat;
-      unid = i === trabalhoReal ? Math.max(0, totalUnid - distribuido) : Math.round(b.recorde_dia > 0 ? Math.min(b.recorde_dia, alvoDia) : alvoDia);
+      // rounding carried day to day, so the last day gets only the leftover of the rounding
+      metaAcum += Math.min(teto, alvoDia);
+      unid = i === trabalhoReal ? Math.max(0, totalUnid - distribuido) : Math.max(0, Math.round(metaAcum) - distribuido);
       distribuido += unid;
       acumuladoMedia += lucroMediaDia;
     }
