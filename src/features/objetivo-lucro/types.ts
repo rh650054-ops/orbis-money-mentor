@@ -91,6 +91,8 @@ export const desafioSchema = z.object({
     despesas_previstas: num, dias_restantes: num,
     horas: z.coerce.number().nullable().catch(null), por_hora: z.coerce.number().nullable().catch(null),
     lucro_apurado: z.boolean().catch(true), vendido_sem_custo: num,
+    lucro_status: z.enum(["apurado", "estimado", "nao_apurado"]).optional().catch(undefined),
+    lucro_estimado: z.coerce.number().nullable().optional().catch(null),
     faltam_dados: z.array(z.string()).catch([]),
   }).nullable().optional().catch(null),
   dias: z.array(z.object({ dia: z.string(), unid: num, lucro: num })).catch([]),

@@ -41,14 +41,34 @@ describe("Dashboard Financeiro — one rule (homologation build 46)", () => {
     expect(financeiroDashboard(vazio, legado([]))).toMatchObject({ lucro: 0, falta: null });
   });
 
-  it("not released: a day sold without cost hides the profit", () => {
-    const r = financeiroDashboard(null, legado([{ vendido: 180, custo: 44.55 }, { vendido: 511, custo: 0 }]));
+  it("not released: a day sold without cost takes his own cost ratio (build 47)", () => {
+    const r = financeiroDashboard(null, legado([{ vendido: 200, custo: 50 }, { vendido: 400, custo: 0 }], { faturamento: 600 }));
+    expect(r).toMatchObject({ custos: 150, lucro: 450, tipo: "estimado" });
+    expect(r.falta).toContain("estimado pelo seu histórico");
+  });
+
+  it("not released with no costed day at all: still not measured", () => {
+    const r = financeiroDashboard(null, legado([{ vendido: 511, custo: 0 }]));
     expect(r.lucro).toBeNull();
     expect(r.falta).toContain("511");
   });
 
   it("not released with every day's cost: the old formula (sold − costs − expenses)", () => {
     const r = financeiroDashboard(null, legado([{ vendido: 300, custo: 90 }], { transporte: 10, alimentacao: 20, outros: 5 }));
-    expect(r).toMatchObject({ faturamento: 300, custos: 125, lucro: 175, falta: null });
+    expect(r).toMatchObject({ faturamento: 300, custos: 125, lucro: 175, tipo: "apurado", falta: null });
+  });
+
+  it("Core with the automatic cost: Lucro estimado, never apurado (05/12 15:03)", () => {
+    const est = financeiroMesSchema.parse({ ...coreRick, lucro_status: "estimado",
+      custo_automatico: { fator: 0.2765, fonte: "vendas", valor: 280.92, sobre: 1016, banco: 505 },
+      resultados: { ...coreRick.resultados!, apurado: null, estimado: { valor: 865.23, minimo: 865.23, cmv_estimado: 280.92 } } });
+    const r = financeiroDashboard(est, legado([]));
+    expect(r).toMatchObject({ lucro: 865.23, tipo: "estimado" });
+    expect(r.falta).toMatch(/^custo de R\$\s1\.016 estimado pelo seu histórico$/);
+    expect(r.custos).toBeCloseTo(330.77, 2);
+  });
+
+  it("Core with nothing to calculate from: Lucro não apurado", () => {
+    expect(financeiroDashboard(coreRick, legado([]))).toMatchObject({ lucro: null, tipo: "nao_apurado" });
   });
 });

@@ -55,9 +55,9 @@ export function DesafioCard() {
         <div className="min-w-0 flex-1">
           <p className="vant-missao-num text-[36px] leading-none tracking-tight" style={{ color: COR.texto }}>{formatCurrency(d.lucro)}</p>
           <p className="text-[12.5px] mt-1" style={{ color: COR.sub }}>de <b className="orbis-num" style={{ color: cor }}>{brl0(d.alvo)}</b> de lucro em {d.dias_periodo} dias</p>
-          {d.meta && !d.meta.lucro_apurado && (
-            <p className="text-[11.5px] mt-1 leading-snug" style={{ color: COR.mute }}>Lucro apurado só das vendas com custo · {formatCurrency(d.meta.vendido_sem_custo)} vendidos sem custo</p>
-          )}
+          {d.meta && !d.meta.lucro_apurado && (d.meta.lucro_status === "estimado" && d.meta.lucro_estimado != null
+            ? <p className="text-[11.5px] mt-1 leading-snug" style={{ color: COR.mute }}>Acima, o lucro apurado · <b className="orbis-num" style={{ color: COR.sub }}>Lucro estimado {formatCurrency(d.meta.lucro_estimado)}</b> (custo de {formatCurrency(d.meta.vendido_sem_custo)} pelo seu histórico)</p>
+            : <p className="text-[11.5px] mt-1 leading-snug" style={{ color: COR.mute }}>Lucro apurado só das vendas com custo · {formatCurrency(d.meta.vendido_sem_custo)} vendidos sem custo</p>)}
           <p className="orbis-num text-[11.5px] mt-1.5" style={{ color: COR.mute }}>{d.unidades} {un} · {d.dias_trabalhados}/{d.dias_trabalho} dias de trabalho{ativo ? ` · faltam ${faltam} dias` : ""}</p>
         </div>
       </div>

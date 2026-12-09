@@ -1,7 +1,7 @@
 /* 2 · 3 · Contas de trabalho (gold) and pessoais (blue): the group's RECENT money (lib/saldo.ts),
    then each bank with logo, name, balance and the real state of its connection (statusDoBanco).
    An unconfirmed balance is shown in grey and never added to the group's total. */
-import { ChevronRight, Landmark } from "lucide-react";
+import { Briefcase, ChevronRight, HelpCircle, Landmark, User } from "lucide-react";
 import { statusDoBanco } from "@/features/vender";
 import { Pilula } from "@/shared/components/vant-status";
 import { Cartao, COR } from "@/features/financas-resumo";
@@ -12,6 +12,9 @@ import { diaCurto, type ContaNoSaldo } from "../lib/saldo";
 export type TipoGrupo = "trabalho" | "pessoal" | "sem";
 const COR_DO_GRUPO: Record<TipoGrupo, string> = { trabalho: COR.ouro, pessoal: COR.azul, sem: COR.sub };
 const TITULO: Record<TipoGrupo, string> = { trabalho: "Contas de trabalho", pessoal: "Contas pessoais", sem: "Sem classificação" };
+// 06/12 premium: each group with its icon in a tinted tile and a soft wash of its colour
+const ICONE: Record<TipoGrupo, typeof Briefcase> = { trabalho: Briefcase, pessoal: User, sem: HelpCircle };
+const TINTA: Record<TipoGrupo, string> = { trabalho: "245,184,0", pessoal: "140,196,255", sem: "185,179,166" };
 
 export function Logo({ l }: { l: LinhaConta }) {
   const url = l.conexao?.institution_logo;
@@ -39,20 +42,25 @@ export function GrupoContas({ tipo, linhas, oculto, ligando, onAbrir, onAutoriza
   const semConfirmacao = velhas.length ? velhas.reduce((t, l) => t + (l.saldo ?? 0), 0) : null;
   const semSaldo = linhas.filter((l) => l.estado === "indisponivel").length;
   return (
-    <Cartao rotulo={TITULO[tipo]}>
+    <Cartao rotulo={TITULO[tipo]} style={{ background: `linear-gradient(165deg, rgba(${TINTA[tipo]},.07) 0%, #111110 55%)`, borderColor: `rgba(${TINTA[tipo]},.22)` }}>
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 text-[14px] font-black whitespace-nowrap" style={{ color: COR.texto }}>
-            <span className="w-1 h-4 rounded-full shrink-0" style={{ background: cor }} aria-hidden />{TITULO[tipo]}
-          </p>
+        <div className="min-w-0 flex items-center gap-2.5">
+          <span aria-hidden className="w-9 h-9 rounded-[11px] shrink-0 grid place-items-center"
+            style={{ background: `rgba(${TINTA[tipo]},.12)`, border: `1px solid rgba(${TINTA[tipo]},.28)`, boxShadow: `0 0 18px -6px rgba(${TINTA[tipo]},.5)` }}>
+            {(() => { const I = ICONE[tipo]; return <I className="w-[17px] h-[17px]" strokeWidth={2.2} style={{ color: cor }} />; })()}
+          </span>
+          <div className="min-w-0">
+          <p className="text-[14.5px] font-black whitespace-nowrap" style={{ color: COR.texto }}>{TITULO[tipo]}</p>
+          <p className="text-[11.5px]" style={{ color: COR.mute }}>{linhas.length} {linhas.length === 1 ? "conta" : "contas"}</p>
           {tipo === "sem" && <p className="text-[12.5px] mt-1" style={{ color: COR.sub }}>Diga se é de trabalho ou pessoal.</p>}
+          </div>
         </div>
         {tipo === "sem"
           ? <button type="button" onClick={() => onAbrir()} className="text-[13px] font-extrabold shrink-0 min-h-9" style={{ color: COR.ouro }}>Classificar</button>
           : <div className="text-right shrink-0 max-w-[55%]">
               {total == null
                 ? <p className="text-[13px] font-bold mt-0.5" style={{ color: COR.mute }}>sem leitura recente</p>
-                : <p className="text-[18px] max-[359px]:text-[16px] font-black tabular-nums" style={{ color: total < 0 && !oculto ? COR.vermelho : cor }}>{dinheiro(total, oculto)}</p>}
+                : <p className="text-[20px] max-[359px]:text-[17px] font-black tabular-nums leading-tight" style={{ color: total < 0 && !oculto ? COR.vermelho : cor }}>{dinheiro(total, oculto)}</p>}
               {semConfirmacao != null && <p className="text-[11px] font-bold tabular-nums" style={{ color: "#F2B43A" }}>{total == null ? `último ${dinheiro(semConfirmacao, oculto)}` : `+ ${dinheiro(semConfirmacao, oculto)} sem confirmação`}</p>}
               {semSaldo > 0 && <p className="text-[11px] font-bold" style={{ color: "#F2B43A" }}>{semSaldo} sem saldo</p>}
             </div>}

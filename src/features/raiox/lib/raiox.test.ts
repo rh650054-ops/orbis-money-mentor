@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-import { alertasValidos, aplicarFiltros, destinatarios, estadoCategoria, maisPesou, mesAnterior, variacao } from "./raiox";
+import { alertasValidos, aplicarFiltros, destinatarios, estadoCategoria, mesAnterior, ordenarParaOndeFoi, variacao } from "./raiox";
 import type { CatAnalise } from "@/components/financas/analise/tipos";
 import { FILTROS_VAZIOS, type CategoriaRX, type LancamentoRX } from "../types";
 
@@ -17,10 +17,12 @@ describe("raio-x", () => {
     expect(estadoCategoria(cat({ anterior: 0 }), undefined, false, "2026-09-01").texto).toBe("novo este mês");
   });
 
-  it("top 3 leaves out transfers, card bill payments and unknowns", () => {
-    const top = maisPesou([cat({ categoria: "transferencia_propria", total: 9999 }), cat({ categoria: "fatura_cartao", total: 999 }),
-      cat({ categoria: "a", total: 10 }), cat({ categoria: "b", total: 30 }), cat({ categoria: "c", total: 20 }), cat({ categoria: "d", total: 5 })]);
-    expect(top.map((c) => c.categoria)).toEqual(["b", "c", "a"]);
+  it("Para onde foi: leaves out transfers / card bills / unknowns; over and near the teto first, then by amount (06/12)", () => {
+    const ref = (categoria: string, normal: number) => ({ categoria, normal, tem_teto: true }) as unknown as CatAnalise;
+    const lista = ordenarParaOndeFoi([cat({ categoria: "transferencia_propria", total: 9999 }), cat({ categoria: "fatura_cartao", total: 999 }),
+      cat({ categoria: "a", total: 10 }), cat({ categoria: "b", total: 30 }), cat({ categoria: "c", total: 20 }), cat({ categoria: "perto", total: 9 }), cat({ categoria: "passou", total: 8 })],
+      { perto: ref("perto", 10), passou: ref("passou", 5) });
+    expect(lista.map((c) => c.categoria)).toEqual(["passou", "perto", "b", "c", "a"]);
   });
 
   it("filters combine and transfers stay apart from spending", () => {

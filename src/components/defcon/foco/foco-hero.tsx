@@ -12,6 +12,7 @@ import { FaixasDaMeta } from "@/components/metas/FaixasDaMeta";
 import { DIAS_PT, vendasPara, type MetaDoDia } from "@/shared/lib/meta-viavel";
 import { AnelProgresso, FaixaMissao, Trio } from "./foco-hero-partes";
 import { brl0, PRESS, type EstadoFoco } from "./foco-tipos";
+import { MetaPedeSugere } from "./meta-pede-sugere";
 
 export interface HeroNumeros {
   dailyGoal: number; totalVendido: number; totalCaiu: number; faltaCair: number; lucro: number;
@@ -96,6 +97,7 @@ export function FocoHero(p: Props) {
           <p className="orbis-num text-[34px] font-extrabold leading-none mt-1.5 tracking-[-1px]" style={estado === "encerrado" ? { color: "var(--orbis-ok)" } : undefined}>
             {v(estado === "antes" ? n.dailyGoal : n.totalVendido)}
           </p>
+          {estado === "antes" && <MetaPedeSugere m={meta} metaHoje={n.dailyGoal} />}
         </>
       )}
 

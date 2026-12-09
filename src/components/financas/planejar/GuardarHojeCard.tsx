@@ -1,9 +1,12 @@
-/* GUARDAR HOJE — a ação principal da aba. Destino em 3 linhas; o resto em folhas. */
+/* GUARDAR HOJE — a ação principal da aba. Destino em 3 linhas; o resto em folhas.
+   06/12 (modelo aprovado): visual "Prioridade de hoje" — valor dourado com a carteira, "valor
+   recomendado para guardar" e o botão "Guardei R$ X"; para onde vai, outro valor e próximos dias
+   viram links discretos (mesmas folhas, mesmas ações). */
 import { useState } from "react";
-import { CalendarDays, Check, Flame, PencilLine, RotateCcw } from "lucide-react";
+import { CalendarDays, Check, Flame, PencilLine, RotateCcw, Wallet } from "lucide-react";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { formatCurrency } from "@/shared/lib/utils";
-import { BotaoPrimario, BotaoSecundario, COR, Cartao, Folha, LinhaTocavel, Rotulo, haptic } from "./ui";
+import { BotaoPrimario, BotaoSecundario, COR, Cartao, Folha, Rotulo, haptic } from "./ui";
 import { RegistrarValorFolha, type DiaAlvo } from "./RegistrarValorFolha";
 import { ProximosDiasFolha } from "./ProximosDiasFolha";
 import type { DiaVM } from "./tipos";
@@ -30,6 +33,7 @@ interface Props {
 }
 
 const reais = (v: number) => formatCurrency(v).replace(/,00$/, "");
+const link = "min-h-9 inline-flex items-center gap-1 text-[12.5px] font-bold rounded-[8px] active:opacity-70";
 const quando = (d: Destino) =>
   d.coberta ? "já coberta" : `${reais(d.falta)} em ${d.dias} ${d.dias === 1 ? "dia" : "dias"}`;
 
@@ -47,13 +51,11 @@ export function GuardarHojeCard(p: Props) {
     window.setTimeout(() => setEstado("normal"), 900);
   };
 
-  const visiveis = p.destinos.slice(0, 3);
-  const outros = p.destinos.length - visiveis.length;
 
   return (
-    <Cartao style={{ background: "linear-gradient(170deg,#141006 0%,#0b0b0d 70%)", borderColor: "#3a2f0c" }}>
+    <Cartao style={{ background: "linear-gradient(170deg,#17130a 0%,#0e0e0d 70%)", borderColor: "rgba(245,184,0,.32)" }}>
       <div className="flex items-center justify-between gap-2">
-        <Rotulo>Guardar hoje</Rotulo>
+        <Rotulo>Prioridade de hoje</Rotulo>
         {p.sequencia > 0 && (
           <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-black" style={{ background: "#2a1205", border: "1px solid rgba(255,122,26,.4)", color: "#ff9d4d" }}>
             <Flame className="w-3.5 h-3.5" strokeWidth={2.4} />{p.sequencia} {p.sequencia === 1 ? "dia" : "dias"} seguidos
@@ -77,49 +79,30 @@ export function GuardarHojeCard(p: Props) {
         </>
       ) : (
         <>
-          <p className="text-[28px] leading-none font-black tracking-tight tabular-nums mt-1.5" style={{ color: COR.ouro }}>{formatCurrency(p.valor)}</p>
-          <p className="text-[14px] mt-1.5" style={{ color: COR.sub }}>
+          <div className="flex items-center justify-between gap-3 mt-2">
+            <p className="text-[28px] leading-none font-black tracking-tight tabular-nums" style={{ color: COR.ouro }}>{formatCurrency(p.valor)}</p>
+            <Wallet className="w-6 h-6 shrink-0" strokeWidth={2} style={{ color: COR.ouro }} aria-hidden />
+          </div>
+          <p className="text-[13.5px] mt-1.5" style={{ color: COR.sub }}>
             {!p.diaDeTrabalho
               ? <>Hoje é seu descanso.{p.proximoDia ? <> Próximo dia de trabalho ({p.proximoDia.label}): <b style={{ color: COR.texto }}>{formatCurrency(p.proximoDia.valor)}</b>.</> : null}</>
-              : p.guardadoHoje > 0 ? <>já guardou {formatCurrency(p.guardadoHoje)} hoje</> : "para manter seu planejamento em dia"}
+              : p.guardadoHoje > 0 ? <>já guardou {formatCurrency(p.guardadoHoje)} hoje</> : "Valor recomendado para guardar"}
           </p>
-          {!p.vazio && (
-            <p className="flex gap-4 text-[13px] mt-1 tabular-nums" style={{ color: COR.mute }}>
-              <span>Contas <b style={{ color: COR.texto }}>{formatCurrency(p.contas)}</b></span>
-              {p.objetivos > 0.005 && <span>Objetivos <b style={{ color: COR.texto }}>{formatCurrency(p.objetivos)}</b></span>}
-            </p>
-          )}
-
-          {p.diaDeTrabalho && visiveis.length > 0 && (
-            <div className="mt-3" style={{ borderTop: "1px solid rgba(255,255,255,.07)" }}>
-              {visiveis.map((d) => (
-                <div key={d.id} className="flex items-center justify-between gap-2.5 h-9 text-[13.5px]" style={{ borderBottom: "1px solid rgba(255,255,255,.04)" }}>
-                  <span className="min-w-0 truncate" style={{ color: "#c9c3b8" }}>
-                    {d.nome} <span style={{ color: d.coberta ? COR.verde : COR.mute }}>· {quando(d)}</span>
-                  </span>
-                  <span className="tabular-nums font-extrabold shrink-0" style={{ color: d.coberta ? COR.mute : COR.texto }}>{formatCurrency(d.coberta ? 0 : d.porDia)}</span>
-                </div>
-              ))}
-              {outros > 0 && (
-                <LinhaTocavel onClick={() => setFolha("destinos")} className="h-9 flex items-center">
-                  <span className="text-[13px] font-bold" style={{ color: COR.ouro }}>+ {outros} {outros === 1 ? "outra conta" : "outras contas"}</span>
-                </LinhaTocavel>
-              )}
-            </div>
-          )}
-
           {p.vazio ? (
             <p className="text-[14px] mt-3" style={{ color: COR.sub }}>Cadastre uma conta ou um objetivo e a Vant calcula quanto separar por dia.</p>
           ) : p.diaDeTrabalho && (p.valor > 0 || estado === "sucesso") ? (
             <BotaoPrimario className="mt-3" onClick={() => void guardei()} estado={estado}>
-              <Check className="w-5 h-5" strokeWidth={3} /> Guardei {formatCurrency(p.valor)}
+              <Check className="w-5 h-5" strokeWidth={3} /> Guardei {reais(p.valor)}
             </BotaoPrimario>
           ) : null}
 
           {!p.vazio && (
-            <div className="grid grid-cols-2 gap-2 mt-2">
-              <BotaoSecundario onClick={() => setRegistrar({ label: "hoje", isToday: true })}><PencilLine className="w-4 h-4 shrink-0" />Outro valor</BotaoSecundario>
-              <BotaoSecundario onClick={() => setFolha("proximos")}><CalendarDays className="w-4 h-4 shrink-0" />Próximos dias</BotaoSecundario>
+            <div className="flex flex-wrap items-center gap-x-4 mt-2 -mb-1">
+              {p.diaDeTrabalho && p.destinos.length > 0 && (
+                <button type="button" onClick={() => setFolha("destinos")} className={link} style={{ color: COR.ouro }}>Para onde vai</button>
+              )}
+              <button type="button" onClick={() => setRegistrar({ label: "hoje", isToday: true })} className={link} style={{ color: COR.sub }}><PencilLine className="w-3.5 h-3.5" />Outro valor</button>
+              <button type="button" onClick={() => setFolha("proximos")} className={link} style={{ color: COR.sub }}><CalendarDays className="w-3.5 h-3.5" />Próximos dias</button>
             </div>
           )}
         </>

@@ -2,7 +2,7 @@
    Same language as Produtos and Estoque: black background, graphite cards with a quiet border,
    gold = action/priority, green = positive result, red = expense/negative. */
 import { ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { formatCurrency } from "@/shared/lib/utils";
 
 export const COR = {
@@ -36,9 +36,9 @@ const FUNDO: Record<Tom, { background: string; borderColor: string }> = {
   vermelho: { background: "linear-gradient(170deg,#1c0a08 0%,#121211 75%)", borderColor: "rgba(255,107,94,.45)" },
 };
 
-export function Cartao({ children, tom = "normal", rotulo }: { children: ReactNode; tom?: Tom; rotulo: string }) {
+export function Cartao({ children, tom = "normal", rotulo, className = "", style }: { children: ReactNode; tom?: Tom; rotulo: string; className?: string; style?: CSSProperties }) {
   return (
-    <section aria-label={rotulo} className="orbis-card-in rounded-[20px] border p-[18px] flex flex-col" style={FUNDO[tom]}>
+    <section aria-label={rotulo} className={`orbis-card-in rounded-[20px] border p-[18px] flex flex-col ${className}`} style={{ ...FUNDO[tom], ...style }}>
       {children}
     </section>
   );

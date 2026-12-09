@@ -11,8 +11,11 @@ import { Gaveta } from "@/shared/components/gaveta";
 import { toast } from "@/shared/hooks/use-toast";
 import { useAnalisarComIaMutation, useCriarDesafioMutation, type AnaliseIa } from "../api/use-objetivo-lucro";
 import { useClimaPlano } from "../api/use-clima-plano";
+import { useDiasDeTrabalho } from "../api/use-dias-de-trabalho";
+import { diasDoPerfil, POUCO_HISTORICO } from "../lib/dias-do-perfil";
 import { diasSugeridos, planoLucro } from "../lib/plano";
 import { cronograma, type DiasFixos } from "../lib/cronograma";
+import { alternarDiaFixo, ajustarDiasFixos } from "../lib/dias-fixos";
 import { baseComCalote } from "../lib/calote";
 import type { FonteCalote } from "../types";
 import { brl0 } from "../lib/formato";
@@ -38,17 +41,21 @@ export function NovoDesafioSheet({ open, onOpenChange }: { open: boolean; onOpen
   const analisar = useAnalisarComIaMutation();
   const criar = useCriarDesafioMutation();
   const clima = useClimaPlano(open);
+  const semana = useDiasDeTrabalho(open);
 
   const fonte: FonteCalote = fonteCalote ?? resultado?.base.calote.fonte ?? "app";
   const b = useMemo(() => (resultado ? baseComCalote(resultado.base, fonte) : null), [resultado, fonte]);
   const ia = resultado?.ia ?? null;
+  // 08/12: little history → the schedule starts from the weekdays of his planning (taps still change it)
+  const padrao = useMemo(() => (b && b.dias_vendidos < POUCO_HISTORICO && diasTrabalho === null ? diasDoPerfil(new Date(), dias, semana.data) : new Map<string, boolean>()), [b, dias, diasTrabalho, semana.data]);
+  const fixosVale = fixos.size > 0 ? fixos : padrao;
   // Work days: what the person chose → what the AI analysed with → his usual rhythm.
   const pedido = Math.min(dias, diasTrabalho ?? resultado?.diasTrabalho ?? (b ? diasSugeridos(b, dias) : dias));
-  const crono = useMemo(() => (b ? cronograma(b, alvo, dias, pedido, new Date(), clima.plano, fixos) : null), [b, alvo, dias, pedido, clima.plano, fixos]);
+  const crono = useMemo(() => (b ? cronograma(b, alvo, dias, pedido, new Date(), clima.plano, fixosVale) : null), [b, alvo, dias, pedido, clima.plano, fixosVale]);
   const trabalho = crono?.diasTrabalho ?? pedido;
   const plano = useMemo(() => (b ? planoLucro(b, alvo, trabalho) : null), [b, alvo, trabalho]);
   // The AI's number stands while the work days and the cost are the ones it analysed; otherwise recalc.
-  const unidDia = ia?.unid_dia && diasTrabalho === null && fixos.size === 0 && fonteCalote === null ? ia.unid_dia : plano?.unidDia ?? null;
+  const unidDia = ia?.unid_dia && diasTrabalho === null && fixosVale.size === 0 && fonteCalote === null ? ia.unid_dia : plano?.unidDia ?? null;
 
   const rodar = (dt?: number) => {
     setPasso(2);
@@ -59,10 +66,14 @@ export function NovoDesafioSheet({ open, onOpenChange }: { open: boolean; onOpen
     });
   };
   const alternarDia = (data: string) => {
-    const atual = crono?.dias.find((d) => d.data === data);
-    if (!atual) return;
-    setFixos((f) => { const n = new Map(f); n.set(data, !atual.trabalha); return n; });
+    if (!crono) return;
+    setFixos(alternarDiaFixo(crono.dias, data));
     setDiasTrabalho(null);
+  };
+  // after he picked days by hand, + / − change one day and keep the others
+  const mudarDiasTrabalho = (n: number) => {
+    if (crono && fixosVale.size > 0 && n !== trabalho) { setFixos(ajustarDiasFixos(crono.dias, n > trabalho ? 1 : -1)); return; }
+    setDiasTrabalho(n); setFixos(new Map());
   };
   const fechar = (o: boolean) => {
     onOpenChange(o);
@@ -105,11 +116,11 @@ export function NovoDesafioSheet({ open, onOpenChange }: { open: boolean; onOpen
             <VereditoHero b={b} p={plano} ia={ia} alvo={alvo} dias={dias} unidDia={unidDia} diasTrabalho={trabalho} />
             <FontesLidas b={b} fonteCalote={fonte} onFonteCalote={setFonteCalote} />
             <CronogramaDias b={b} c={crono} impacto={clima.impacto} dias={dias} diasTrabalho={trabalho} sugestaoIa={ia?.dias_trabalho ?? null}
-              onDiasTrabalho={(n) => { setDiasTrabalho(n); setFixos(new Map()); }} fixos={fixos as DiasFixos} onAlternarDia={alternarDia} />
+              onDiasTrabalho={mudarDiasTrabalho} fixos={fixos as DiasFixos} onAlternarDia={alternarDia} />
             <CurvaMissao c={crono} alvo={alvo} />
             <PainelMissao b={b} c={crono} diasTrabalho={trabalho} />
             <PlanoIaCard ia={ia} />
-            {(diasTrabalho !== null || fixos.size > 0 || fonteCalote !== null) && ia && (
+            {(diasTrabalho !== null || fixosVale.size > 0 || fonteCalote !== null) && ia && (
               <button type="button" onClick={() => rodar(trabalho)} className="w-full h-10 mt-2 text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5" style={{ color: COR.ouro }}>
                 <RefreshCw className="w-3.5 h-3.5" /> Reanalisar com {trabalho} dias{fonteCalote ? ` · calote ${fonteCalote === "banco" ? "pelo banco" : "do app"}` : ""}
               </button>

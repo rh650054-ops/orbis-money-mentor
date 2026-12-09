@@ -1,8 +1,9 @@
 /* ============================================================
    RAIO-X (aba do Financeiro) — Rick, 27/10/2026. Juntou a antiga aba Análise
    com a tela Raio-X: as duas respondiam "pra onde foi o dinheiro".
-   Ordem: período → resumo → o que mais pesou → Vant percebeu → para onde foi →
-   precisa de revisão → transferências → suas contas → trabalho x pessoal → dinheiro.
+   06/12 (novo Raio-X, design aprovado): cabeçalho → resultado → para onde foi (seção principal;
+   "O que mais pesou" saiu, repetia o topo dela) → Vant percebeu → precisa de revisão →
+   transferências → suas contas → trabalho x pessoal → dinheiro.
    ============================================================ */
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -14,7 +15,6 @@ import { ConviteBanco } from "@/components/financas/FinancasAbas";
 import { TetosGastos } from "@/components/financas/TetosGastos";
 import { MaisOpcoes } from "./mais-opcoes";
 import { RevisarFolha } from "@/components/financas/analise/RevisarFolha";
-import { VantPercebeu } from "@/components/financas/analise/VantPercebeu";
 import { useAnalise, useCategoriasSaida, useRevisao } from "@/components/financas/analise/use-analise";
 import { useLancamentosQuery } from "../api/use-lancamentos-query";
 import { useMesesQuery, useResumoQuery } from "../api/use-resumo-query";
@@ -22,9 +22,9 @@ import { alertasValidos, mesAnterior } from "../lib/raiox";
 import { FILTROS_VAZIOS, type CategoriaRX, type Filtros } from "../types";
 import { Cabecalho } from "./cabecalho";
 import { ResumoMes } from "./resumo-mes";
-import { OQueMaisPesou } from "./o-que-pesou";
 import { ParaOndeFoi } from "./para-onde-foi";
 import { PrecisaRevisao } from "./precisa-revisao";
+import { VantPercebeuRX } from "./vant-percebeu-rx";
 import { SuasContas, TrabalhoPessoal, Transferencias } from "./blocos-contas";
 import { CategoriaDetalhe } from "./categoria-detalhe";
 import { BuscaFolha } from "./busca-folha";
@@ -77,19 +77,12 @@ export function RaioXAba({ userId, temBanco, onImportar }: { userId?: string; te
   const extrato = (v: string) => navigate(`/financas/extrato?mes=${mes}&v=${v}`);
 
   return (
-    <div className="flex flex-col gap-5 transition-opacity duration-200" style={{ opacity: resumo.isPlaceholderData ? 0.55 : 1 }}>
+    <div className="flex flex-col gap-4 transition-opacity duration-200" style={{ opacity: resumo.isPlaceholderData ? 0.55 : 1 }}>
       {cabecalho}
       <ResumoMes r={r} anterior={anterior.data} mesAnt={mesAnt} analise={analise.data} />
-      <OQueMaisPesou cats={r.categorias} refs={refs} corrente={corrente} mesAnt={mesAnt} onAbrir={setCat} />
-      {alertas.length > 0 && (
-        <section aria-label="Vant percebeu" className="flex flex-col gap-2">
-          <h2 className="text-[15px] font-black uppercase tracking-[.08em]" style={{ color: COR.texto }}>Vant percebeu</h2>
-          {alertas.map((a) => (
-            <VantPercebeu key={a.categoria} alerta={a} corrente={corrente} teto={refs[a.categoria]?.tem_teto ? refs[a.categoria]?.normal : undefined} onVer={() => abrirCat(a.categoria)} />
-          ))}
-        </section>
-      )}
-      <ParaOndeFoi cats={r.categorias} refs={refs} corrente={corrente} mesAnt={mesAnt} onAbrir={setCat} onTetos={() => setTetos(true)} />
+      <ParaOndeFoi cats={r.categorias} refs={refs} onAbrir={setCat} onTetos={() => setTetos(true)} />
+      <VantPercebeuRX alertas={alertas} corrente={corrente} onVer={abrirCat}
+        tetoDe={(slug) => (refs[slug]?.tem_teto ? refs[slug]?.normal : undefined)} />
       <PrecisaRevisao qtd={pend.length} total={pend.reduce((s, p) => s + p.valor, 0)} perguntas={revisao.data?.perguntas ?? r.perguntas}
         onRevisar={() => setRevisar(true)} onPerguntas={() => extrato("perguntas")} />
       <Transferencias r={r} onVer={() => setBusca({ ...FILTROS_VAZIOS, transferencias: true })} />

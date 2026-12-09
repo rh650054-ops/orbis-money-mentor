@@ -212,11 +212,12 @@ export function Bloco({ titulo, acao, onAcao, children, plano }: {
 
 /* ---------- Financeiro: dois números lado a lado ---------- */
 // 05/12 (build 46): lucro null = not measured (a cost is unknown): never a number, say what is missing
-export function FinanceiroFlat({ lucro, custos, falta }: { lucro: number | null; custos: number; falta?: string | null }) {
+// 05/12 15:03: "Lucro apurado" / "Lucro estimado" / "Lucro não apurado" — an estimate never reads as definitive
+export function FinanceiroFlat({ lucro, custos, falta, tipo = "apurado" }: { lucro: number | null; custos: number; falta?: string | null; tipo?: "apurado" | "estimado" | "nao_apurado" }) {
   return (
     <div className="flex">
       <div className="flex-1 min-w-0">
-        <p className="orbis-mini">Lucro líquido</p>
+        <p className="orbis-mini">{lucro == null ? "Lucro líquido" : tipo === "estimado" ? "Lucro estimado" : "Lucro apurado"}</p>
         {lucro == null ? (
           <>
             <p className="mt-[5px] font-semibold" style={{ fontSize: "clamp(13px,3.8vw,15px)", color: "var(--orbis-fg-3)" }}>Lucro não apurado</p>
@@ -225,6 +226,7 @@ export function FinanceiroFlat({ lucro, custos, falta }: { lucro: number | null;
         ) : (
           <p className="orbis-num mt-[5px] whitespace-nowrap overflow-hidden text-ellipsis" style={{ fontSize: "clamp(14px,4.3vw,17px)", fontWeight: 700, color: lucro < 0 ? "var(--orbis-bad, #f06b5c)" : "var(--orbis-ok)" }}><AnimatedCurrency value={lucro} /></p>
         )}
+        {lucro != null && tipo === "estimado" && falta && <p className="text-[11.5px] mt-0.5 leading-snug" style={{ color: "var(--orbis-fg-3)" }}>{falta}</p>}
       </div>
       <div className="flex-1 min-w-0 pl-3" style={{ borderLeft: "1px solid var(--orbis-line)" }}>
         <p className="orbis-mini">Custos</p>
