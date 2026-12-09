@@ -107,7 +107,7 @@ enum QuickServidor {
     /// 05/12 (build 46): a sale kept on the phone goes up with everything of the moment of the tap.
     enum Sincronia: Equatable { case sincronizada, revisao(String), inconclusiva }
     static func sincronizar(_ v: QuickArmazem.VendaGuardada) async -> (Sincronia, Painel?) {
-        guard let url = endereco(), let token = QuickCofre.ler() else { return (.inconclusiva, nil) }
+        guard let url = endereco(), let token = QuickKeychain.ler() else { return (.inconclusiva, nil) }
         var corpo: [String: Any] = ["acao": "sincronizar", "id": v.id, "origem": v.origem, "quando": v.quando, "valor": v.valor]
         if let x = v.opcao { corpo["opcao"] = x }
         if let x = v.metodo { corpo["metodo"] = x }
