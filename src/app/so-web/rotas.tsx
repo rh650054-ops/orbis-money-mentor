@@ -8,6 +8,11 @@ export const TEM_X1 = true;
 export const TEM_INDICA = true;
 /** The golden-ticket preview of the prize challenge (admin tool, with affiliate commissions). */
 export const TEM_BILHETE = true;
+/** Desafio Avante: money prizes for the ranking leaders (web/Android only, 09/12). */
+export const TEM_PREMIO = true;
+/** Caixa da Vant: the partners' finance panel (admin tool with its own login), web only (09/12). */
+export const TEM_CAIXA = true;
+export const Caixa = lazyWithReload(() => import("@/pages/Caixa"));
 export const BilhetePreview = lazyWithReload(() => import("@/pages/BilhetePreview"));
 
 const Competitions = lazyWithReload(() => import("@/pages/Competitions"));

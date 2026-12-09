@@ -1,5 +1,6 @@
 import { getTier } from "@/components/ranking/tier";
 import GoldParticles from "../GoldParticles";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 interface MissionRankingProps {
   /** Avança pra fase de recompensa. */
@@ -78,8 +79,8 @@ export default function MissionRanking({ onAdvance }: MissionRankingProps) {
           <div className="flex items-start gap-2.5">
             <span className="text-base">🎁</span>
             <p className="text-sm text-foreground">
-              Ligas e <span className="font-semibold text-primary">prêmios mensais</span>{" "}
-              <span className="text-muted-foreground">(em breve)</span> pra quem mais vende.
+              {ALVO_IOS ? <>Ligas e patentes pra quem mais vende.</> : <>Ligas e <span className="font-semibold text-primary">prêmios mensais</span>{" "}
+              <span className="text-muted-foreground">(em breve)</span> pra quem mais vende.</>}
             </p>
           </div>
         </div>

@@ -16,8 +16,7 @@ import { ConviteCadastro } from "@/features/produtos";
 import { travaPro, useAcessoQuery } from "@/shared/api/acesso";
 import { emitMissionEvent } from "@/shared/lib/missionEvents";
 import { DayStartPopup } from "@/components/DayStartPopup";
-import { WeeklyChallengeDashboardCard } from "@/components/competitions/WeeklyChallenge";
-import { isWeeklyTicketPending, WEEKLY_TICKET_DONE_EVENT } from "@/shared/lib/weeklyChallenge";
+import { TEM_X1, WeeklyChallengeDashboardCard, isWeeklyTicketPending, WEEKLY_TICKET_DONE_EVENT } from "@/app/so-web";
 import { useMonthlyGoalRequired } from "@/hooks/useMonthlyGoalRequired";
 // Vant 2.0 (set/2026): blocos do dashboard novo + onboarding
 import RankingCard from "@/components/RankingCard";
@@ -31,7 +30,6 @@ import { lembrarMetaDia } from "@/shared/lib/offline-day";
 import { avisar } from "@/shared/lib/avisar";
 import { useMissaoResumo } from "@/features/objetivo-lucro";
 import { ChamaTopo, ConstanciaPainel, FimDoDia, fimDoDiaPendente, limparFimDoDia, useConstanciaQuery } from "@/features/constancia";
-import { TEM_X1 } from "@/app/so-web";
 
 const REWARD_TIERS = [
   { name: "Semente", emoji: "🌱", threshold: 10_000, accent: "140 70% 45%", rarity: "Comum" },
