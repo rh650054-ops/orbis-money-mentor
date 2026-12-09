@@ -16,9 +16,11 @@ import { metaPorBloco, type MetaDoDia } from "@/shared/lib/meta-viavel";
 
 export interface PlanoDoDia { id: string; daily_goal: number; date: string; work_hours?: number }
 
-async function metaDeHoje(date: string, metaBase: number): Promise<{ meta: number; curva: number[]; aprendendo: boolean }> {
+async function metaDeHoje(date: string, metaBase: number): Promise<{ meta: number; curva: number[]; aprendendo: boolean; horas?: number | null }> {
   let m: MetaDoDia | null = null;
   try { m = await carregarMetaDoDia(date); } catch (e) { avisar.silencioso("plano-do-dia: meta do cérebro", e); }
+  // 09/12: today's custom goal is the seller's own number and hours, even on a new account
+  if (m && m.origem === "personalizada" && m.meta > 0) return { meta: m.meta, curva: [], aprendendo: false, horas: m.horasHoje };
   // 25/10: modo padrão = a meta que ele planejou, dividida IGUAL pelas horas (sem curva),
   // inclusive na conta nova. Adaptativo: como antes (curva dele; conta nova na meta manual).
   if (m && m.modo === "padrao" && m.meta > 0) return { meta: m.meta, curva: [], aprendendo: false };
@@ -37,14 +39,27 @@ export async function garantirPlanoDoDia(userId: string, date: string): Promise<
     .eq("user_id", userId).maybeSingle();
   const base = Number(perfil?.base_daily_goal) || 200;
   const wh = Math.min(16, Math.max(1, Math.round(Number(perfil?.goal_hours) || 8)));
-  const { meta: dg, curva, aprendendo } = await metaDeHoje(date, base);
+  const { meta: dg, curva, aprendendo, horas } = await metaDeHoje(date, base);
+  const whHoje = horas ?? wh;
 
   const { data: existente } = await supabase
     .from("daily_goal_plans").select("id, daily_goal, date, work_hours")
     .eq("user_id", userId).eq("date", date).maybeSingle();
   if (existente) {
     // plano de ontem à noite com meta velha: alinha, se o dia ainda não começou
-    if (!aprendendo && Math.abs(Number(existente.daily_goal) - dg) >= 1 && !(await defconJaComecou(userId, date))) {
+    const horasMudaram = horas != null && Number(existente.work_hours) !== horas;
+    if (!aprendendo && (Math.abs(Number(existente.daily_goal) - dg) >= 1 || horasMudaram) && !(await defconJaComecou(userId, date))) {
+      // 09/12: the server already aligns the plan (vant_plano_alinhar); this covers a plan made offline
+      if (horasMudaram) {
+        await supabase.from("hourly_goal_blocks").delete().eq("plan_id", existente.id);
+        await supabase.from("daily_goal_plans").update({ daily_goal: dg, work_hours: whHoje, hourly_goal: dg / whHoje }).eq("id", existente.id);
+        const alvosH = metaPorBloco(dg, whHoje, []);
+        await supabase.from("hourly_goal_blocks").insert(alvosH.map((t, i) => ({
+          plan_id: existente.id, user_id: userId, hour_index: i, hour_label: `H${i + 1}`, target_amount: t,
+          valor_dinheiro: 0, valor_cartao: 0, valor_pix: 0, valor_calote: 0, timer_status: "idle",
+        })));
+        return { id: existente.id, daily_goal: dg, date: existente.date, work_hours: whHoje };
+      }
       const blocos = Math.max(1, Number(existente.work_hours) || wh);
       await supabase.from("daily_goal_plans").update({ daily_goal: dg, hourly_goal: dg / blocos }).eq("id", existente.id);
       const alvos = metaPorBloco(dg, blocos, curva);
@@ -56,7 +71,7 @@ export async function garantirPlanoDoDia(userId: string, date: string): Promise<
 
   const { data: novo, error } = await supabase
     .from("daily_goal_plans")
-    .insert({ user_id: userId, date, daily_goal: dg, work_hours: wh, mood: "normal", hourly_goal: dg / wh })
+    .insert({ user_id: userId, date, daily_goal: dg, work_hours: whHoje, mood: "normal", hourly_goal: dg / whHoje })
     .select("id, daily_goal, date, work_hours")
     .single();
   if (error || !novo) {
@@ -66,9 +81,9 @@ export async function garantirPlanoDoDia(userId: string, date: string): Promise<
       .eq("user_id", userId).eq("date", date).maybeSingle();
     return (denovo as PlanoDoDia) ?? null;
   }
-  const alvos = metaPorBloco(dg, wh, curva);
-  const blocos = Array.from({ length: wh }, (_, i) => ({
-    plan_id: novo.id, user_id: userId, hour_index: i, hour_label: `H${i + 1}`, target_amount: alvos[i] ?? dg / wh,
+  const alvos = metaPorBloco(dg, whHoje, curva);
+  const blocos = Array.from({ length: whHoje }, (_, i) => ({
+    plan_id: novo.id, user_id: userId, hour_index: i, hour_label: `H${i + 1}`, target_amount: alvos[i] ?? dg / whHoje,
     valor_dinheiro: 0, valor_cartao: 0, valor_pix: 0, valor_calote: 0, timer_status: "idle",
   }));
   const { error: blkErr } = await supabase.from("hourly_goal_blocks").insert(blocos);

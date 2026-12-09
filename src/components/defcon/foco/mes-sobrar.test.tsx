@@ -11,7 +11,7 @@ const META: MetaDoDia = {
   hoje: "2026-11-05", diaSemana: 4, ritmo: 400, amostraDia: 4, precisaDia: 500, diasRestantes: 10, vendidoMes: 7000,
   metaMensal: 12000, faltaMes: 5000, meta: 950, minimo: 760, turbo: 1140, status: "inviavel", mesViavel: 10500, ticket: 10,
   maximo: { diasExtra: ["wednesday", "wednesday"], blocos: 9, metaDia: 640, diasRestantes: 12, projecao: 11800, pct: 98, chega: false, vendasDia: 64, vendasHora: 7, vendasDiaRealista: 60 },
-  curva: [], modo: "padrao", metaAdaptativa: 600, diasVendidos: 30, missao: null,
+  curva: [], modo: "padrao", metaAdaptativa: 600, diasVendidos: 30, missao: null, origem: "planejamento", horasHoje: null,
 };
 const SOBRAR: SobrarMes = {
   hoje: "2026-11-05", vendas_mes: 7000, unidades_mes: 700, dias_mes: 12, lucro_unid: 6.2, lucro_mes: 4100, ticket: 10,
