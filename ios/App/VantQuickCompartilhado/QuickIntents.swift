@@ -241,7 +241,9 @@ enum QuickAviso {
     private static func acertar(_ v: QuickVista?, doApp: Bool) async {
         let centro = UNUserNotificationCenter.current()
         if doApp { centro.removeDeliveredNotifications(withIdentifiers: [id]) }
-        guard let v, let aviso = QuickEstado.avisoFimDoBloco(v, agora: Date()) else {
+        // the block's money: the most recent the phone has (server's, the app's own, sales kept offline)
+        let feito = v.map { QuickEstado.faturamentoParaAviso($0, conta: QuickArmazem.conta, app: QuickArmazem.blocoDoApp, guardadas: QuickArmazem.vendasGuardadas) }
+        guard let v, let feito, let aviso = QuickEstado.avisoFimDoBloco(v, agora: Date(), faturamento: feito.total, noAparelho: feito.noAparelho) else {
             centro.removePendingNotificationRequests(withIdentifiers: [id])
             return
         }

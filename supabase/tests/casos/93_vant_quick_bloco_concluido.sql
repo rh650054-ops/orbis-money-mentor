@@ -3,6 +3,10 @@
 -- The bug: at 0:00 the lock screen kept "DEFCON ATIVO" and a sale tapped minutes later was written
 -- into the block that had ended (only the app closes a block, and it was suspended).
 \set ON_ERROR_STOP on
+-- section E uses the offline queue of build 46 (vant_quick_sincronizar), loaded as in case 87
+create table if not exists public.competitions (id uuid primary key default gen_random_uuid(), starts_at timestamptz, ends_at timestamptz, status text);
+create table if not exists public.competition_participants (id uuid primary key default gen_random_uuid(), competition_id uuid, user_id uuid);
+\ir ../../migrations/20261205130000_vant_quick_venda_guardada.sql
 create or replace function pg_temp.u(p text) returns uuid language sql immutable as $$ select md5('u-' || p)::uuid $$;
 create or replace function pg_temp.id(p text) returns uuid language sql immutable as $$ select md5('id-' || p)::uuid $$;
 create or replace function pg_temp.esperar() returns void language sql as $$ update public.vant_quick_credenciais set ultimo_uso_em = now() - interval '5 seconds' $$;
@@ -89,3 +93,28 @@ select t.verdade('D1 next block running: the sale lands in block 2 (R$ 20), the 
   ((:'r'::jsonb) ->> 'ok')::boolean and ((:'r'::jsonb) -> 'painel' ->> 'bloco')::int = 2
   and ((:'r'::jsonb) -> 'painel' ->> 'faturamentoBloco')::numeric = 20 and ((:'r'::jsonb) -> 'painel' ->> 'faturamento')::numeric = 100);
 select t.verdade('D2 the ended block was never touched again: still R$ 80', pg_temp.feito(0) = 80 and pg_temp.feito(1) = 20);
+
+-- E. Consolidated version (09/12): the refusal above must never catch a LEGITIMATE sale tapped before
+--    the block's end, kept on the phone without a connection (build 46) and synced after the end.
+--    Block 2 (index 1): its hour is over and the app has not closed it.
+select pg_temp.bloco(1, 'running', now() - interval '1 hour 3 minutes');
+select id as sessao from public.challenge_sessions where user_id = pg_temp.u('fim') \gset
+select usos_no_dia as usos from public.vant_quick_credenciais where user_id = pg_temp.u('fim') \gset
+select pg_temp.esperar(); select public.vant_quick_executar(:'tk', 'venda', pg_temp.id('e0'), 'atividade') as r \gset
+select t.verdade('E1 a LIVE tap now is refused (the hour is over): bloco_concluido', (:'r'::jsonb) ->> 'motivo' = 'bloco_concluido');
+-- the kept sale: tapped 13 min ago = 10 min BEFORE that block's end, with the block of the moment of the tap
+select public.vant_quick_sincronizar(:'tk', pg_temp.id('e1'), 'atividade', now() - interval '13 minutes', 20, 'pix', null, 1, :'sessao'::uuid, 1, null) as r \gset
+select t.verdade('E2 the sale tapped BEFORE the end and synced AFTER it is accepted (never bloco_concluido)',
+  ((:'r'::jsonb) ->> 'ok')::boolean and (:'r'::jsonb) ->> 'motivo' is null);
+select t.verdade('E3 ...written in ITS block, at the original time of the tap',
+  (select block_index = 1 and abs(extract(epoch from (created_at - (now() - interval '13 minutes')))) < 2 from public.defcon_sales where id = pg_temp.id('e1')));
+select t.verdade('E4 ...and counted once: block 2 goes from R$ 20 to R$ 40, block 1 keeps its R$ 80, the day is R$ 120',
+  pg_temp.feito(1) = 40 and pg_temp.feito(0) = 80 and (public.vant_quick_painel(pg_temp.u('fim')) ->> 'faturamento')::numeric = 120);
+select public.vant_quick_sincronizar(:'tk', pg_temp.id('e1'), 'atividade', now() - interval '13 minutes', 20, 'pix', null, 1, :'sessao'::uuid, 1, null) as r \gset
+select t.verdade('E5 the same kept sale sent again: "repetido", still once', ((:'r'::jsonb) ->> 'repetido')::boolean and pg_temp.feito(1) = 40);
+select t.verdade('E6 syncing kept sales does not spend the live taps'' daily limit',
+  (select usos_no_dia from public.vant_quick_credenciais where user_id = pg_temp.u('fim')) = :usos);
+-- a kept sale of the block the app already closed (block 1, index 0), synced even later
+select public.vant_quick_sincronizar(:'tk', pg_temp.id('e2'), 'widget', now() - interval '1 hour 20 minutes', 20, 'pix', null, 1, :'sessao'::uuid, 0, null) as r \gset
+select t.verdade('E7 a sale kept during a block the app has since CLOSED still lands in that block (R$ 80 -> R$ 100)',
+  ((:'r'::jsonb) ->> 'ok')::boolean and pg_temp.feito(0) = 100 and pg_temp.feito(1) = 40);

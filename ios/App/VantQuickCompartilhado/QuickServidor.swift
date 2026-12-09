@@ -359,15 +359,38 @@ enum QuickEstado {
         momento(v, agora: agora).relogio
     }
 
+    /// The block's money for the notification: the most recent the phone has (verified 09/12 for
+    /// the consolidated version, which also carries the offline queue of build 46).
+    ///  - `v`: what the Live Activity shows. For an account with the buttons it is the SERVER's figure;
+    ///  - `app`: the app's own last figure for the SAME session and block. Larger when a sale was made
+    ///    in the app without a connection (not on the server yet). Smaller when the app has not seen a
+    ///    lock screen sale: the larger of the two is the newer one;
+    ///  - `guardadas`: quick sales tapped without a connection and still kept on the phone, of that
+    ///    session and block. They are in neither figure; once synced they leave the queue and arrive
+    ///    in the server's figure, so they are never counted twice. A sale waiting for review is not counted.
+    static func faturamentoParaAviso(_ v: QuickVista, conta: String?, app: QuickArmazem.BlocoDoApp?,
+                                     guardadas: [QuickArmazem.VendaGuardada]) -> (total: Double, noAparelho: Double) {
+        let mesmaSessao = { (s: String?) in s == nil || v.sessao == nil || s == v.sessao }
+        var base = v.faturamentoBloco
+        if let app, app.conta == conta, app.bloco == v.bloco, mesmaSessao(app.sessao) { base = max(base, app.faturamento) }
+        let noAparelho = guardadas.filter { $0.conta == conta && $0.estado == "guardada" && $0.bloco == v.bloco && mesmaSessao($0.sessao) }
+            .reduce(0) { $0 + $1.valor }
+        return (base + noAparelho, noAparelho)
+    }
+
     /// The local notification of the block's end, scheduled while the block runs: it fires with the
     /// phone locked and without internet. nil = nothing to announce (paused, break, over, or the
-    /// hour already ended). The money is the block's at the last update before the end.
+    /// hour already ended). `faturamento` / `noAparelho` come from faturamentoParaAviso; without
+    /// them the money is the Live Activity's. Every sale reschedules it, so it is the block's money
+    /// at the last update before the end.
     struct Aviso: Equatable { let quando: Date; let titulo: String; let corpo: String }
-    static func avisoFimDoBloco(_ v: QuickVista, agora: Date) -> Aviso? {
+    static func avisoFimDoBloco(_ v: QuickVista, agora: Date, faturamento: Double? = nil, noAparelho: Double = 0) -> Aviso? {
         guard fase(v) == .bloco, v.blocoFim.timeIntervalSince(agora) > 1 else { return nil }
-        var resultado = "\(reais(v.faturamentoBloco)) no bloco"
+        let feito = faturamento ?? v.faturamentoBloco
+        var resultado = "\(reais(feito)) no bloco"
+        if noAparelho > 0.004 { resultado += " (\(reais(noAparelho)) ainda no aparelho)" }
         if v.metaHora > 0 {
-            resultado += v.faturamentoBloco + 0.004 >= v.metaHora ? " — meta de \(reais(v.metaHora)) batida." : " — faltaram \(reais(v.metaHora - v.faturamentoBloco)) pra meta."
+            resultado += feito + 0.004 >= v.metaHora ? " — meta de \(reais(v.metaHora)) batida." : " — faltaram \(reais(v.metaHora - feito)) pra meta."
         } else {
             resultado += "."
         }

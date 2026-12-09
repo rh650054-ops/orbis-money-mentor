@@ -193,6 +193,9 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
         let dados = call.getObject("dados")
         let conta = dados?["conta"] as? String
         let app = conta != nil && conta == QuickArmazem.conta ? dados.flatMap(VantQuickPlugin.vista) : nil
+        // the app's own figure of the running block, for the block-end notification (QuickEstado.faturamentoParaAviso)
+        if encerrar { QuickArmazem.blocoDoApp = nil }
+        else if let conta, let app { QuickArmazem.blocoDoApp = .init(conta: conta, sessao: app.sessao, bloco: app.bloco, faturamento: app.faturamentoBloco) }
         #if canImport(ActivityKit)
         if #available(iOS 16.2, *) {
             if encerrar {

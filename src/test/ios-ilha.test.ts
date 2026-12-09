@@ -66,7 +66,10 @@ describe("Dynamic Island / lock screen wiring", () => {
     expect(plugin).toMatch(/let vista = estado\.vista\n\s+Task \{ await QuickAviso\.acertarEmOrdem\(vista, doApp: true\) \}/); // the app's own writes
     expect(plugin).toMatch(/await QuickAviso\.acertarEmOrdem\(nil, doApp: true\)/);        // DEFCON over, sign-out
     expect(intents).toMatch(/await QuickAviso\.acertarEmOrdem\(e\.vista\)/);                // a tap's answer
-    expect(intents).toMatch(/QuickEstado\.avisoFimDoBloco\(v, agora: Date\(\)\)/);
+    // its money is the most recent the phone has: the server's, the app's own, and the sales kept offline
+    expect(intents).toMatch(/QuickEstado\.faturamentoParaAviso\(\$0, conta: QuickArmazem\.conta, app: QuickArmazem\.blocoDoApp, guardadas: QuickArmazem\.vendasGuardadas\)/);
+    expect(intents).toMatch(/QuickEstado\.avisoFimDoBloco\(v, agora: Date\(\), faturamento: feito\.total, noAparelho: feito\.noAparelho\)/);
+    expect(plugin).toMatch(/QuickArmazem\.blocoDoApp = \.init\(conta: conta, sessao: app\.sessao, bloco: app\.bloco, faturamento: app\.faturamentoBloco\)/);
     const projeto = ler("ios/App/App.xcodeproj/project.pbxproj");
     for (const som of ["vant-venda.wav", "vant-bloco.wav"]) {
       expect(intents).toContain(`"${som}"`);

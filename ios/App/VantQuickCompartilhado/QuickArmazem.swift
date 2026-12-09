@@ -27,8 +27,8 @@ enum QuickArmazem {
         static let conta = "conta", painel = "painel", config = "config"
         static let pendentes = "pendentes", ultima = "ultima", leitura = "leitura"
         static let servidor = "servidor", interativo = "interativo", painelServidor = "painel-servidor", duvida = "duvida"
-        static let mes = "mes"
-        static let todas = [conta, painel, config, pendentes, ultima, leitura, servidor, interativo, painelServidor, duvida, mes]
+        static let mes = "mes", blocoDoApp = "bloco-do-app"
+        static let todas = [conta, painel, config, pendentes, ultima, leitura, servidor, interativo, painelServidor, duvida, mes, blocoDoApp]
         /// not in `todas`: the phone owner's taste, not account data (sign-out keeps it)
         static let preferencias = "preferencias"
     }
@@ -215,6 +215,13 @@ enum QuickArmazem {
         get { ler(Preferencias.self, Chave.preferencias) ?? Preferencias() }
         set { gravar(newValue, Chave.preferencias) }
     }
+
+    /// The running block's money as the APP last reported it (09/12), kept for the block-end
+    /// notification. For an account with the buttons the Live Activity shows the server's figure,
+    /// and a sale made in the app without a connection is not there yet: the app's figure has it.
+    /// Account data: wiped on sign-out (in `Chave.todas`).
+    struct BlocoDoApp: Codable, Equatable { let conta: String; let sessao: String?; let bloco: Int; let faturamento: Double }
+    static var blocoDoApp: BlocoDoApp? { get { ler(BlocoDoApp.self, Chave.blocoDoApp) } set { gravar(newValue, Chave.blocoDoApp) } }
 
     /// The last tap whose answer never arrived: asked about later (QuickAcao.resolverDuvida).
     struct Duvida: Codable { let id: String; let tipo: String; let conta: String; let quando: Double }
