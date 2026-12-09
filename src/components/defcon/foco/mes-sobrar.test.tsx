@@ -11,7 +11,7 @@ const META: MetaDoDia = {
   hoje: "2026-11-05", diaSemana: 4, ritmo: 400, amostraDia: 4, precisaDia: 500, diasRestantes: 10, vendidoMes: 7000,
   metaMensal: 12000, faltaMes: 5000, meta: 950, minimo: 760, turbo: 1140, status: "inviavel", mesViavel: 10500, ticket: 10,
   maximo: { diasExtra: ["wednesday", "wednesday"], blocos: 9, metaDia: 640, diasRestantes: 12, projecao: 11800, pct: 98, chega: false, vendasDia: 64, vendasHora: 7, vendasDiaRealista: 60 },
-  curva: [], modo: "padrao", metaAdaptativa: 600, diasVendidos: 30, missao: null,
+  curva: [], modo: "padrao", metaAdaptativa: 600, diasVendidos: 30, missao: null, origem: "planejamento", horasHoje: null,
 };
 const SOBRAR: SobrarMes = {
   hoje: "2026-11-05", vendas_mes: 7000, unidades_mes: 700, dias_mes: 12, lucro_unid: 6.2, lucro_mes: 4100, ticket: 10,
@@ -58,13 +58,30 @@ describe("Vender × Sobrar no card do mês", () => {
 });
 
 describe("SobrarLinha: a month with sales of unknown cost (30/11)", () => {
-  it("never shows a 100% margin: no 'limpos', asks to confirm the close", async () => {
+  it("never shows a 100% margin: no 'limpos', asks for a cost only with nothing to calculate from", async () => {
     const { render, screen } = await import("@testing-library/react");
     const { SobrarLinha } = await import("./mes-sobrar");
     render(<SobrarLinha s={{ hoje: "2026-11-30", vendas_mes: 1000, unidades_mes: 50, dias_mes: 5, lucro_unid: 20, lucro_mes: null, ticket: 20,
       lucro_status: "incompleto", fonte_custo: "receita", produto_nome: "Batida", custo_corre_dia: 0, calote_pct: 0, calote_unid: 0, missao: null }}
       fecha={2000} bate={false} onDefinirLucro={() => {}} onProduto={() => {}} />);
     expect(screen.queryByText(/limpos/)).not.toBeInTheDocument();
-    expect(screen.getByText(/confirme no fechamento/)).toBeInTheDocument();
+    expect(screen.getByText(/cadastre o custo de um produto/)).toBeInTheDocument();
+  });
+});
+
+describe("Sobrar com custo estimado (05/12 15:25)", () => {
+  it("shows the month's estimate, said as estimated, and asks nothing", () => {
+    const s: SobrarMes = { ...SOBRAR, lucro_mes: null, lucro_status: "incompleto", lucro_mes_estimado: 865 };
+    render(<MesCard m={META} onReplanejar={vi.fn()} sobrar={s} onDefinirLucro={vi.fn()} onProduto={vi.fn()} />);
+    expect(screen.getByText(/R\$ 865/)).toBeTruthy();
+    expect(screen.getByText(/de lucro estimado/)).toBeTruthy();
+    expect(screen.queryByText(/confirme/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /cadastrar/ })).toBeNull();
+  });
+
+  it("nothing to calculate from: only then it asks for a cost", () => {
+    const s: SobrarMes = { ...SOBRAR, lucro_mes: null, lucro_status: "incompleto", lucro_mes_estimado: null };
+    render(<MesCard m={META} onReplanejar={vi.fn()} sobrar={s} onDefinirLucro={vi.fn()} onProduto={vi.fn()} />);
+    expect(screen.getByText(/cadastre o custo de um produto/)).toBeTruthy();
   });
 });

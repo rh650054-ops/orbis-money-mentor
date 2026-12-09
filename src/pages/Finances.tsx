@@ -40,8 +40,7 @@ import {
   TrendingUp,
   ChevronRight,
   ShieldCheck,
-  Receipt
-} from "lucide-react";
+  Receipt, CalendarDays } from "lucide-react";
 import { formatCurrency } from "@/shared/lib/utils";
 import { vendidoDoDia } from "@/shared/lib/vendido";
 import { getBrazilDate, getBrazilMonthStart } from "@/shared/lib/date-utils";
@@ -61,7 +60,8 @@ import { AbasNav, abaValida, ParaResolver, ConviteBanco, type AbaFinancas } from
 import { TopoResumo, MovimentoHojeCard, MesBlindadoResumo, VantPercebeuResumo, useMovimentoHoje, mesBlindado, MeuNegocio, MeuNegocioCore, ResultadoCaixa, useFinanceiroMes, FolegoFinanceiro, FluxoDeCaixa, EsqueletoResumo, SecaoResumo, mesDoResumo } from "@/features/financas-resumo";
 import { RaioXAba } from "@/features/raiox";
 import { ToastAction } from "@/shared/ui/toast";
-import { MesBlindadoCard } from "@/components/financas/planejar/MesBlindadoCard";
+import { MesBlindadoHero } from "@/components/financas/planejar/MesBlindadoHero";
+import { VantPercebeuPlanejar, leituraPlanejar } from "@/components/financas/planejar/VantPercebeuPlanejar";
 import { GuardarHojeCard } from "@/components/financas/planejar/GuardarHojeCard";
 import { VencidasCard } from "@/components/financas/planejar/VencidasCard";
 import { ContasDoMes } from "@/components/financas/planejar/ContasDoMes";
@@ -294,6 +294,7 @@ export default function Finances() {
   const [contaAberta, setContaAberta] = useState<string | null>(null);
   /** Folha da conta (Paguei / código / boleto / editar) — id da conta aberta. Rick, 10/09. */
   const [contaSheet, setContaSheet] = useState<string | null>(null);
+  const [pedirCalculo, setPedirCalculo] = useState(0); // 06/12: VANT Percebeu → abre o cálculo do Mês Blindado
   const [contasTodas, setContasTodas] = useState(false);
   /** Planejar: vencida aberta direto pelo "Resolver" da lista de contas (05/10). */
   const [focoVencida, setFocoVencida] = useState<string | null>(null);
@@ -2355,12 +2356,7 @@ export default function Finances() {
           )}
 
           {comBanco && casa && <FolegoFinanceiro h={casa} parcial={!!saldoC?.conferido && saldoC.parcial} onPlanejar={() => irAba("planejar")} />}
-          {comBanco && casa && (
-            <>
-              <SecaoResumo titulo="Fluxo de caixa" lado={mesDoResumo()} />
-              <FluxoDeCaixa h={casa} onVer={() => irAba("raiox")} />
-            </>
-          )}
+          {comBanco && casa && <FluxoDeCaixa h={casa} mes={mesDoResumo()} onVer={() => irAba("raiox")} />}
         </div>
       )}
 
@@ -2492,7 +2488,6 @@ export default function Finances() {
           const abertas = bills.filter((b) => !b.paid);
           const totalContas = abertas.reduce((t, b) => t + (Number(b.amount) || 0), 0);
           const guardadoContas = abertas.reduce((t, b) => t + Math.min(Number(b.saved_amount) || 0, Number(b.amount) || 0), 0);
-          const cobertas = abertas.filter((b) => (Number(b.amount) > 0 && Number(b.saved_amount) >= Number(b.amount)) || (b.recurring && b.paid_cycle === cicloAtual)).length;
           const paraVM = (b: PlannedBill): ContaVM => {
             const amount = Number(b.amount) || 0;
             const saved = Number(b.saved_amount) || 0;
@@ -2552,8 +2547,24 @@ export default function Finances() {
           const contasNoLimite = essencialTravado && contasAbertasN >= LIMITE_CONTAS_ESSENCIAL;
           const objetivosNoLimite = essencialTravado && objetivosAtivosN >= LIMITE_OBJETIVOS_ESSENCIAL;
           return (
-            <div key="planejar" className="flex flex-col gap-3" style={{ animation: "orbisFadeIn 220ms ease-out" }}>
+            <div key="planejar" className="flex flex-col gap-4" style={{ animation: "orbisFadeIn 220ms ease-out" }}>
+              {/* 06/12 (modelo aprovado pelo Rick): mês → Mês Blindado em arco → prioridade de hoje →
+                  vencidas → minhas contas → objetivos → VANT Percebeu. Mesmas ações e números. */}
+              <p className="flex items-center justify-center gap-2 text-[14px] font-black" style={{ color: "#F4F1EA" }}>
+                <CalendarDays className="w-4 h-4" style={{ color: "#F5B800" }} aria-hidden />
+                {(() => { const t = new Date(`${cicloAtual}-15T12:00:00Z`).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }); return t.charAt(0).toUpperCase() + t.slice(1); })()}
+              </p>
               {essencialTravado && <ContasDoBancoPro onPro={() => navigate("/pro")} />}
+              {abertas.length > 0 && (
+                <MesBlindadoHero
+                  custo={totalContas}
+                  protegido={guardadoContas}
+                  diasRestantes={diasRestantes}
+                  pedirCalculo={pedirCalculo}
+                  onVerContas={() => document.getElementById("planejar-contas")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                  onAjustar={() => { setAjusteGuardadoValor(Math.round(contasGuardado * 100) / 100); setAjusteGuardadoOpen(true); }}
+                />
+              )}
               <GuardarHojeCard
                 carregando={guardar.carregando || (isLoadingData && bills.length === 0)}
                 diaFechado={diaGuardadoFechado}
@@ -2578,7 +2589,7 @@ export default function Finances() {
                   foco={focoVencida} onSemFoco={() => setFocoVencida(null)} />
               </div>
 
-              <div id="planejar-contas" className="mt-2 scroll-mt-4">
+              <div id="planejar-contas" className="scroll-mt-4">
                 <ContasDoMes
                   contas={contasVM}
                   onAdicionar={() => (contasNoLimite ? navigate("/pro") : setIsAddBillOpen(true))}
@@ -2591,21 +2602,9 @@ export default function Finances() {
                 {contasNoLimite && <div className="mt-2"><LimitePlano titulo="Adicionar conta" usados={contasAbertasN} limite={LIMITE_CONTAS_ESSENCIAL} onPro={() => navigate("/pro")} /></div>}
               </div>
 
-              {abertas.length > 0 && (
-                <MesBlindadoCard
-                  custo={totalContas}
-                  protegido={guardadoContas}
-                  cobertas={cobertas}
-                  contas={abertas.length}
-                  diasRestantes={diasRestantes}
-                  onVerContas={() => document.getElementById("planejar-contas")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-                  onAjustar={() => { setAjusteGuardadoValor(Math.round(contasGuardado * 100) / 100); setAjusteGuardadoOpen(true); }}
-                />
-              )}
-
               {essencialTravado && <MesFechaPro />}
 
-              <div className="mt-2">
+              <div>
                 <ObjetivosLista
                   objetivos={objetivosVM}
                   onAbrir={(id) => { setPorta("objetivos"); setMetaAberta(id); window.setTimeout(() => document.getElementById(`meta-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60); }}
@@ -2615,6 +2614,9 @@ export default function Finances() {
                 {objetivosNoLimite && <div className="mt-2"><LimitePlano titulo="Criar objetivo" usados={objetivosAtivosN} limite={LIMITE_OBJETIVOS_ESSENCIAL} onPro={() => navigate("/pro")} /></div>}
               </div>
 
+
+              <VantPercebeuPlanejar texto={leituraPlanejar(contasVM, Math.max(0, totalContas - guardadoContas), metaDia)}
+                onVer={() => { window.scrollTo({ top: 0, behavior: "smooth" }); setPedirCalculo((n) => n + 1); }} />
               <NovaContaSheet open={isAddBillOpen} onOpenChange={setIsAddBillOpen} userId={user.id} workingDays={workingDays} onCreated={loadFinancialData} />
             </div>
           );

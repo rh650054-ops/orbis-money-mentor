@@ -49,6 +49,52 @@ describe("Dynamic Island / lock screen wiring", () => {
     }
   });
 
+  /* 09/12/2026 (Rick): at 0:00 the lock screen kept "DEFCON ATIVO". The rule (what to draw at each
+     moment, when to redraw, what the notification says) is QuickEstado, tested in plain Swift. */
+  it("the Live Activity goes stale at the end of what counts down, and the views read it (0:00 bug)", () => {
+    for (const fonte of [plugin, intents]) {
+      expect(fonte).toMatch(/staleDate: QuickEstado\.prazo\(\w+\.vista, agora: Date\(\)\)/);
+      expect(fonte).not.toMatch(/addingTimeInterval\(15 \* 60\)/); // the old "block's end + 15 min"
+    }
+    expect(atividade).toMatch(/TelaBloqueada\(s: ctx\.state, venceu: ctx\.isStale\)/);
+    expect(atividade.match(/Cronometro\(s: ctx\.state, venceu: ctx\.isStale/g)).toHaveLength(3);
+    expect(atividade).toMatch(/QuickEstado\.momento\(s\.vista, agora: Date\(\), venceu: venceu\)/);
+    expect(atividade).not.toMatch(/"DEFCON ATIVO"/); // the header is QuickEstado's, never a fixed text
+  });
+
+  it("the block-end notification follows every write of the Live Activity, and its sounds are in the app", () => {
+    expect(plugin).toMatch(/let vista = estado\.vista\n\s+Task \{ await QuickAviso\.acertarEmOrdem\(vista, doApp: true\) \}/); // the app's own writes
+    expect(plugin).toMatch(/await QuickAviso\.acertarEmOrdem\(nil, doApp: true\)/);        // DEFCON over, sign-out
+    expect(intents).toMatch(/await QuickAviso\.acertarEmOrdem\(e\.vista\)/);                // a tap's answer
+    // its money is the most recent the phone has: the server's, the app's own, and the sales kept offline
+    expect(intents).toMatch(/QuickEstado\.faturamentoParaAviso\(\$0, conta: QuickArmazem\.conta, app: QuickArmazem\.blocoDoApp, guardadas: QuickArmazem\.vendasGuardadas\)/);
+    expect(intents).toMatch(/QuickEstado\.avisoFimDoBloco\(v, agora: Date\(\), faturamento: feito\.total, noAparelho: feito\.noAparelho\)/);
+    expect(plugin).toMatch(/QuickArmazem\.blocoDoApp = \.init\(conta: conta, sessao: app\.sessao, bloco: app\.bloco, faturamento: app\.faturamentoBloco\)/);
+    const projeto = ler("ios/App/App.xcodeproj/project.pbxproj");
+    for (const som of ["vant-venda.wav", "vant-bloco.wav"]) {
+      expect(intents).toContain(`"${som}"`);
+      expect(projeto).toContain(`${som} in Resources`);
+      expect(readFileSync(resolve(__dirname, "../..", "ios/App/App", som)).subarray(0, 4).toString()).toBe("RIFF");
+    }
+  });
+
+  it("the sale sound of a lock screen tap plays only for a sale the server confirmed, and follows 'Sons'", () => {
+    expect(intents).toMatch(/estado: "confirmada", texto: confirmada, ok: true, painel: painel, conta: conta, tocar: tipo == "venda"\)/);
+    // that call, anunciar's parameter, its hand-over to aplicar and aplicar's parameter: nowhere else
+    // (the late "did my tap land?" confirmation and the app's own writes stay silent)
+    expect(intents.match(/tocar: /g)).toHaveLength(4);
+    expect(intents).toMatch(/if tocar, QuickArmazem\.preferencias\.som \{/);
+  });
+
+  it("the app tells the phase to the iPhone with the names QuickFase knows", () => {
+    const regras = ler("src/features/vant-quick/lib/regras.ts");
+    for (const fase of ["bloco", "relatorio", "intervalo", "pausa", "encerrado"]) {
+      expect(servidor).toMatch(new RegExp(`case ${fase}\\b`));
+      expect(regras).toContain(`return "${fase}"`);
+    }
+    expect(plugin).toMatch(/fase: d\["fase"\] as\? String/);
+  });
+
   it("the CI check compiles and runs the Swift behaviour tests from the app's own files", () => {
     expect(ci).toMatch(/ios\/App\/VantQuickCompartilhado\/QuickServidor\.swift/);
     expect(ci).toMatch(/ios\/VantQuickTestes\/main\.swift/);

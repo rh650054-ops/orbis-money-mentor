@@ -1,6 +1,6 @@
 // Behavioural tests of the Live Activity / widget ordering rules (review of 28/11/2026).
 // Plain Swift, run on the macOS CI runner (ios-compila.yml), outside the Xcode project:
-//   swiftc QuickServidor.swift QuickArmazem.swift QuickCofre.swift main.swift && ./a.out
+//   swiftc QuickServidor.swift QuickArmazem.swift QuickKeychain.swift main.swift && ./a.out
 // They run the SAME QuickOrdem code the app and the widget extension use, with panels decoded
 // from JSON exactly as the server sends them.
 import Foundation
@@ -260,6 +260,147 @@ do {
     checar("15i server error / no signal = still kept", QuickServidor.situacaoDaSincronia(status: 503, ok: false, motivo: nil) == .inconclusiva)
     checar("15j expired credential is not the sale's fault = still kept", QuickServidor.situacaoDaSincronia(status: 200, ok: false, motivo: "credencial_expirada") == .inconclusiva)
     checar("15k older than 48 h = review, never dropped", QuickServidor.situacaoDaSincronia(status: 200, ok: false, motivo: "revisao_mais_de_48h") == .revisao("revisao_mais_de_48h"))
+}
+
+// ---- 09/12/2026 (PR #464): sale feedback, block end and the lock screen states ----
+// 16. what the lock screen says at each moment (09/12/2026: at 0:00 it kept "DEFCON ATIVO")
+func noBloco(_ fase: String?, bloco: Int = 3, pausado: Bool = false, fat: Double = 120, ate: Double? = nil) -> QuickVista {
+    var x = doApp(bloco: bloco, dia: 300, fatBloco: fat, pausado: pausado)
+    x.fase = fase
+    x.ate = ate.map { t0.addingTimeInterval($0) }
+    return x
+}
+let meio = t0.addingTimeInterval(1800), fimB = t0.addingTimeInterval(3600)
+var m = QuickEstado.momento(noBloco("bloco"), agora: meio)
+checar("16a block running: DEFCON ATIVO, counting down to the block's end, buttons on",
+       m.tela == .ativo && m.titulo == "DEFCON ATIVO" && m.relogio == fimB && m.vende && m.dica == nil)
+m = QuickEstado.momento(noBloco("bloco"), agora: fimB)
+checar("16b THE BUG: at 0:00, with no update from the app, it says BLOCO 3 CONCLUÍDO (not DEFCON ATIVO)",
+       m.tela == .concluido && m.titulo == "BLOCO 3 CONCLUÍDO" && m.relogio == nil && m.semRelogio == "0:00" && !m.vende)
+checar("16c ...and what to do next", m.dica == "Abra a VANT pra seguir pro bloco 4")
+m = QuickEstado.momento(noBloco("bloco"), agora: fimB.addingTimeInterval(-0.5), venceu: true)
+checar("16d iOS redraws a moment early (stale): concluded all the same", m.tela == .concluido)
+checar("16e the stale date is the block's end; past it there is none",
+       QuickEstado.prazo(noBloco("bloco"), agora: meio) == fimB && QuickEstado.prazo(noBloco("bloco"), agora: fimB) == nil)
+m = QuickEstado.momento(noBloco("relatorio", pausado: true), agora: fimB.addingTimeInterval(30))
+checar("16f block report on the app's screen: BLOCO 3 CONCLUÍDO", m.tela == .concluido && m.titulo == "BLOCO 3 CONCLUÍDO")
+m = QuickEstado.momento(noBloco("intervalo", pausado: true, ate: 3900), agora: fimB.addingTimeInterval(60))
+checar("16g break: INTERVALO, counting down to the next block, buttons dimmed",
+       m.tela == .intervalo && m.relogio == t0.addingTimeInterval(3900) && m.rotulo == "Bloco 4 em" && !m.vende && m.dica == nil)
+checar("16g2 ...and the stale date is the break's end", QuickEstado.prazo(noBloco("intervalo", pausado: true, ate: 3900), agora: fimB) == t0.addingTimeInterval(3900))
+m = QuickEstado.momento(noBloco("intervalo", pausado: true, ate: 3900), agora: t0.addingTimeInterval(3900))
+checar("16h break over with the app closed: PRÓXIMO: BLOCO 4 and 'open the VANT'",
+       m.tela == .proximo && m.titulo == "PRÓXIMO: BLOCO 4" && m.dica == "Abra a VANT pra começar o bloco 4")
+m = QuickEstado.momento(noBloco("pausa", pausado: true), agora: meio)
+checar("16i pause: DEFCON EM PAUSA, no clock, buttons dimmed (as it was before)",
+       m.tela == .pausa && m.titulo == "DEFCON EM PAUSA" && m.relogio == nil && m.semRelogio == "Pausa" && m.dica == nil && !m.vende)
+m = QuickEstado.momento(noBloco("pausa", pausado: true, ate: 2400), agora: meio)
+checar("16j timed pause: counts down to its end", m.tela == .pausa && m.relogio == t0.addingTimeInterval(2400))
+m = QuickEstado.momento(noBloco("encerrado", pausado: true), agora: meio)
+checar("16k DEFCON over: DEFCON ENCERRADO, nothing to register", m.tela == .encerrado && m.titulo == "DEFCON ENCERRADO" && !m.vende && m.dica != nil)
+m = QuickEstado.momento(noBloco(nil), agora: meio)
+checar("16l a state written by an older build (no phase), running: DEFCON ATIVO", m.tela == .ativo)
+m = QuickEstado.momento(noBloco(nil, pausado: true), agora: meio)
+checar("16m a state written by an older build, paused: DEFCON EM PAUSA", m.tela == .pausa)
+m = QuickEstado.momento(noBloco("bloco", bloco: 8), agora: fimB)
+checar("16n last block concluded: 'fechar o dia' (no block 9)", m.titulo == "BLOCO 8 CONCLUÍDO" && m.dica == "Abra a VANT pra fechar o dia")
+m = QuickEstado.momento(noBloco("bloco", pausado: true), agora: meio)
+checar("16o the server says the block is stopped (paused on another phone): pause, whatever the app's copy said", m.tela == .pausa)
+
+// 17. the phase against server answers and the app's own writes
+v = noBloco("relatorio", pausado: true)
+v = servidor(v, painel(gerado: 1000, bloco: 3, dia: 320, fatBloco: 140, estado: "completed"))
+checar("17a a server answer for the SAME block keeps the app's phase (report) and brings the money", v.fase == "relatorio" && v.faturamentoBloco == 140)
+v = servidor(v, painel(gerado: 2000, bloco: 4, dia: 320, fatBloco: 0, inicio: 3900))
+checar("17b the server already on the NEXT block (the DEFCON moved on another phone): active again",
+       v.fase == nil && QuickEstado.momento(v, agora: t0.addingTimeInterval(4000)).tela == .ativo)
+v = noBloco("bloco", fat: 100)
+v = servidor(v, painel(gerado: 1000, bloco: 3, dia: 320, fatBloco: 120))
+var pausa = noBloco("pausa", pausado: true, fat: 100, ate: 2400)
+v = QuickOrdem.comApp(v, pausa, interativo: true)
+checar("17c the app pauses (same block): its phase and clock are taken, the server's money stays",
+       v.fase == "pausa" && v.ate == t0.addingTimeInterval(2400) && v.pausado && v.faturamentoBloco == 120)
+pausa.fase = "bloco"; pausa.pausado = false; pausa.ate = nil
+v = QuickOrdem.comApp(v, pausa, interativo: true)
+checar("17d ...and resumes: active again", QuickEstado.momento(v, agora: meio).tela == .ativo)
+
+// 18. the block-end notification (scheduled when the block starts, works locked and offline)
+var av = QuickEstado.avisoFimDoBloco(noBloco("bloco", fat: 120), agora: meio)
+checar("18a scheduled for the exact end of the block's hour", av?.quando == fimB && av?.titulo == "Bloco 3 concluído")
+checar("18b goal met: the block's result and the next block",
+       av?.corpo == "R$ 120,00 no bloco — meta de R$ 33,75 batida. Abra a VANT pra seguir pro bloco 4.")
+av = QuickEstado.avisoFimDoBloco(noBloco("bloco", fat: 20), agora: meio)
+checar("18c goal missed: how much was left",
+       av?.corpo == "R$ 20,00 no bloco — faltaram R$ 13,75 pra meta. Abra a VANT pra seguir pro bloco 4.")
+av = QuickEstado.avisoFimDoBloco(noBloco("bloco", bloco: 8, fat: 20), agora: meio)
+checar("18d last block: close the day", av?.corpo.hasSuffix("Abra a VANT pra fechar o dia.") == true)
+checar("18e pause, report, break, DEFCON over: nothing scheduled (the pending one is cancelled)",
+       ["pausa", "relatorio", "intervalo", "encerrado"].allSatisfy { QuickEstado.avisoFimDoBloco(noBloco($0, pausado: true), agora: meio) == nil })
+checar("18f the hour already ended: nothing scheduled (no late and no repeated alert)",
+       QuickEstado.avisoFimDoBloco(noBloco("bloco"), agora: fimB) == nil)
+var retomado = doApp(bloco: 3, dia: 300, fatBloco: 120, inicio: 600)
+retomado.fase = "bloco"
+checar("18g resumed after a pause (the block's hour moved 10 min): rescheduled for the new end",
+       QuickEstado.avisoFimDoBloco(retomado, agora: meio)?.quando == t0.addingTimeInterval(4200))
+checar("18h money written the same way everywhere",
+       QuickEstado.reais(1234.5) == "R$ 1.234,50" && QuickEstado.reais(0) == "R$ 0,00" && QuickEstado.reais(7.05) == "R$ 7,05")
+checar("18i a tap after the block's hour: the seller's words for the server's refusal",
+       QuickServidor.frase("bloco_concluido") == "Bloco concluído — abra a VANT")
+
+// 19. "Sons" and "Vibração" for the native side
+QuickArmazem.pastaDeTeste = FileManager.default.temporaryDirectory.appendingPathComponent("vant-quick-pref-\(UUID().uuidString)", isDirectory: true)
+checar("19a never set: both on", QuickArmazem.preferencias == .init(som: true, vibracao: true))
+QuickArmazem.preferencias = .init(som: false, vibracao: true)
+QuickArmazem.conta = "A"
+QuickArmazem.limpar()
+checar("19b sign-out wipes the account's data but keeps the phone owner's choice (sound off)",
+       QuickArmazem.conta == nil && QuickArmazem.preferencias == .init(som: false, vibracao: true))
+if let pasta = QuickArmazem.pastaDeTeste { try? FileManager.default.removeItem(at: pasta) }
+
+// 20. the notification's money is the most recent the phone has (consolidated version, 09/12):
+//     the server's figure, the app's own when newer, and the quick sales kept offline (build 46)
+do {
+    func guardada(_ id: String, valor: Double, bloco: Int? = 3, sessao: String? = "S1", conta: String = "A", estado: String = "guardada") -> QuickArmazem.VendaGuardada {
+        .init(id: id, conta: conta, quando: 1000, origem: "atividade", opcao: nil, valor: valor, metodo: "pix",
+              produto: nil, qtd: 1, sessao: sessao, bloco: bloco, estado: estado)
+    }
+    func doAppBloco(_ faturamento: Double, bloco: Int = 3, sessao: String? = "S1", conta: String = "A") -> QuickArmazem.BlocoDoApp {
+        .init(conta: conta, sessao: sessao, bloco: bloco, faturamento: faturamento)
+    }
+    let noServidor = noBloco("bloco", fat: 120)     // the Live Activity (server): R$ 120 in block 3 of session S1
+    var r = QuickEstado.faturamentoParaAviso(noServidor, conta: "A", app: nil, guardadas: [])
+    checar("20a nothing else on the phone: the Live Activity's figure", r.total == 120 && r.noAparelho == 0)
+    r = QuickEstado.faturamentoParaAviso(noServidor, conta: "A", app: doAppBloco(160), guardadas: [])
+    checar("20b a sale made in the app without a connection (app 160, server 120): the app's figure", r.total == 160 && r.noAparelho == 0)
+    r = QuickEstado.faturamentoParaAviso(noServidor, conta: "A", app: doAppBloco(100), guardadas: [])
+    checar("20c the app has not seen a lock screen sale (app 100, server 120): the server's figure", r.total == 120)
+    checar("20d the app's figure of another block, session or account is never used",
+           QuickEstado.faturamentoParaAviso(noServidor, conta: "A", app: doAppBloco(500, bloco: 2), guardadas: []).total == 120
+           && QuickEstado.faturamentoParaAviso(noServidor, conta: "A", app: doAppBloco(500, sessao: "S0"), guardadas: []).total == 120
+           && QuickEstado.faturamentoParaAviso(noServidor, conta: "A", app: doAppBloco(500, conta: "B"), guardadas: []).total == 120)
+    r = QuickEstado.faturamentoParaAviso(noServidor, conta: "A", app: nil, guardadas: [guardada("g1", valor: 20), guardada("g2", valor: 35)])
+    checar("20e two quick sales kept offline in this block are added", r.total == 175 && r.noAparelho == 55)
+    r = QuickEstado.faturamentoParaAviso(noServidor, conta: "A", app: nil, guardadas: [
+        guardada("o1", valor: 20, bloco: 2), guardada("o2", valor: 20, sessao: "S0"), guardada("o3", valor: 20, conta: "B"),
+        guardada("o4", valor: 20, estado: "revisao"), guardada("o5", valor: 20, bloco: nil)])
+    checar("20f kept sales of another block, session or account, with no block, or waiting for review are not added", r.total == 120 && r.noAparelho == 0)
+    r = QuickEstado.faturamentoParaAviso(noServidor, conta: "A", app: doAppBloco(160), guardadas: [guardada("g1", valor: 20)])
+    checar("20g without a connection in the app AND on the lock screen: both count", r.total == 180 && r.noAparelho == 20)
+    let comGuardadas = QuickEstado.avisoFimDoBloco(noServidor, agora: meio, faturamento: 175, noAparelho: 55)
+    checar("20h the text gives the total and how much is still on the phone",
+           comGuardadas?.corpo == "R$ 175,00 no bloco (R$ 55,00 ainda no aparelho) — meta de R$ 33,75 batida. Abra a VANT pra seguir pro bloco 4.")
+    let quaseLa = QuickEstado.avisoFimDoBloco(noBloco("bloco", fat: 10), agora: meio, faturamento: 30, noAparelho: 20)
+    checar("20i the goal is compared with the total, kept sales included",
+           quaseLa?.corpo == "R$ 30,00 no bloco (R$ 20,00 ainda no aparelho) — faltaram R$ 3,75 pra meta. Abra a VANT pra seguir pro bloco 4.")
+    checar("20j no extra figures given: the Live Activity's money, as before",
+           QuickEstado.avisoFimDoBloco(noServidor, agora: meio)?.corpo == "R$ 120,00 no bloco — meta de R$ 33,75 batida. Abra a VANT pra seguir pro bloco 4.")
+    let pastaAviso = FileManager.default.temporaryDirectory.appendingPathComponent("vq-aviso-\(UUID().uuidString)", isDirectory: true)
+    QuickArmazem.pastaDeTeste = pastaAviso
+    defer { try? FileManager.default.removeItem(at: pastaAviso); QuickArmazem.pastaDeTeste = nil }
+    QuickArmazem.blocoDoApp = doAppBloco(160)
+    checar("20k the app's figure survives on disk", QuickArmazem.blocoDoApp == doAppBloco(160))
+    QuickArmazem.limpar()
+    checar("20l ...and is account data: sign-out wipes it", QuickArmazem.blocoDoApp == nil)
 }
 
 print("\n\(total - falhas)/\(total) ok")

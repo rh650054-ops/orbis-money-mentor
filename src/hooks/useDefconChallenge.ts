@@ -9,6 +9,7 @@ import { avisar } from "@/shared/lib/avisar";
 import { garantirPlanoDoDia } from "@/shared/lib/plano-do-dia";
 import { getBrazilDate, getBrazilDateDaysAgo, getBrazilTime } from "@/shared/lib/date-utils";
 import { celebrationSounds } from "@/shared/lib/celebration-sounds";
+import { blocoEncerrado, preparar as prepararSom, vendaSalva } from "@/shared/lib/feedback-venda";
 import { syncBlocksToDailySales } from "@/utils/syncDailySales";
 import { addOfflineRecord } from "@/shared/lib/offline-db";
 import {
@@ -94,12 +95,15 @@ async function queueBlockOffline(
 }
 
 /** Fila offline da venda individual (defcon_sales) + total da sessão. Nunca derruba a venda. */
-async function queueVendaOffline(linha: LinhaVenda | null, totalSessao: number) {
-  if (!linha) return;
+/** true = the sale is kept in the phone's queue (only then it is announced as a sale) */
+async function queueVendaOffline(linha: LinhaVenda | null, totalSessao: number): Promise<boolean> {
+  if (!linha) return false;
   try {
     await guardarVendaOffline(linha, totalSessao);
+    return true;
   } catch (e) {
     avisar.erro("DEFCON: fila offline da venda indisponível", e);
+    return false;
   }
 }
 
@@ -348,8 +352,10 @@ export function useDefconChallenge(userId: string | undefined) {
       await saveBlockApproaches(sid, idx, blockApproachesRef.current, undefined, true);
     }
 
-    // Play block complete alert sound
-    celebrationSounds.playSuccess();
+    // Block over: its own sound and haptic, once per block (09/12). On the iPhone, a block that
+    // ended while the app was away was already announced by the scheduled notification.
+    const iniciou = blockStartedAtRef.current;
+    blocoEncerrado({ chave: `${sid ?? "sem-sessao"}:${idx}`, fimMs: iniciou ? iniciou.getTime() + BLOCK_DURATION * 1000 : null });
 
     // Calculate block sold amount
     const blockSold = currentBlock
@@ -1208,6 +1214,7 @@ export function useDefconChallenge(userId: string | undefined) {
 
     const currentBlock = blocks[currentBlockIndex];
     if (!currentBlock) return;
+    prepararSom(); // still inside the tap: the sound itself plays only after the sale is saved
 
     const newDinheiro = round2(currentBlock.valor_dinheiro + (method === "dinheiro" ? amount : 0));
     const newPix = round2(currentBlock.valor_pix + (method === "pix" ? amount : 0));
@@ -1259,11 +1266,12 @@ export function useDefconChallenge(userId: string | undefined) {
         id: linha.id, tipo: "venda", sessao: linha.session_id, plano: planIdRef.current, bloco: currentBlockIndex,
         valor: amount, metodo: method, produto: produto?.id ?? null, qtd: produto ? Math.max(1, produto.qty) : null, criadoEm: linha.created_at,
       });
+      vendaSalva(linha.id); // kept in the phone's persistent queue: now it is a sale
       enviarFila();
       return;
     }
     await queueBlockOffline(blockState, userId, planIdRef.current, planDateRef.current);
-    await queueVendaOffline(linha, newTotal);
+    if (await queueVendaOffline(linha, newTotal)) vendaSalva(linha?.id);
     if (sessionId) await saveBlockApproaches(sessionId, currentBlockIndex, newApproaches, newBlockSales);
     enviarFila();
   };
@@ -1373,6 +1381,7 @@ export function useDefconChallenge(userId: string | undefined) {
     const blockIdx = currentBlockIndex;
     const currentBlock = blocks[blockIdx];
     if (!currentBlock) return;
+    prepararSom();
 
     const newPix = round2(currentBlock.valor_pix + amount);
     const newAchieved = round2(currentBlock.valor_dinheiro + currentBlock.valor_cartao + newPix + currentBlock.valor_calote);
@@ -1394,11 +1403,12 @@ export function useDefconChallenge(userId: string | undefined) {
     if (linha) setSessionSales((prev) => [...prev, linha]);
     if (linha && usaLivro(sessionId)) {
       await guardarLancamento({ id: linha.id, tipo: "venda_tardia", sessao: linha.session_id, plano: planIdRef.current, bloco: blockIdx, valor: amount, metodo: "pix", criadoEm: linha.created_at });
+      vendaSalva(linha.id);
       enviarFila();
       return;
     }
     await queueBlockOffline(blockState, userId, planIdRef.current, planDateRef.current);
-    await queueVendaOffline(linha, newTotal);
+    if (await queueVendaOffline(linha, newTotal)) vendaSalva(linha?.id);
     enviarFila();
   };
 
@@ -1768,6 +1778,9 @@ export function useDefconChallenge(userId: string | undefined) {
     lunchPauseUsed,
     lunchPauseRemaining,
     lunchPauseStartedAt,
+    /** when the break between blocks / the pause ends (VANT Quick shows these countdowns) */
+    breakEndsAt: breakStartedAt ? new Date(breakStartedAt.getTime() + BREAK_DURATION * 1000) : null,
+    lunchEndsAt: lunchPauseStartedAt && lunchPauseDuration > 0 ? new Date(lunchPauseStartedAt.getTime() + lunchPauseDuration * 1000) : null,
     pausaMotivo,
     blockApproaches,
     blockSalesCount,

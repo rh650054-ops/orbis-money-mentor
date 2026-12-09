@@ -12,6 +12,8 @@ import { FaixasDaMeta } from "@/components/metas/FaixasDaMeta";
 import { DIAS_PT, vendasPara, type MetaDoDia } from "@/shared/lib/meta-viavel";
 import { AnelProgresso, FaixaMissao, Trio } from "./foco-hero-partes";
 import { brl0, PRESS, type EstadoFoco } from "./foco-tipos";
+import { MetaPedeSugere } from "./meta-pede-sugere";
+import { MetaOrigem } from "./meta-origem";
 
 export interface HeroNumeros {
   dailyGoal: number; totalVendido: number; totalCaiu: number; faltaCair: number; lucro: number;
@@ -36,6 +38,10 @@ interface Props {
   onMissao?: () => void;
   /** 01/11: amanhã é folga no plano da missão → o "Amanhã" do fim do dia diz "folga" */
   amanhaFolga?: boolean;
+  /** 09/12: "Quer outra meta diária hoje?" and the goal-origin switch (restore / mission / planning) */
+  onMetaHoje?: () => void;
+  onOrigem?: (a: "restaurar" | "missao" | "planejamento") => void;
+  mudandoMeta?: boolean;
 }
 
 const TOM = {
@@ -60,7 +66,11 @@ export function FocoHero(p: Props) {
   const diaNome = meta ? DIAS_PT[meta.diaSemana] ?? "hoje" : "hoje";
   // 01/11 (Rick): com missão, amanhã de folga no plano diz "folga" (vem do DefconHub)
   const amanhaFolga = p.amanhaFolga === true;
-  const missao /* 28/10: missão ativa e o plano de hoje já segue ela */ = meta?.missao && Math.abs(meta.meta - n.dailyGoal) < 1 ? meta.missao : null;
+  // 09/12: the mission strip shows whenever a mission is active (it is about PROFIT); the goal
+  // itself follows the mission only when the seller chose it (meta.origem === "missao")
+  const missao = meta?.missao ?? null;
+  const pelaMissao = !!missao && meta?.origem === "missao" && Math.abs((meta?.meta ?? 0) - n.dailyGoal) < 1;
+  const personalizada = meta?.origem === "personalizada";
   const pctMeta = n.dailyGoal > 0 ? Math.round((n.totalVendido / n.dailyGoal) * 100) : 0;
   // 25/10: cada hora diz quanto vender em R$ e em quantidade (ticket médio dele)
   const porHora = n.dailyGoal / Math.max(1, n.workHours);
@@ -92,10 +102,12 @@ export function FocoHero(p: Props) {
         </div>
       ) : (
         <>
-          <p className="orbis-mini mt-3.5">{estado === "encerrado" ? "Vendido hoje" : missao ? (missao.trabalha ? `Meta da missão · ${diaNome}` : `Folga na missão · ${diaNome}`) : `Meta de ${diaNome}`}</p>
+          <p className="orbis-mini mt-3.5">{estado === "encerrado" ? "Vendido hoje" : personalizada ? `Sua meta de hoje · ${diaNome}` : pelaMissao && missao ? `Meta da missão · ${diaNome}` : `Meta de ${diaNome}`}</p>
           <p className="orbis-num text-[34px] font-extrabold leading-none mt-1.5 tracking-[-1px]" style={estado === "encerrado" ? { color: "var(--orbis-ok)" } : undefined}>
             {v(estado === "antes" ? n.dailyGoal : n.totalVendido)}
           </p>
+          {estado === "antes" && p.onOrigem && <MetaOrigem m={meta} salvando={!!p.mudandoMeta} onAcao={p.onOrigem} />}
+          {estado === "antes" && !personalizada && <MetaPedeSugere m={meta} metaHoje={n.dailyGoal} />}
         </>
       )}
 
@@ -141,6 +153,11 @@ export function FocoHero(p: Props) {
             <Zap className="w-[18px] h-[18px]" fill="#fff" strokeWidth={0} /> {p.overnightOpen ? "CONTINUAR O DEFCON DE ONTEM" : "INICIAR DEFCON 4"}
           </button>
           {p.overnightOpen && <p className="mt-2.5 text-[11.5px] text-center leading-snug" style={{ color: "var(--orbis-fg-3)" }}>Seu DEFCON de <b className="text-foreground">ontem</b> ainda está aberto — o que vender conta pra ontem até você encerrar.</p>}
+          {!p.overnightOpen && p.onMetaHoje && (
+            <button type="button" onClick={p.onMetaHoje} className="block mx-auto mt-2.5 text-[12.5px] font-semibold underline underline-offset-4" style={{ color: "var(--orbis-fg-2)" }}>
+              Quer outra meta diária hoje?
+            </button>
+          )}
         </>
       )}
 

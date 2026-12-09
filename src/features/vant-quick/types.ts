@@ -70,5 +70,11 @@ export interface Atividade {
   abordagensDia: number;
   /** the VANT Quick sale value, null when not set */
   rapidaValor: number | null;
+  /** what the DEFCON is doing (09/12): a block running, its report on screen, the break before the
+      next block, a pause, or the final card of an ended DEFCON */
+  fase?: FaseQuick;
+  /** ms: when the break / pause ends (the block's own end is `fim`); null when it has no clock */
+  ate?: number | null;
 }
+export type FaseQuick = "bloco" | "relatorio" | "intervalo" | "pausa" | "encerrado";
 

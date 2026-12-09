@@ -1,15 +1,17 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Bell, Volume2, Shield, HelpCircle, Info, ChevronRight, Check, X, Ticket } from "lucide-react";
+import { ArrowLeft, Bell, Volume2, Vibrate, Shield, HelpCircle, Info, ChevronRight, Check, X, Ticket } from "lucide-react";
 import { Card, CardContent } from "@/shared/ui/card";
 import { Button } from "@/shared/ui/button";
 import { Switch } from "@/shared/ui/switch";
 import { useToast } from "@/shared/hooks/use-toast";
 import { celebrationSounds } from "@/shared/lib/celebration-sounds";
+import { avisarPreferencias, definirVibracao, vibracaoLigada } from "@/shared/lib/feedback-venda";
 import { useAuth } from "@/hooks/useAuth";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import TrocarSenhaCard from "@/components/settings/TrocarSenhaCard";
 import ConfirmarEmailCard from "@/components/settings/ConfirmarEmailCard";
+import { TEM_BILHETE } from "@/app/so-web";
 
 const STORAGE_KEYS = {
   sounds: "orbis_sounds_enabled",
@@ -46,8 +48,12 @@ export default function Settings() {
     setSoundsEnabled(value);
     localStorage.setItem(STORAGE_KEYS.sounds, String(value));
     celebrationSounds.setEnabled(value);
+    avisarPreferencias();
     if (value) celebrationSounds.playNotification();
   };
+
+  const [vibracao, setVibracao] = useState(vibracaoLigada);
+  const handleVibracaoToggle = (value: boolean) => { setVibracao(value); definirVibracao(value); };
 
   const handleNotificationsToggle = async (value: boolean) => {
     if (value) {
@@ -118,9 +124,22 @@ export default function Settings() {
             </div>
             <div className="flex-1">
               <p className="font-semibold">Sons</p>
-              <p className="text-xs text-muted-foreground">Efeitos sonoros de conquistas e alertas</p>
+              <p className="text-xs text-muted-foreground">Som da venda, do fim do bloco e das conquistas</p>
             </div>
             <Switch checked={soundsEnabled} onCheckedChange={handleSoundsToggle} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-4 flex items-center gap-4">
+            <div className="w-10 h-10 rounded-full bg-muted/40 flex items-center justify-center text-primary">
+              <Vibrate className="w-5 h-5" />
+            </div>
+            <div className="flex-1">
+              <p className="font-semibold">Vibração</p>
+              <p className="text-xs text-muted-foreground">Toque leve a cada venda e no fim do bloco</p>
+            </div>
+            <Switch checked={vibracao} onCheckedChange={handleVibracaoToggle} aria-label="Vibração" />
           </CardContent>
         </Card>
       </div>
@@ -182,7 +201,7 @@ export default function Settings() {
         <div className="space-y-3">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1">Admin</p>
 
-          <Card className="cursor-pointer hover:bg-muted/10 transition-colors" onClick={() => navigate("/bilhete")}>
+          {TEM_BILHETE && <Card className="cursor-pointer hover:bg-muted/10 transition-colors" onClick={() => navigate("/bilhete")}>
             <CardContent className="p-4 flex items-center gap-4">
               <div className="w-10 h-10 rounded-full bg-primary/15 flex items-center justify-center text-primary">
                 <Ticket className="w-5 h-5" />
@@ -193,7 +212,7 @@ export default function Settings() {
               </div>
               <ChevronRight className="w-4 h-4 text-muted-foreground" />
             </CardContent>
-          </Card>
+          </Card>}
         </div>
       )}
     </div>

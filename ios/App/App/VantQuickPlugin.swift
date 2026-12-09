@@ -21,6 +21,8 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "guardarCredencial", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "definirInterativo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "atividade", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "preferencias", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "vibrar", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "limpar", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "estado", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "filaOffline", returnType: CAPPluginReturnPromise)
@@ -112,7 +114,7 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func guardarCredencial(_ call: CAPPluginCall) {
         guard let token = call.getString("token"), token.hasPrefix("vq1_"), token.count == 68,
               let servidor = call.getString("servidor"), servidor.hasPrefix("https://") else { return call.reject("dados") }
-        guard QuickCofre.guardar(token) else { return call.reject("keychain") }
+        guard QuickKeychain.guardar(token) else { return call.reject("keychain") }
         QuickArmazem.servidor = servidor
         call.resolve()
     }
@@ -156,46 +158,97 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve()
     }
 
+    /// "Sons" and "Vibração" of Configurações, for what the native side plays by itself.
+    @objc func preferencias(_ call: CAPPluginCall) {
+        QuickArmazem.preferencias = .init(som: call.getBool("som") ?? true, vibracao: call.getBool("vibracao") ?? true)
+        call.resolve()
+    }
+
+    /// The sale's light tap and the block-end's stronger one (the web view has no vibration API).
+    /// Only with the app on screen: iOS plays no haptic for an app in the background. The phone's
+    /// own "System Haptics" switch still rules.
+    @objc func vibrar(_ call: CAPPluginCall) {
+        let bloco = call.getString("tipo") == "bloco"
+        DispatchQueue.main.async {
+            guard QuickArmazem.preferencias.vibracao, UIApplication.shared.applicationState == .active else { return }
+            if bloco { UINotificationFeedbackGenerator().notificationOccurred(.success) } else { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+        }
+        call.resolve()
+    }
+
+    /// The app's copy of the DEFCON, as the Live Activity and the block-end notification read it.
+    private static func vista(_ d: JSObject) -> QuickVista? {
+        guard let inicio = d["inicio"] as? Double, let fim = d["fim"] as? Double else { return nil }
+        return QuickVista(
+            sessao: d["sessao"] as? String, versao: nil, bloco: d["bloco"] as? Int ?? 1, totalBlocos: d["totalBlocos"] as? Int ?? 1,
+            blocoInicio: Date(timeIntervalSince1970: inicio / 1000), blocoFim: Date(timeIntervalSince1970: fim / 1000),
+            pausado: d["pausado"] as? Bool ?? false, faturamentoBloco: d["faturamentoBloco"] as? Double ?? 0, metaHora: d["metaHora"] as? Double ?? 0,
+            vendasBloco: d["vendasBloco"] as? Int ?? 0, faturamentoDia: d["faturamentoDia"] as? Double ?? 0, metaDia: d["metaDia"] as? Double ?? 0,
+            vendasDia: d["vendasDia"] as? Int ?? 0, abordagensDia: d["abordagensDia"] as? Int ?? 0, rapidaValor: d["rapidaValor"] as? Double,
+            fase: d["fase"] as? String, ate: (d["ate"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) })
+    }
+
     @objc func atividade(_ call: CAPPluginCall) {
+        let encerrar = call.getString("acao") == "encerrar"
+        let dados = call.getObject("dados")
+        let conta = dados?["conta"] as? String
+        let app = conta != nil && conta == QuickArmazem.conta ? dados.flatMap(VantQuickPlugin.vista) : nil
+        // the app's own figure of the running block, for the block-end notification (QuickEstado.faturamentoParaAviso)
+        if encerrar { QuickArmazem.blocoDoApp = nil }
+        else if let conta, let app { QuickArmazem.blocoDoApp = .init(conta: conta, sessao: app.sessao, bloco: app.bloco, faturamento: app.faturamentoBloco) }
         #if canImport(ActivityKit)
-        guard #available(iOS 16.2, *) else { return call.resolve() }
-        if call.getString("acao") == "encerrar" {
-            Task { await QuickFila.atividade.rodar { await GerenteAtividade.encerrar() }; call.resolve() }
+        if #available(iOS 16.2, *) {
+            if encerrar {
+                Task {
+                    await QuickFila.atividade.rodar {
+                        // DEFCON over: the day's result stays on the lock screen for a few minutes.
+                        // Sign-out, account change, no session: everything leaves at once.
+                        if let conta, let app, let viva = QuickAtividadeServidor.viva(conta) {
+                            var e = viva.content.state
+                            e.usar(QuickOrdem.comApp(e.vista, app, interativo: QuickArmazem.interativo))
+                            e.fase = QuickFase.encerrado.rawValue; e.ate = nil; e.pausado = true; e.aviso = nil
+                            await GerenteAtividade.encerrar(conta: conta, ultimo: e)
+                        } else {
+                            await GerenteAtividade.encerrar()
+                        }
+                    }
+                    call.resolve()
+                }
+                return
+            }
+            guard let conta, let app else { return call.resolve() }
+            let estado: QuickAtributos.ContentState = {
+                var e = QuickAtributos.ContentState(
+                    blocoInicio: app.blocoInicio, blocoFim: app.blocoFim, bloco: app.bloco, totalBlocos: app.totalBlocos,
+                    faturamentoBloco: app.faturamentoBloco, metaHora: app.metaHora, vendasBloco: app.vendasBloco, pausado: app.pausado,
+                    interativo: QuickArmazem.interativo)
+                e.usar(app)   // day numbers, quick sale value, session, phase and its clock
+                return e
+            }()
+            Task {
+                let interativo = QuickArmazem.interativo
+                // one read-modify-write at a time with the taps' answers (QuickFila)
+                await QuickFila.atividade.rodar {
+                    var e = estado
+                    // review 28/11: the app's copy may be older than a tap it has not seen yet. Interactive:
+                    // QuickOrdem keeps the server's numbers of the same session and block; the app moves
+                    // the timing, the block, the phase and the session. Not interactive: the app's copy, as always.
+                    if interativo, let atual = QuickAtividadeServidor.viva(conta)?.content.state {
+                        e.usar(QuickOrdem.comApp(atual.vista, estado.vista, interativo: true))
+                        if e.sessao == atual.sessao { e.botoes = atual.botoes }
+                    }
+                    await GerenteAtividade.atualizar(conta: conta, estado: e)
+                }
+                call.resolve()
+                // then the server's numbers, fresh (never the cached copy: it can be older than the app);
+                // answers that cross each other are ordered by QuickOrdem
+                if interativo { await VantQuickPlugin.puxarDoServidor() }
+            }
             return
         }
-        guard let d = call.getObject("dados"), let conta = d["conta"] as? String, conta == QuickArmazem.conta,
-              let inicio = d["inicio"] as? Double, let fim = d["fim"] as? Double else { return call.resolve() }
-        let estado = QuickAtributos.ContentState(
-            blocoInicio: Date(timeIntervalSince1970: inicio / 1000), blocoFim: Date(timeIntervalSince1970: fim / 1000),
-            bloco: d["bloco"] as? Int ?? 1, totalBlocos: d["totalBlocos"] as? Int ?? 1,
-            faturamentoBloco: d["faturamentoBloco"] as? Double ?? 0, metaHora: d["metaHora"] as? Double ?? 0,
-            vendasBloco: d["vendasBloco"] as? Int ?? 0, pausado: d["pausado"] as? Bool ?? false,
-            faturamentoDia: d["faturamentoDia"] as? Double ?? 0, metaDia: d["metaDia"] as? Double ?? 0,
-            vendasDia: d["vendasDia"] as? Int ?? 0, abordagensDia: d["abordagensDia"] as? Int ?? 0,
-            rapidaValor: d["rapidaValor"] as? Double, interativo: QuickArmazem.interativo,
-            sessao: d["sessao"] as? String)
-        Task {
-            let interativo = QuickArmazem.interativo
-            // one read-modify-write at a time with the taps' answers (QuickFila)
-            await QuickFila.atividade.rodar {
-                var e = estado
-                // review 28/11: the app's copy may be older than a tap it has not seen yet. Interactive:
-                // QuickOrdem keeps the server's numbers of the same session and block; the app moves
-                // the timing, the block and the session. Not interactive: the app's copy, as always.
-                if interativo, let atual = Activity<QuickAtributos>.activities.first(where: { $0.attributes.conta == conta })?.content.state {
-                    e.usar(QuickOrdem.comApp(atual.vista, estado.vista, interativo: true))
-                    if e.sessao == atual.sessao { e.botoes = atual.botoes }
-                }
-                await GerenteAtividade.atualizar(conta: conta, estado: e)
-            }
-            call.resolve()
-            // then the server's numbers, fresh (never the cached copy: it can be older than the app);
-            // answers that cross each other are ordered by QuickOrdem
-            if interativo { await VantQuickPlugin.puxarDoServidor() }
-        }
-        #else
-        call.resolve()
         #endif
+        // before iOS 16.2 there is no Live Activity; the block-end notification still works
+        Task { await QuickAviso.acertarEmOrdem(encerrar ? nil : app, doApp: true); call.resolve() }
     }
 
     /// Diagnosis for Minha Conta: is the App Group there, what the app wrote, what the widget last saw.
@@ -245,11 +298,20 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
 @available(iOS 16.2, *)
 enum GerenteAtividade {
     static func atualizar(conta: String, estado: QuickAtributos.ContentState) async {
+        // the block-end notification follows the same state (also with Live Activities turned off).
+        // Not awaited: the first time, iOS asks the permission, and the Live Activity must not wait for the answer.
+        let vista = estado.vista
+        Task { await QuickAviso.acertarEmOrdem(vista, doApp: true) }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        // stale 15 min after the block's end: the lock screen shows it as old, never as live
-        let conteudo = ActivityContent(state: estado, staleDate: estado.blocoFim.addingTimeInterval(15 * 60))
+        // 09/12: stale exactly when what is counting down ends (the block's hour, the break, the
+        // pause). iOS redraws the lock screen at that instant by itself, and the view then says
+        // "BLOCO N CONCLUÍDO" instead of staying on "DEFCON ATIVO" at 0:00 (it was blocoFim + 15 min,
+        // and the view did not look at it).
+        let conteudo = ActivityContent(state: estado, staleDate: QuickEstado.prazo(estado.vista, agora: Date()))
         let atuais = Activity<QuickAtributos>.activities
-        if let daConta = atuais.first(where: { $0.attributes.conta == conta }) {
+        // only one still on: an activity iOS already ended (8 h limit) or the last card of an ended
+        // DEFCON cannot be updated, a new one is started instead
+        if let daConta = QuickAtividadeServidor.viva(conta) {
             await daConta.update(conteudo)
             for outra in atuais where outra.id != daConta.id { await outra.end(nil, dismissalPolicy: .immediate) }
             return
@@ -258,8 +320,19 @@ enum GerenteAtividade {
         _ = try? Activity.request(attributes: QuickAtributos(conta: conta), content: conteudo, pushType: nil)
     }
 
-    static func encerrar() async {
-        for a in Activity<QuickAtributos>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+    /// `ultimo`: the DEFCON of `conta` is over. Its activity shows "DEFCON ENCERRADO" with the day's
+    /// result and leaves the lock screen by itself 10 minutes later; a card already ended stays as it
+    /// is. Without `ultimo` (sign-out, account change, no session) everything leaves at once.
+    static func encerrar(conta: String? = nil, ultimo: QuickAtributos.ContentState? = nil) async {
+        await QuickAviso.acertarEmOrdem(nil, doApp: true)
+        for a in Activity<QuickAtributos>.activities {
+            guard let ultimo, let conta, a.attributes.conta == conta else {
+                await a.end(nil, dismissalPolicy: .immediate)
+                continue
+            }
+            guard a.activityState == .active || a.activityState == .stale else { continue }
+            await a.end(ActivityContent(state: ultimo, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(10 * 60)))
+        }
     }
 }
 #endif

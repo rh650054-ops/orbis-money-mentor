@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, ScrollText } from "lucide-react";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 // Termos de Uso — URL fixa: /termos
 
@@ -92,10 +93,11 @@ export default function Termos() {
           <p>É proibido: fraudar rankings, competições ou extratos; usar a conta de terceiros; enviar conteúdo ilegal ou ofensivo na comunidade; tentar burlar a segurança do sistema; usar o serviço para atividades ilícitas. Violações podem levar à suspensão ou encerramento da conta, sem prejuízo das medidas legais.</p>
         </S>
 
-        <S t="6. Carteira X1 e funções financeiras">
+        {/* The iPhone app has no X1 or X1 wallet (App Store 2.5.19, 09/12/2026): its terms don't mention them. */}
+        <S t={ALVO_IOS ? "6. Funções financeiras" : "6. Carteira X1 e funções financeiras"}>
           <p>
-            Depósitos e saques da carteira X1 são processados pelo <strong>Mercado Pago</strong> e
-            seguem as regras exibidas no app. A conexão bancária (via Pluggy/Open Finance) e o envio
+            {!ALVO_IOS && <>Depósitos e saques da carteira X1 (somente na versão web) são processados pelo <strong>Mercado Pago</strong> e
+            seguem as regras exibidas no app. </>}A conexão bancária (via Pluggy/Open Finance) e o envio
             de extratos são opcionais e só ocorrem com a sua autorização. Os valores, metas e
             relatórios exibidos dependem dos dados que você registra — confira sempre suas
             informações.

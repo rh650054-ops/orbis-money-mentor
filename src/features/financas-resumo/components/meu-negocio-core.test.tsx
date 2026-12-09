@@ -26,8 +26,8 @@ const ver = (f: Partial<FinanceiroMes>) => render(
 describe("Meu negócio · compact (Rick, 29/11/2026 16:18)", () => {
   it("shows only: profit with its seal, revenue, costs, expenses, stock and one button (Raio-X look)", () => {
     ver({});
-    expect(screen.getByText("Lucro do mês")).toBeTruthy();
-    expect(screen.getByText("Calculado")).toBeTruthy();
+    expect(screen.getByText("Lucro apurado")).toBeTruthy();
+    expect(screen.getByText(/\(Calculado\)/)).toBeTruthy(); // discreet seal (05/12 refino)
     expect(sp(screen.getByText(/^R\$ 855$/).textContent)).toBe("R$ 855");
     expect(screen.getByText("FATURAMENTO")).toBeTruthy();
     expect(screen.getByRole("button", { name: /CUSTOS E DESPESAS/ })).toBeTruthy(); // one figure (17:27)
@@ -46,7 +46,7 @@ describe("Meu negócio · compact (Rick, 29/11/2026 16:18)", () => {
   it("an estimate is said as Estimado, ONE value on one line (never a range that takes the screen)", () => {
     ver({ status: "incompleto", resultados: { apurado: null, estimado: { valor: 5708.51, minimo: 5341.56, cmv_estimado: 344 },
       falta: [{ tipo: "vendas_sem_custo", valor: 1165, n: 0 }, { tipo: "gastos_para_conferir", valor: 366.95, n: 2 }], caixa } });
-    expect(screen.getByText("Estimado")).toBeTruthy();
+    expect(screen.getByText(/\(Estimado\)/)).toBeTruthy(); // discreet seal (05/12 refino)
     const v = screen.getByText(/^R\$ 5\.709$/);
     expect(v.className).toMatch(/whitespace-nowrap/);
     expect(screen.queryByText(/ a R\$ /)).toBeNull();
@@ -69,7 +69,7 @@ describe("Meu negócio · compact (Rick, 29/11/2026 16:18)", () => {
 
   it("no base to estimate: Incompleto and no number", () => {
     ver({ status: "sem_custos", cmv: 0, resultados: { apurado: null, estimado: { valor: null, minimo: null, cmv_estimado: null }, falta: [{ tipo: "vendas_sem_custo", valor: 1200, n: 0 }], caixa } });
-    expect(screen.getByText("Incompleto")).toBeTruthy();
+    expect(screen.getByText(/\(Incompleto\)/)).toBeTruthy(); // discreet seal (05/12 refino)
     expect(screen.getByText("—")).toBeTruthy();
   });
 

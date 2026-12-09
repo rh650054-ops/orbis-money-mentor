@@ -60,7 +60,7 @@ enum QuickServidor {
     /// Asks the server about a tap whose answer never arrived. "não existe" also CLOSES the id on
     /// the server, so the original request can never land later: the answer shown never changes.
     static func situacao(id: String) async -> Situacao {
-        guard let url = endereco(), let token = QuickCofre.ler(),
+        guard let url = endereco(), let token = QuickKeychain.ler(),
               let dados = try? JSONSerialization.data(withJSONObject: ["acao": "status", "id": id, "origem": "widget"]) else { return .desconhecida }
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
         req.httpMethod = "POST"
@@ -80,7 +80,7 @@ enum QuickServidor {
     }
 
     static func enviar(acao: String, id: String?, origem: String, opcao: String? = nil, valor: Double? = nil) async -> Resultado {
-        guard let url = endereco(), let token = QuickCofre.ler() else { return .recusada("credencial_invalida", nil) }
+        guard let url = endereco(), let token = QuickKeychain.ler() else { return .recusada("credencial_invalida", nil) }
         var corpo: [String: Any] = ["acao": acao, "origem": origem]
         if let id { corpo["id"] = id }
         if acao == "venda", let opcao, !opcao.isEmpty { corpo["opcao"] = opcao }
@@ -107,7 +107,7 @@ enum QuickServidor {
     /// 05/12 (build 46): a sale kept on the phone goes up with everything of the moment of the tap.
     enum Sincronia: Equatable { case sincronizada, revisao(String), inconclusiva }
     static func sincronizar(_ v: QuickArmazem.VendaGuardada) async -> (Sincronia, Painel?) {
-        guard let url = endereco(), let token = QuickCofre.ler() else { return (.inconclusiva, nil) }
+        guard let url = endereco(), let token = QuickKeychain.ler() else { return (.inconclusiva, nil) }
         var corpo: [String: Any] = ["acao": "sincronizar", "id": v.id, "origem": v.origem, "quando": v.quando, "valor": v.valor]
         if let x = v.opcao { corpo["opcao"] = x }
         if let x = v.metodo { corpo["metodo"] = x }
@@ -142,6 +142,7 @@ enum QuickServidor {
         switch motivo {
         case "sem_defcon": return "Comece o DEFCON para registrar"
         case "bloco_parado": return "Bloco em pausa — não registrada"
+        case "bloco_concluido": return "Bloco concluído — abra a VANT"
         case "sem_valor": return "Faça a 1ª venda no DEFCON"
         case "rapido_demais": return "Toque de novo"
         case "limite_do_dia": return "Limite do dia atingido"
@@ -188,6 +189,10 @@ struct QuickVista: Equatable {
     var vendasDia: Int
     var abordagensDia: Int
     var rapidaValor: Double?
+    /// what the DEFCON is doing, as the app says it (QuickFase); nil = a state written before 09/12
+    var fase: String? = nil
+    /// when the break / the pause ends (the block's own end is blocoFim); nil = no clock
+    var ate: Date? = nil
 }
 
 enum QuickOrdem {
@@ -212,6 +217,9 @@ enum QuickOrdem {
         v.vendasDia = p.vendas ?? v.vendasDia
         v.abordagensDia = p.abordagens ?? v.abordagensDia
         v.rapidaValor = p.rapida?.valor ?? v.rapidaValor
+        // the phase (report, break, pause) is the app's and belongs to ITS block: when the server is
+        // already on a later block (the DEFCON moved on another phone), it no longer applies
+        if let b = p.bloco, b > atual.bloco { v.fase = nil; v.ate = nil }
         if let b = p.bloco { v.bloco = b }
         if let t = p.totalBlocos { v.totalBlocos = t }
         if let i = data(p.blocoInicio), let f = data(p.blocoFim) { v.blocoInicio = i; v.blocoFim = f }
@@ -237,6 +245,8 @@ enum QuickOrdem {
             v.blocoInicio = app.blocoInicio
             v.blocoFim = app.blocoFim
             v.pausado = app.pausado
+            v.fase = app.fase
+            v.ate = app.ate
             v.totalBlocos = max(a.totalBlocos, app.totalBlocos)   // "+1h" adds a block to the plan
             return v
         }
@@ -265,6 +275,142 @@ enum QuickOrdem {
 }
 
 
+// MARK: - What the DEFCON is doing right now (09/12/2026)
+//
+// The bug: at 0:00 the lock screen kept "DEFCON ATIVO". Nothing redrew the Live Activity when the
+// block's hour ended: the app (the only one that moves the DEFCON) is suspended with the phone
+// locked, the state's stale date was 15 min AFTER the block's end, and the view never looked at it.
+// Now the state carries the DEFCON phase, the stale date IS the end of whatever is counting down,
+// and the view asks QuickEstado what to draw. iOS redraws the Live Activity by itself at the stale
+// date (no background execution, no push): that redraw is what flips the header at 0:00.
+// Decided here, without ActivityKit, so it runs as plain tests.
+
+/// The DEFCON phase as the app reports it.
+enum QuickFase: String {
+    case bloco        // a block's hour running
+    case relatorio    // the hour ended, its report is on the app's screen
+    case intervalo    // the break before the next block
+    case pausa        // the seller paused the DEFCON
+    case encerrado    // the DEFCON is over (the last card before the Live Activity leaves)
+}
+
+/// What the lock screen, the Dynamic Island and the notification say at a given moment.
+struct QuickMomento: Equatable {
+    enum Tela: String { case ativo, concluido, intervalo, proximo, pausa, encerrado }
+    var tela: Tela
+    /// the header ("DEFCON ATIVO", "BLOCO 3 CONCLUÍDO"...)
+    var titulo: String
+    /// the label over the clock
+    var rotulo: String
+    /// what is counting down; nil = no clock running
+    var relogio: Date?
+    /// drawn in place of the clock when nothing counts down
+    var semRelogio: String
+    /// what to do next; when set, it takes the place of the sale and approach buttons
+    var dica: String?
+    /// the buttons can register now (false: dimmed, the server would refuse)
+    var vende: Bool
+}
+
+enum QuickEstado {
+    /// The phase in force. A state from before 09/12 has none: paused or running, as it always was.
+    static func fase(_ v: QuickVista) -> QuickFase {
+        guard let f = v.fase.flatMap(QuickFase.init(rawValue:)) else { return v.pausado ? .pausa : .bloco }
+        // the app said "running" but the server's block is stopped (paused on another phone)
+        if f == .bloco && v.pausado { return .pausa }
+        return f
+    }
+
+    /// `venceu`: iOS says the state passed its stale date (the same instant as `prazo`). It is
+    /// checked together with the clock, so a redraw a moment early or late draws the same thing.
+    static func momento(_ v: QuickVista, agora: Date, venceu: Bool = false) -> QuickMomento {
+        let ultimo = v.bloco >= v.totalBlocos
+        let abrir = ultimo ? "Abra a VANT pra fechar o dia" : "Abra a VANT pra seguir pro bloco \(v.bloco + 1)"
+        let concluido = QuickMomento(tela: .concluido, titulo: "BLOCO \(v.bloco) CONCLUÍDO", rotulo: "Tempo restante", relogio: nil,
+                                     semRelogio: "0:00", dica: abrir, vende: false)
+        switch fase(v) {
+        case .bloco:
+            if venceu || agora >= v.blocoFim { return concluido }
+            return QuickMomento(tela: .ativo, titulo: "DEFCON ATIVO", rotulo: "Tempo restante", relogio: v.blocoFim, semRelogio: "0:00", dica: nil, vende: true)
+        case .relatorio:
+            return concluido
+        case .intervalo:
+            if let ate = v.ate, !venceu, agora < ate {
+                return QuickMomento(tela: .intervalo, titulo: "INTERVALO", rotulo: ultimo ? "Intervalo" : "Bloco \(v.bloco + 1) em",
+                                    relogio: ate, semRelogio: "0:00", dica: nil, vende: false)
+            }
+            return QuickMomento(tela: .proximo, titulo: ultimo ? "INTERVALO ENCERRADO" : "PRÓXIMO: BLOCO \(v.bloco + 1)", rotulo: "Intervalo",
+                                relogio: nil, semRelogio: "0:00", dica: ultimo ? abrir : "Abra a VANT pra começar o bloco \(v.bloco + 1)", vende: false)
+        case .pausa:
+            if let ate = v.ate, !venceu, agora < ate {
+                return QuickMomento(tela: .pausa, titulo: "DEFCON EM PAUSA", rotulo: "Volta em", relogio: ate, semRelogio: "Pausa", dica: nil, vende: false)
+            }
+            // a pause with no clock (or a state from before 09/12): exactly what the lock screen drew before
+            return QuickMomento(tela: .pausa, titulo: "DEFCON EM PAUSA", rotulo: "Tempo restante", relogio: nil, semRelogio: "Pausa", dica: nil, vende: false)
+        case .encerrado:
+            return QuickMomento(tela: .encerrado, titulo: "DEFCON ENCERRADO", rotulo: "DEFCON", relogio: nil, semRelogio: "Fim",
+                                dica: "Dia fechado. O resultado está na VANT.", vende: false)
+        }
+    }
+
+    /// When the lock screen has to redraw by itself: the end of what is counting down (the Live
+    /// Activity's stale date). nil = nothing counts down, it stays as drawn until the next update.
+    static func prazo(_ v: QuickVista, agora: Date) -> Date? {
+        momento(v, agora: agora).relogio
+    }
+
+    /// The block's money for the notification: the most recent the phone has (verified 09/12 for
+    /// the consolidated version, which also carries the offline queue of build 46).
+    ///  - `v`: what the Live Activity shows. For an account with the buttons it is the SERVER's figure;
+    ///  - `app`: the app's own last figure for the SAME session and block. Larger when a sale was made
+    ///    in the app without a connection (not on the server yet). Smaller when the app has not seen a
+    ///    lock screen sale: the larger of the two is the newer one;
+    ///  - `guardadas`: quick sales tapped without a connection and still kept on the phone, of that
+    ///    session and block. They are in neither figure; once synced they leave the queue and arrive
+    ///    in the server's figure, so they are never counted twice. A sale waiting for review is not counted.
+    static func faturamentoParaAviso(_ v: QuickVista, conta: String?, app: QuickArmazem.BlocoDoApp?,
+                                     guardadas: [QuickArmazem.VendaGuardada]) -> (total: Double, noAparelho: Double) {
+        let mesmaSessao = { (s: String?) in s == nil || v.sessao == nil || s == v.sessao }
+        var base = v.faturamentoBloco
+        if let app, app.conta == conta, app.bloco == v.bloco, mesmaSessao(app.sessao) { base = max(base, app.faturamento) }
+        let noAparelho = guardadas.filter { $0.conta == conta && $0.estado == "guardada" && $0.bloco == v.bloco && mesmaSessao($0.sessao) }
+            .reduce(0) { $0 + $1.valor }
+        return (base + noAparelho, noAparelho)
+    }
+
+    /// The local notification of the block's end, scheduled while the block runs: it fires with the
+    /// phone locked and without internet. nil = nothing to announce (paused, break, over, or the
+    /// hour already ended). `faturamento` / `noAparelho` come from faturamentoParaAviso; without
+    /// them the money is the Live Activity's. Every sale reschedules it, so it is the block's money
+    /// at the last update before the end.
+    struct Aviso: Equatable { let quando: Date; let titulo: String; let corpo: String }
+    static func avisoFimDoBloco(_ v: QuickVista, agora: Date, faturamento: Double? = nil, noAparelho: Double = 0) -> Aviso? {
+        guard fase(v) == .bloco, v.blocoFim.timeIntervalSince(agora) > 1 else { return nil }
+        let feito = faturamento ?? v.faturamentoBloco
+        var resultado = "\(reais(feito)) no bloco"
+        if noAparelho > 0.004 { resultado += " (\(reais(noAparelho)) ainda no aparelho)" }
+        if v.metaHora > 0 {
+            resultado += feito + 0.004 >= v.metaHora ? " — meta de \(reais(v.metaHora)) batida." : " — faltaram \(reais(v.metaHora - feito)) pra meta."
+        } else {
+            resultado += "."
+        }
+        let seguinte = v.bloco >= v.totalBlocos ? "Abra a VANT pra fechar o dia." : "Abra a VANT pra seguir pro bloco \(v.bloco + 1)."
+        return Aviso(quando: v.blocoFim, titulo: "Bloco \(v.bloco) concluído", corpo: "\(resultado) \(seguinte)")
+    }
+
+    /// R$ 1.234,50, written by hand: the same text on every phone and in the tests (no locale).
+    static func reais(_ v: Double) -> String {
+        let centavos = Int64((abs(v) * 100).rounded())
+        var inteiro = String(centavos / 100)
+        var grupos: [String] = []
+        while inteiro.count > 3 { grupos.insert(String(inteiro.suffix(3)), at: 0); inteiro = String(inteiro.dropLast(3)) }
+        grupos.insert(inteiro, at: 0)
+        let resto = centavos % 100
+        return (v < 0 && centavos > 0 ? "-" : "") + "R$ " + grupos.joined(separator: ".") + "," + (resto < 10 ? "0" : "") + String(resto)
+    }
+}
+
+
 // MARK: - Serial updates and batched pulls (review of 28/11/2026)
 
 /// Runs async operations strictly one after the other, in the order they were asked for. The Live
@@ -272,6 +418,8 @@ enum QuickOrdem {
 /// one could read the state, the other write a newer one, and the first write back over it.
 actor QuickFila {
     static let atividade = QuickFila()
+    /// the block-end notification (09/12): scheduled, moved and cancelled in the order asked
+    static let aviso = QuickFila()
     private var cauda: Task<Void, Never>? = nil
     func rodar(_ op: @escaping @Sendable () async -> Void) async {
         let anterior = cauda

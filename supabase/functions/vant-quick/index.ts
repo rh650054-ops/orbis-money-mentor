@@ -77,10 +77,17 @@ async function sincronizar(token: string, id: string, origem: string, c: Record<
   const quando = num(c.quando);
   const valor = num(c.valor);
   if (quando === null || valor === null) return json({ ok: false, motivo: "revisao_horario" }, 409);
+  // 09/12: the phone keeps the block NUMBER the panel showed it ("bloco" = current_block_index + 1,
+  // counted from 1) and sends it back as it is; the SQL takes the block INDEX (from 0). Passed through
+  // unchanged, a sale kept in block 3 was written in block 4, and one of the last block pointed to a
+  // block that does not exist. Converted here, so the builds already installed are fixed too.
+  // Not a whole number from 1 up: no block is sent and the SQL uses the session's current one.
+  const numero = num(c.bloco);
+  const indice = numero !== null && Number.isInteger(numero) && numero >= 1 ? numero - 1 : null;
   const args: Record<string, unknown> = {
     p_token: token, p_id: id, p_origem: origem, p_quando: new Date(quando).toISOString(), p_valor: valor,
     p_metodo: texto(c.metodo, /^(pix|dinheiro|cartao)$/), p_produto: texto(c.produto, UUID),
-    p_qtd: num(c.qtd), p_sessao: texto(c.sessao, UUID), p_bloco: num(c.bloco), p_opcao: texto(c.opcao, OPCAO),
+    p_qtd: num(c.qtd), p_sessao: texto(c.sessao, UUID), p_bloco: indice, p_opcao: texto(c.opcao, OPCAO),
   };
   const { data, error } = await deps.db.rpc("vant_quick_sincronizar", args);
   if (error) {

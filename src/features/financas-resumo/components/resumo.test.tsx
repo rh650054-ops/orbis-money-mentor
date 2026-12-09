@@ -89,7 +89,7 @@ describe("Fôlego and Fluxo de caixa", () => {
   it("fôlego shows the days and the existing methodology", () => {
     render(<FolegoFinanceiro h={casa()} onPlanejar={vi.fn()} />);
     expect(screen.getByText("20 dias")).toBeTruthy();
-    fireEvent.click(screen.getByText("Como calculamos?"));
+    fireEvent.click(screen.getByRole("button", { name: /Fôlego financeiro/ })); // 05/12 refino: explanation on a tap
     expect(screen.getByText(/R\$ 1.500 no mês ÷ 30/)).toBeTruthy();
   });
   it("fôlego without fixed bills sends to Planejar", () => {

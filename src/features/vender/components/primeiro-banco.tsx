@@ -2,10 +2,11 @@
 import { Landmark, Loader2, Banknote, ReceiptText } from "lucide-react";
 import { SeloVerificado } from "@/components/ranking/AvatarRanking";
 import { COR } from "@/shared/components/vant-ui";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 const VANTAGENS = [
   { icone: <Banknote className="w-[18px] h-[18px]" style={{ color: COR.ok }} />, titulo: "Pix conferido sozinho", texto: "você vê o que caiu enquanto vende" },
-  { icone: <SeloVerificado size={18} />, titulo: "Selo no ranking e no X1", texto: "ninguém duvida do seu número" },
+  { icone: <SeloVerificado size={18} />, titulo: ALVO_IOS ? "Selo no ranking" : "Selo no ranking e no X1", texto: "ninguém duvida do seu número" },
   { icone: <ReceiptText className="w-[18px] h-[18px]" style={{ color: COR.ouro }} />, titulo: "Comprovante de renda", texto: "PDF com o que caiu, mês a mês" },
 ];
 

@@ -16,8 +16,7 @@ import { ConviteCadastro } from "@/features/produtos";
 import { travaPro, useAcessoQuery } from "@/shared/api/acesso";
 import { emitMissionEvent } from "@/shared/lib/missionEvents";
 import { DayStartPopup } from "@/components/DayStartPopup";
-import { WeeklyChallengeDashboardCard } from "@/components/competitions/WeeklyChallenge";
-import { isWeeklyTicketPending, WEEKLY_TICKET_DONE_EVENT } from "@/shared/lib/weeklyChallenge";
+import { TEM_X1, WeeklyChallengeDashboardCard, isWeeklyTicketPending, WEEKLY_TICKET_DONE_EVENT } from "@/app/so-web";
 import { useMonthlyGoalRequired } from "@/hooks/useMonthlyGoalRequired";
 // Vant 2.0 (set/2026): blocos do dashboard novo + onboarding
 import RankingCard from "@/components/RankingCard";
@@ -32,6 +31,7 @@ import { avisar } from "@/shared/lib/avisar";
 import { useMissaoResumo } from "@/features/objetivo-lucro";
 import { financeiroDashboard, useFinanceiroMes } from "@/features/financas-resumo";
 import { ChamaTopo, ConstanciaPainel, FimDoDia, fimDoDiaPendente, limparFimDoDia, useCelebrarConstancia, useConstanciaQuery } from "@/features/constancia";
+import { garantirPlanoDoDia } from "@/shared/lib/plano-do-dia";
 
 const REWARD_TIERS = [
   { name: "Semente", emoji: "🌱", threshold: 10_000, accent: "140 70% 45%", rarity: "Comum" },
@@ -233,7 +233,9 @@ export default function Index() {
       supabase.from("daily_sales").select("*").eq("user_id", user.id).gte("date", dateStart).lte("date", dateEnd).order("date", { ascending: false }).limit(30),
       supabase.from("challenge_blocks").select("sales_count,created_at").eq("user_id", user.id).gte("created_at", today),
       supabase.from("personal_expenses").select("amount,date").eq("user_id", user.id).gte("date", dateStart).lte("date", dateEnd),
-      supabase.from("daily_goal_plans").select("daily_goal").eq("user_id", user.id).eq("date", today).maybeSingle(),
+      // 09/12 (P0 metas): the same plan the DEFCON, Quick and widgets use — created/aligned from the
+      // day's goal (metas_dia) when it is missing, so the Dashboard never falls back to month ÷ 26
+      garantirPlanoDoDia(user.id, today).then((p) => ({ data: p ? { daily_goal: p.daily_goal } : null })).catch(() => ({ data: null })),
       // Dias trabalhados: CONTADOS NO BANCO (1 linha por dia).
       // Antes isso baixava todas as vendas do DEFCON de 60 dias e contava no celular —
       // e a API corta em 1.000 linhas, então quem MAIS vende perdia os dias mais recentes
@@ -596,7 +598,7 @@ export default function Index() {
       {/* Financeiro: "Ver detalhes" abre a tela de Finanças (05/12, Rick). O gerenciador de custos
           continua no DEFCON, onde os custos do dia são lançados. */}
       <Bloco titulo="Financeiro" acao="Ver detalhes" onAcao={() => navigate("/finances")}>
-        <FinanceiroFlat lucro={financeiro.lucro} custos={financeiro.custos} falta={financeiro.falta} />
+        <FinanceiroFlat lucro={financeiro.lucro} custos={financeiro.custos} falta={financeiro.falta} tipo={financeiro.tipo} />
       </Bloco>
 
 
@@ -611,7 +613,8 @@ export default function Index() {
           O RankingCard já desenha o próprio título "Ranking" — não pode ter outro
           por fora (aparecia duas vezes). */}
       <RankingCard userId={user.id} onClick={() => navigate('/ranking')} />
-      <CompeticaoRow onClick={() => navigate('/competitions')} />
+      {/* Competições: web/Android only (not part of the iPhone app, app/so-web) */}
+      {TEM_X1 && <CompeticaoRow onClick={() => navigate('/competitions')} />}
 
 
 

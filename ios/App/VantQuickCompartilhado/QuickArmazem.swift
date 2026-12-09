@@ -27,8 +27,10 @@ enum QuickArmazem {
         static let conta = "conta", painel = "painel", config = "config"
         static let pendentes = "pendentes", ultima = "ultima", leitura = "leitura"
         static let servidor = "servidor", interativo = "interativo", painelServidor = "painel-servidor", duvida = "duvida"
-        static let mes = "mes"
-        static let todas = [conta, painel, config, pendentes, ultima, leitura, servidor, interativo, painelServidor, duvida, mes]
+        static let mes = "mes", blocoDoApp = "bloco-do-app"
+        static let todas = [conta, painel, config, pendentes, ultima, leitura, servidor, interativo, painelServidor, duvida, mes, blocoDoApp]
+        /// not in `todas`: the phone owner's taste, not account data (sign-out keeps it)
+        static let preferencias = "preferencias"
     }
 
     /// One tap on the widget. It carries no amount: the app uses its own configuration.
@@ -206,6 +208,21 @@ enum QuickArmazem {
         let daConta = todos.filter { $0.nome.conta == conta }.sorted { $0.nome > $1.nome }
         for velho in daConta.dropFirst(manter) { try? FileManager.default.removeItem(at: velho.url) }
     }
+    /// "Sons" and "Vibração" of the app's Configurações (09/12), for what the native side plays by
+    /// itself: the sale sound of a lock screen tap and the sound of the block-end notification.
+    struct Preferencias: Codable, Equatable { var som = true; var vibracao = true }
+    static var preferencias: Preferencias {
+        get { ler(Preferencias.self, Chave.preferencias) ?? Preferencias() }
+        set { gravar(newValue, Chave.preferencias) }
+    }
+
+    /// The running block's money as the APP last reported it (09/12), kept for the block-end
+    /// notification. For an account with the buttons the Live Activity shows the server's figure,
+    /// and a sale made in the app without a connection is not there yet: the app's figure has it.
+    /// Account data: wiped on sign-out (in `Chave.todas`).
+    struct BlocoDoApp: Codable, Equatable { let conta: String; let sessao: String?; let bloco: Int; let faturamento: Double }
+    static var blocoDoApp: BlocoDoApp? { get { ler(BlocoDoApp.self, Chave.blocoDoApp) } set { gravar(newValue, Chave.blocoDoApp) } }
+
     /// The last tap whose answer never arrived: asked about later (QuickAcao.resolverDuvida).
     struct Duvida: Codable { let id: String; let tipo: String; let conta: String; let quando: Double }
     static var duvida: Duvida? { get { ler(Duvida.self, Chave.duvida) } set { gravar(newValue, Chave.duvida) } }
@@ -272,7 +289,7 @@ enum QuickArmazem {
     static func limpar() {
         for c in Chave.todas { gravar(Optional<Texto>.none, c) }
         apagarPainelServidor()
-        QuickCofre.apagar()
+        QuickKeychain.apagar()
         let antigo = UserDefaults(suiteName: grupo)
         for c in ["quick.conta", "quick.painel", "quick.config", "quick.pendentes", "quick.ultima"] { antigo?.removeObject(forKey: c) }
     }

@@ -130,7 +130,21 @@ describe("vant-quick", () => {
       expect(r.status).toBe(200);
       expect(db.chamadas).toEqual([{ n: "vant_quick_sincronizar", a: {
         p_token: TK, p_id: ID, p_origem: "atividade", p_quando: "2026-12-05T11:30:00.000Z", p_valor: 20,
-        p_metodo: "pix", p_produto: PRODUTO, p_qtd: 1, p_sessao: SESS, p_bloco: 2, p_opcao: `p:${PRODUTO}:1` } }]);
+        p_metodo: "pix", p_produto: PRODUTO, p_qtd: 1, p_sessao: SESS, p_bloco: 1, p_opcao: `p:${PRODUTO}:1` } }]);
+    });
+
+    // 09/12: the phone sends the block NUMBER of the panel (from 1); the SQL writes by block INDEX (from 0).
+    // Before, a sale kept in block 2 was written in block 3.
+    it("the panel's block number becomes the SQL's block index (block 1 is index 0); never the next block", async () => {
+      const indice = async (bloco: unknown) => {
+        const db = banco({ ok: true, aplicado: true });
+        await tratar(pedir({ ...guardada, bloco }), { db });
+        return (db.chamadas[0]!.a as { p_bloco: unknown }).p_bloco;
+      };
+      expect(await indice(1)).toBe(0);
+      expect(await indice(8)).toBe(7);
+      // nothing usable from the phone: no block goes, the SQL uses the session's current one
+      for (const ruim of [0, -1, 2.5, "3", null, undefined]) expect(await indice(ruim)).toBeNull();
     });
 
     it("the same tap sent twice is answered ok both times (the SQL applies the id once)", async () => {

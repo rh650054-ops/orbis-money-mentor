@@ -54,6 +54,20 @@ export function useCriarDesafioMutation() {
   });
 }
 
+/** 09/12 (Rick): "Cancelar missão" deactivates the mission (status cancelado), never deletes it.
+ *  Sales, costs, revenue, rankings and prizes are untouched; the day's goal goes back to the
+ *  planning (or today's custom goal) and today's plan follows it on the server. */
+export function useCancelarDesafioMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await rpc("objetivo_lucro_cancelar", { p_id: id });
+      if (error) throw error;
+    },
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: objetivoLucroKeys.all }), qc.invalidateQueries({ queryKey: ["meta-do-dia"] })]),
+  });
+}
+
 export function useExcluirDesafioMutation() {
   const qc = useQueryClient();
   return useMutation({
