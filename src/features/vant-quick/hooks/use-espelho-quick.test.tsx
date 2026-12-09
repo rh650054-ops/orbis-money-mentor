@@ -8,7 +8,7 @@ vi.mock("../api/ponte", () => ({
   quick: {
     salvarPainel: async (p: unknown) => { chamadas.push({ nome: "painel", arg: p }); },
     atualizarAtividade: async (a: unknown) => { chamadas.push({ nome: "atividade", arg: a }); },
-    encerrarAtividade: async () => { chamadas.push({ nome: "encerrar" }); },
+    encerrarAtividade: async (final?: unknown) => { chamadas.push({ nome: "encerrar", arg: final }); },
   },
 }));
 
@@ -71,6 +71,25 @@ describe("VANT Quick mirror of the DEFCON", () => {
     expect(so("encerrar")).toEqual([]);
     rerender({ ...base, phase: "finished" });
     expect(so("encerrar")).toHaveLength(1);
+    // the day's result goes along: the lock screen shows "DEFCON ENCERRADO" before leaving
+    expect(so("encerrar")[0]!.arg).toMatchObject({ fase: "encerrado", faturamentoDia: 120, metaDia: 300 });
+  });
+
+  it("each DEFCON phase reaches the lock screen by name, with the clock of the break / pause (09/12)", async () => {
+    const ate = new Date("2026-11-28T12:07:00Z");
+    const { rerender } = renderHook((d: DefconParaEspelho) => useEspelhoQuick(CONTA, d), { initialProps: base });
+    const ultima = () => so("atividade").at(-1)!.arg;
+    expect(ultima()).toMatchObject({ fase: "bloco", ate: null, pausado: false });
+    rerender({ ...base, phase: "block_report" });
+    expect(ultima()).toMatchObject({ fase: "relatorio", ate: null, pausado: true });
+    rerender({ ...base, phase: "break", breakEndsAt: ate });
+    expect(ultima()).toMatchObject({ fase: "intervalo", ate: ate.getTime(), pausado: true });
+    rerender({ ...base, phase: "lunch_pause", lunchEndsAt: ate });
+    expect(ultima()).toMatchObject({ fase: "pausa", ate: ate.getTime() });
+    rerender({ ...base, phase: "lunch_pause", lunchEndsAt: null });
+    expect(ultima()).toMatchObject({ fase: "pausa", ate: null });
+    rerender({ ...base, phase: "idle" });
+    expect(so("encerrar").at(-1)!.arg).toBeUndefined(); // no session: the activity just leaves
   });
 
   it("practice run / no account: nothing at all", async () => {

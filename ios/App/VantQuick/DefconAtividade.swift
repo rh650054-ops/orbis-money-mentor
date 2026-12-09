@@ -5,10 +5,13 @@ import WidgetKit
 /// The DEFCON Live Activity: the current block's countdown, its revenue against the goal per hour,
 /// its sales, on the lock screen and in the Dynamic Island. Started, updated and ended by the app
 /// with the real DEFCON session; the countdown runs by itself (no update needed every second).
+/// 09/12: what it says (active, block concluded, break, next block, pause, over) comes from
+/// QuickEstado.momento. `ctx.isStale` is iOS telling that the countdown reached its end: the state's
+/// stale date is that instant, and iOS redraws these views there without the app running.
 struct DefconAtividade: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: QuickAtributos.self) { ctx in
-            TelaBloqueada(s: ctx.state)
+            TelaBloqueada(s: ctx.state, venceu: ctx.isStale)
                 .activityBackgroundTint(Color.black)
                 .activitySystemActionForegroundColor(Estilo.ouro)
         } dynamicIsland: { ctx in
@@ -20,13 +23,13 @@ struct DefconAtividade: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Cronometro(s: ctx.state, tamanho: 22).frame(maxWidth: 90, alignment: .trailing)
+                    Cronometro(s: ctx.state, venceu: ctx.isStale, tamanho: 22).frame(maxWidth: 90, alignment: .trailing)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 6) {
                         BarraOuro(valor: progresso(ctx.state), altura: 6)
                         HStack {
-                            Text("meta/hora \(Estilo.reaisCurto(ctx.state.metaHora))")
+                            LinhaDaIlha(s: ctx.state, venceu: ctx.isStale)
                             Spacer()
                             Text("\(ctx.state.vendasBloco) \(ctx.state.vendasBloco == 1 ? "venda" : "vendas")")
                         }
@@ -36,9 +39,9 @@ struct DefconAtividade: Widget {
             } compactLeading: {
                 Text(Estilo.reaisCurto(ctx.state.faturamentoBloco)).font(.system(size: 13, weight: .black)).foregroundStyle(Estilo.ouro)
             } compactTrailing: {
-                Cronometro(s: ctx.state, tamanho: 13).frame(maxWidth: 48)
+                Cronometro(s: ctx.state, venceu: ctx.isStale, tamanho: 13).frame(maxWidth: 48)
             } minimal: {
-                Cronometro(s: ctx.state, tamanho: 11)
+                Cronometro(s: ctx.state, venceu: ctx.isStale, tamanho: 11)
             }
             .keylineTint(Estilo.ouro)
         }
@@ -49,17 +52,38 @@ private func progresso(_ s: QuickAtributos.ContentState) -> Double {
     s.metaHora > 0 ? min(1, s.faturamentoBloco / s.metaHora) : 0
 }
 
-/// The block countdown; "Pausa" during a break.
+private func momento(_ s: QuickAtributos.ContentState, _ venceu: Bool) -> QuickMomento {
+    QuickEstado.momento(s.vista, agora: Date(), venceu: venceu)
+}
+
+/// What is counting down (the block's hour, the break before the next block, a timed pause); when
+/// nothing is, a fixed text: "0:00" once the block is concluded, "Pausa", "Fim".
 struct Cronometro: View {
     let s: QuickAtributos.ContentState
+    var venceu = false
     let tamanho: CGFloat
     var body: some View {
-        if s.pausado {
-            Text("Pausa").font(.system(size: tamanho, weight: .black)).foregroundStyle(Estilo.apagado)
-        } else {
-            Text(timerInterval: s.blocoInicio...max(s.blocoInicio, s.blocoFim), countsDown: true)
+        let m = momento(s, venceu)
+        if let fim = m.relogio {
+            Text(timerInterval: min(s.blocoInicio, fim)...fim, countsDown: true)
                 .font(.system(size: tamanho, weight: .black, design: .rounded)).monospacedDigit()
                 .foregroundStyle(Estilo.texto).multilineTextAlignment(.trailing)
+        } else {
+            Text(m.semRelogio).font(.system(size: tamanho, weight: .black, design: .rounded)).foregroundStyle(Estilo.apagado)
+        }
+    }
+}
+
+/// Dynamic Island, expanded: the goal per hour while the block runs; otherwise what is going on.
+private struct LinhaDaIlha: View {
+    let s: QuickAtributos.ContentState
+    let venceu: Bool
+    var body: some View {
+        let m = momento(s, venceu)
+        if m.tela == .ativo {
+            Text("meta/hora \(Estilo.reaisCurto(s.metaHora))")
+        } else {
+            Text(m.titulo).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(m.tela == .concluido ? Estilo.verde : Estilo.apagado)
         }
     }
 }
@@ -71,6 +95,15 @@ struct Cronometro: View {
 /// one line. The last operation shows in the header for a moment, never as a fixed line.
 struct TelaBloqueada: View {
     let s: QuickAtributos.ContentState
+    var venceu = false
+    private var m: QuickMomento { momento(s, venceu) }
+    private var corDoTitulo: Color {
+        switch m.tela {
+        case .ativo: return Estilo.ouro
+        case .concluido: return Estilo.verde
+        default: return Estilo.apagado
+        }
+    }
     private var progressoDia: Double { s.metaDia > 0 ? min(1, s.faturamentoDia / s.metaDia) : 0 }
     private var conversao: String { s.abordagensDia > 0 ? Estilo.porcento(Double(s.vendasDia) / Double(s.abordagensDia)) : "—" }
     private static let tinta = Color(red: 26 / 255, green: 18 / 255, blue: 0)
@@ -90,8 +123,8 @@ struct TelaBloqueada: View {
                         .font(.system(size: 10.5, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                         .foregroundStyle(s.avisoOk ? Estilo.verde : Estilo.coral)
                 } else {
-                    Text(s.pausado ? "DEFCON EM PAUSA" : "DEFCON ATIVO").font(.system(size: 10.5, weight: .bold))
-                        .foregroundStyle(s.pausado ? Estilo.apagado : Estilo.ouro)
+                    Text(m.titulo).font(.system(size: 10.5, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                        .foregroundStyle(corDoTitulo)
                 }
             }
             HStack(alignment: .lastTextBaseline) {
@@ -102,8 +135,8 @@ struct TelaBloqueada: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text("Tempo restante").font(.system(size: 10, weight: .semibold)).foregroundStyle(Estilo.apagado)
-                    Cronometro(s: s, tamanho: 21)
+                    Text(m.rotulo).font(.system(size: 10, weight: .semibold)).foregroundStyle(Estilo.apagado)
+                    Cronometro(s: s, venceu: venceu, tamanho: 21)
                 }
             }
             BarraOuro(valor: progressoDia, altura: 5)
@@ -121,7 +154,17 @@ struct TelaBloqueada: View {
                  + Text("\(conversao) conv.").foregroundColor(Estilo.ouro))
             }
             .font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-            if s.interativo {
+            if let dica = m.dica {
+                // block concluded, break over or DEFCON over: nothing can be registered from here
+                // (the server refuses it), so the row says what to do. A tap anywhere opens the VANT.
+                HStack(spacing: 6) {
+                    Image(systemName: m.tela == .encerrado ? "checkmark.circle" : "arrow.up.forward.app").font(.system(size: 13, weight: .bold))
+                    Text(dica).font(.system(size: 12.5, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .foregroundStyle(Estilo.texto)
+                .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36)
+                .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            } else if s.interativo {
                 HStack(spacing: 6) {
                     ForEach(botoes, id: \.self) { b in
                         Button(intent: RegistrarVendaIntent(origem: "atividade", opcao: b.id, valor: b.valor)) {
@@ -132,7 +175,7 @@ struct TelaBloqueada: View {
                             .foregroundStyle(Self.tinta)
                             .frame(maxWidth: .infinity, minHeight: 42, maxHeight: 42)
                             .background(Estilo.ouro, in: RoundedRectangle(cornerRadius: 12))
-                            .opacity(s.pausado ? 0.45 : 1)
+                            .opacity(m.vende ? 1 : 0.45)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Registrar venda de \(Estilo.reais(b.valor))")
