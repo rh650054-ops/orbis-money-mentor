@@ -22,7 +22,7 @@ export function comFinanceiroCore(rel: Relatorio, atual: FinanceiroMes | null | 
 export function avisoApuracao(f: FinanceiroMes | null | undefined): string | null {
   if (!f || f.status === "sem_vendas") return null;
   if (f.status === "completo") return f.despesas_pendentes.n > 0 ? `não apurado: ${f.despesas_pendentes.n} ${f.despesas_pendentes.n === 1 ? "gasto" : "gastos"} do banco para conferir` : null;
-  if (f.custo_automatico) return `lucro estimado: custo de ${f.custo_automatico.sobre.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 })} estimado ${f.custo_automatico.fonte === "produtos" ? "pelos seus produtos" : "pelo seu histórico"}`;
+  if (f.custo_automatico) return `lucro estimado: ${f.custo_automatico.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 })} de custo estimado ${f.custo_automatico.fonte === "produtos" ? "pelos seus produtos" : "pelo seu histórico"}`;
   if (f.status === "estimado") return "estimado: custo pelo gasto com mercadoria";
   const valor = f.faturamento_sem_custo.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
   return `não apurado: ${valor} vendidos sem custo`;

@@ -1,7 +1,8 @@
 /* 4 · Meu negócio from the VANT Financial Core (Rick, 29/11/2026 16:55): compact, in the Raio-X
    look (same card, labels and number sizes). Profit first, with its seal (Calculado / Estimado /
    Incompleto) and always on one line; then revenue, costs and expenses; stock; one way into the
-   details ("Entender meu lucro"). Nothing to classify here. */
+   details ("Entender meu lucro"). Nothing to classify here.
+   05/12 refino: the seal is a dot beside the title (which says apurado / estimado / não apurado). */
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -49,15 +50,13 @@ export function MeuNegocioCore({ f, userId }: { f: FinanceiroMes; hoje?: HojePro
   const faltaCusto = !!userId && !f.custo_automatico && (f.status === "incompleto" || f.status === "sem_custos") && f.faturamento_sem_custo > 0;
   return (
     <Cartao>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-black tracking-[.14em] uppercase" style={{ color: COR.mute }}>{m.titulo}</p>
-        {m.selo && (
-          <span className="text-[10.5px] font-black uppercase tracking-[.12em] rounded-full px-2 py-0.5 shrink-0"
-            style={{ color: corSelo, background: `${corSelo}1f` }}>{m.selo}</span>
-        )}
-      </div>
+      {/* 05/12 refino: the title already says apurado / estimado / não apurado; the seal is a discreet dot */}
+      <p className="flex items-center gap-1.5 text-[11px] font-black tracking-[.14em] uppercase" style={{ color: COR.mute }}>
+        <span aria-hidden className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: corSelo }} />
+        {m.titulo}{m.selo && <span className="sr-only"> ({m.selo})</span>}
+      </p>
       <p className="mt-1.5 font-black tabular-nums leading-none tracking-tight whitespace-nowrap text-[30px]" style={{ color: m.cor }}>{m.texto}</p>
-      <p className="text-[12.5px] mt-1.5 truncate" style={{ color: COR.mute }}>{m.nota}</p>
+      <p className="text-[12px] mt-1.5 leading-snug" style={{ color: COR.mute }}>{m.nota}</p>
       {faltaCusto && (
         <>
           <button type="button" onClick={() => setCompletar(true)} className="mt-1 min-h-9 text-[13px] font-extrabold flex items-center gap-1" style={{ color: COR.ouro }}>
@@ -66,7 +65,7 @@ export function MeuNegocioCore({ f, userId }: { f: FinanceiroMes; hoje?: HojePro
           {completar && <CompletarCustos userId={userId} open onOpenChange={setCompletar} />}
         </>
       )}
-      <div className="grid grid-cols-2 gap-3 mt-4 pt-3 border-t" style={{ borderColor: "rgba(255,255,255,.06)" }}>
+      <div className="grid grid-cols-2 gap-3 mt-3.5 pt-3 border-t" style={{ borderColor: "rgba(255,255,255,.06)" }}>
         <Numero rotulo="FATURAMENTO" valor={inteiro(f.faturamento)} cor={COR.texto} />
         <button type="button" aria-expanded={aberto} onClick={() => { haptic(); setAberto((v) => !v); }}
           className="min-w-0 text-left rounded-[10px] -m-1 p-1 active:bg-white/[.05]">

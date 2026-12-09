@@ -42,7 +42,8 @@ export function manchete(f: FinanceiroMes, leituraAntiga: { selo: string | null;
     const porCompra = f.status === "estimado" ? "custo estimado pelo gasto com mercadoria" : null;
     // 05/12 15:03: a cost calculated from his own history (custo_automatico_de) is said as such
     const a = f.custo_automatico;
-    const auto = a ? `custo de ${reais(a.sobre)} estimado ${a.fonte === "produtos" ? "pelos seus produtos" : "pelo seu histórico"}${menos ? ` · pode ser até ${reais(menos)} menor` : ""}` : null;
+    // the cost (valor), never the sales it was calculated over (sobre)
+    const auto = a ? `${reais(Math.round(a.valor))} de custo estimado ${a.fonte === "produtos" ? "pelos seus produtos" : "pelo seu histórico"}${menos ? ` · pode ser até ${reais(menos)} menor` : ""}` : null;
     return { titulo: "Lucro estimado", texto: valor(Math.round(e.valor)), cor: COR.texto, selo: "Estimado", nota: auto || porCompra || nota || "falta confirmar um gasto" };
   }
   // 30/11: unknown cost is never a 100% margin: no profit, and what is missing
