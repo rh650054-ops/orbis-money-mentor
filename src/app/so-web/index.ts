@@ -3,7 +3,7 @@
  * legacy money wallet), the Competitions page and the VANT Indica affiliate program (balance and
  * payouts). Everything outside reaches them only through this file. The iPhone build aliases this
  * path to ./index.ios.ts (vite.config.ts), so none of this code is compiled into the iOS binary. */
-export { TEM_X1, TEM_INDICA, rotasSoWeb } from "./rotas";
+export { TEM_X1, TEM_INDICA, TEM_BILHETE, BilhetePreview, rotasSoWeb } from "./rotas";
 export { default as X1ConviteGlobal } from "@/components/competitions/x1-convite-global";
 export { DefconX1Live } from "@/components/defcon/DefconX1Live";
 export { VizinhosCard } from "@/components/x1/VizinhosCard";

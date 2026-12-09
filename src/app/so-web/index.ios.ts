@@ -5,6 +5,8 @@ import type { X1LiveState } from "@/hooks/useX1DefconAlert";
 
 export const TEM_X1 = false;
 export const TEM_INDICA = false;
+export const TEM_BILHETE = false;
+export const BilhetePreview = (): null => null;
 export const rotasSoWeb = (): ReactNode => null;
 export const X1ConviteGlobal = (): null => null;
 export const DefconX1Live = (_: { x1: X1LiveState }): null => null;
