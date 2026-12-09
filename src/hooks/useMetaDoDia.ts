@@ -3,9 +3,12 @@
    09/12: meta de hoje personalizada (meta_hoje_definir / meta_hoje_restaurar) e qual meta guia o
    DEFCON, planejamento ou missão (meta_referencia_definir). O servidor já alinha o plano de hoje.
    A conta é do servidor (cérebro); aqui é só leitura + invalidação. */
+import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { lerMetaDoDia, type MetaDoDia } from "@/shared/lib/meta-viavel";
+import { hojeBR, lembrarMetaDia } from "@/shared/lib/offline-day";
+import { metaParaOffline } from "@/components/defcon/foco/meta-hoje";
 
 type Rpc = { rpc: (f: string, a?: object) => Promise<{ data: unknown; error: { message: string } | null }> };
 const rpc = supabase as unknown as Rpc;
@@ -66,5 +69,10 @@ export function useMetaDoDia(userId: string | undefined, dia: string) {
   const definirHoje = useMutation({ mutationFn: (a: { meta: number; horas: number }) => aplicar("meta_hoje_definir")({ p_meta: a.meta, p_horas: a.horas }), ...aoMudar });
   const restaurarHoje = useMutation({ mutationFn: () => aplicar("meta_hoje_restaurar")({}), ...aoMudar });
   const definirReferencia = useMutation({ mutationFn: (ref: "planejamento" | "missao") => aplicar("meta_referencia_definir")({ p_ref: ref }), ...aoMudar });
+  // 09/12 (offline): the goal that leads today (custom > mission > planning) is what the offline DEFCON uses
+  useEffect(() => {
+    const v = metaParaOffline(q.data ?? null, hojeBR());
+    if (userId && v) lembrarMetaDia(userId, v);
+  }, [userId, q.data]);
   return { meta: q.data ?? null, carregando: q.isLoading, replanejar, definirModo, definirHoje, restaurarHoje, definirReferencia };
 }
