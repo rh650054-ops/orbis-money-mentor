@@ -11,7 +11,7 @@ import { useMetaDoDia } from "@/hooks/useMetaDoDia";
 import { useDistanceTracker } from "@/hooks/useDistanceTracker";
 import { useDefconOnboarding } from "@/hooks/useDefconOnboarding";
 import { useDefconPresence } from "@/hooks/useDefconPresence";
-import { useX1DefconAlert } from "@/hooks/useX1DefconAlert";
+import { useX1DefconAlert } from "@/app/so-web";
 import DefconTour, { TreinoConcluido } from "@/components/defcon/DefconTour";
 import FirstTimeCard from "@/components/FirstTimeCard";
 import { DefconStartScreen } from "@/components/defcon/DefconStartScreen";

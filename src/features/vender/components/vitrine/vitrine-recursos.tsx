@@ -3,6 +3,7 @@
 import { COR } from "@/shared/components/vant-ui";
 import { SeloVerificado } from "@/components/ranking/AvatarRanking";
 import { RECURSOS_PRO } from "./vitrine-dados";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 const HOJE = ["Anota cada venda", "Confere o Pix de cabeça", "Descobre o calote no fim do mês", "Cobra no improviso"];
 const COM_PRO = ["O Pix cai e a VANT conta", "Maquininha conferida", "Calote na tela no mesmo dia", "Cobrança pronta em um toque"];
@@ -34,7 +35,7 @@ export function VitrineRecursos() {
       ))}
       <div className="grid grid-cols-[36px_1fr] gap-3 px-3.5 py-3 items-start" style={{ borderTop: `1px solid ${COR.borda}` }}>
         <span className="w-9 h-9 rounded-[11px] grid place-items-center" style={{ background: "rgba(0,149,246,.16)", border: "1px solid rgba(79,179,255,.55)", boxShadow: "0 0 14px rgba(0,149,246,.35)" }}><SeloVerificado size={18} /></span>
-        <span><b className="block text-[14px] font-black" style={{ color: "#cfe8ff" }}>Verificado da VANT + X1</b><span className="block text-[12px] mt-0.5 leading-snug" style={{ color: COR.suave }}>Seu número com prova do banco. E desafie outros vendedores.</span></span>
+        <span><b className="block text-[14px] font-black" style={{ color: "#cfe8ff" }}>{ALVO_IOS ? "Verificado da VANT" : "Verificado da VANT + X1"}</b><span className="block text-[12px] mt-0.5 leading-snug" style={{ color: COR.suave }}>{ALVO_IOS ? "Seu número com prova do banco, no ranking e no perfil." : "Seu número com prova do banco. E desafie outros vendedores."}</span></span>
       </div>
     </div>
   );

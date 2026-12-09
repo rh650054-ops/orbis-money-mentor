@@ -272,7 +272,7 @@ enum QuickArmazem {
     static func limpar() {
         for c in Chave.todas { gravar(Optional<Texto>.none, c) }
         apagarPainelServidor()
-        QuickCofre.apagar()
+        QuickKeychain.apagar()
         let antigo = UserDefaults(suiteName: grupo)
         for c in ["quick.conta", "quick.painel", "quick.config", "quick.pendentes", "quick.ultima"] { antigo?.removeObject(forKey: c) }
     }

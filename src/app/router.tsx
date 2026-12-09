@@ -1,11 +1,10 @@
-import { lazy, Suspense, type ComponentType } from "react";
+import { lazy, Suspense } from "react";
+import { lazyWithReload } from "@/shared/lib/lazy-with-reload";
 import { plataforma } from "@/shared/lib/platform";
-import { avisar } from "@/shared/lib/avisar";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { x1SoPontos } from "@/shared/lib/x1-loja";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Layout from "@/app/layout";
 import RankingAlertas from "@/components/ranking/RankingAlertas";
-import X1ConviteGlobal from "@/components/competitions/x1-convite-global";
+import { X1ConviteGlobal, rotasSoWeb } from "@/app/so-web";
 import PulsoOrbis from "@/components/PulsoOrbis";
 import PaywallGate from "@/components/PaywallGate";
 import FeatureErrorBoundary from "@/shared/components/feature-error-boundary";
@@ -14,37 +13,6 @@ import { BoasVindasGate } from "@/features/boas-vindas";
 import { CaminhoAssinaturaSheet } from "@/features/renovacao";
 import { ConsentimentoIaGate } from "@/features/consentimento-ia";
 import OfflineGate from "@/components/OfflineGate";
-
-// Recarrega a página UMA vez se um chunk antigo sumiu após um deploy novo.
-// Corrige o bug de "cliquei no menu, ficou amarelo, mas a tela não trocou"
-// (a URL muda mas o componente da rota falha em carregar por causa do cache).
-function lazyWithReload<T extends ComponentType<any>>(
-  factory: () => Promise<{ default: T }>,
-) {
-  return lazy(() =>
-    factory()
-      .then((m) => {
-        try {
-          sessionStorage.removeItem("orbis-chunk-reload");
-        } catch (e) {
-          avisar.silencioso("router: limpar flag de reload", e);
-        }
-        return m;
-      })
-      .catch((err) => {
-        try {
-          if (sessionStorage.getItem("orbis-chunk-reload") !== "1") {
-            sessionStorage.setItem("orbis-chunk-reload", "1");
-            window.location.reload();
-            return new Promise<{ default: T }>(() => {});
-          }
-        } catch (e) {
-          avisar.silencioso("router: flag de reload de chunk", e);
-        }
-        throw err;
-      }),
-  );
-}
 
 const VigiaQuick = lazy(() => import("@/features/vant-quick").then((m) => ({ default: m.VigiaQuick })));
 const Index = lazyWithReload(() => import("@/pages/Index"));
@@ -88,19 +56,12 @@ const ModoOffline = lazyWithReload(() => import("@/pages/ModoOffline"));
 const NotFound = lazyWithReload(() => import("@/pages/NotFound"));
 const DailyGoals = lazyWithReload(() => import("@/pages/DailyGoals"));
 const Ranking = lazyWithReload(() => import("@/pages/Ranking"));
-const Competitions = lazyWithReload(() => import("@/pages/Competitions"));
-const X1 = lazyWithReload(() => import("@/pages/X1"));
-const X1Carteira = lazyWithReload(() => import("@/pages/X1Carteira"));
 const MpRetorno = lazyWithReload(() => import("@/pages/MpRetorno"));
 const VenderPage = lazyWithReload(() => import("@/features/vender/routes/vender-page"));
 const Pro = lazyWithReload(() => import("@/pages/Pro"));
 const Planos = lazyWithReload(() => import("@/pages/Planos"));
 const Cobrar = lazyWithReload(() => import("@/pages/Cobrar"));
 const Clima = lazyWithReload(() => import("@/pages/Clima"));
-const X1Escolher = lazyWithReload(() => import("@/pages/X1Escolher"));
-const X1Luta = lazyWithReload(() => import("@/pages/X1Luta"));
-const X1Sala = lazyWithReload(() => import("@/pages/X1Sala"));
-const X1SalaNova = lazyWithReload(() => import("@/pages/X1SalaNova"));
 const Rewards = lazyWithReload(() => import("@/pages/Rewards"));
 const DefconChallenge = lazyWithReload(() => import("@/pages/DefconChallenge"));
 const BankConnections = lazyWithReload(() => import("@/pages/BankConnections"));
@@ -110,9 +71,6 @@ const Termos = lazyWithReload(() => import("@/pages/Termos"));
 const AssinarPage = lazyWithReload(() => import("@/features/assinar/routes/assinar-page"));
 const SuportePage = lazyWithReload(() => import("@/features/suporte/routes/suporte-page"));
 const ExcluirContaPage = lazyWithReload(() => import("@/features/suporte/routes/excluir-conta-page"));
-const IndicaPage = lazyWithReload(() => import("@/features/indica/routes/indica-page"));
-const IndicaKitPage = lazyWithReload(() => import("@/features/indica/routes/kit-page"));
-const TermosIndicaPage = lazyWithReload(() => import("@/features/indica/routes/termos-indica-page"));
 
 function PageLoader() {
   // Centralizado no viewport de verdade: com min-h-[50vh] o spinner ficava no alto
@@ -192,26 +150,16 @@ export function AppRouter() {
                     <Route path="/tributario" element={<Tributario />} />
                     <Route path="/daily-goals" element={<DailyGoals />} />
                     <Route path="/ranking" element={<Ranking />} />
-                    <Route path="/competitions" element={<Competitions />} />
-                    <Route path="/x1" element={<X1 />} />
-                    <Route path="/x1/carteira" element={x1SoPontos() ? <Navigate to="/x1" replace /> : <X1Carteira />} />
+                    {/* X1, Competições e VANT Indica: só web/Android, fora do app do iPhone (app/so-web) */}
+                    {rotasSoWeb()}
                     <Route path="/verificar" element={<FeatureErrorBoundary title="Vender"><VenderPage /></FeatureErrorBoundary>} />
                     <Route path="/pro" element={<Pro />} />
                     <Route path="/planos" element={<Planos />} />
                     <Route path="/cobrar" element={<Cobrar />} />
                     <Route path="/mp/retorno" element={<MpRetorno />} />
                     <Route path="/pb/retorno" element={<MpRetorno />} />
-                    <Route path="/x1/escolher" element={<X1Escolher />} />
-                    <Route path="/x1/luta/:id" element={<X1Luta />} />
-                    {/* Sala de Competição (X1 em grupo): abrir · placar ao vivo · chamar mais */}
-                    <Route path="/x1/sala/nova" element={<X1SalaNova />} />
-                    <Route path="/x1/sala/:id" element={<X1Sala />} />
-                    <Route path="/x1/sala/:id/chamar" element={<X1SalaNova />} />
                     <Route path="/rewards" element={<Rewards />} />
                     <Route path="/profile" element={<Profile />} />
-                    <Route path="/indica" element={<FeatureErrorBoundary title="VANT Indica"><IndicaPage /></FeatureErrorBoundary>} />
-                    <Route path="/indica/kit" element={<FeatureErrorBoundary title="Kit de divulgação"><IndicaKitPage /></FeatureErrorBoundary>} />
-                    <Route path="/indica/termos" element={<FeatureErrorBoundary title="Termos do VANT Indica"><TermosIndicaPage /></FeatureErrorBoundary>} />
                     <Route path="/my-account" element={<FeatureErrorBoundary title="Minha conta"><ContaPage /></FeatureErrorBoundary>} />
                     <Route path="/settings" element={<Settings />} />
                     <Route path="/products" element={<FeatureErrorBoundary title="Produtos"><SoProProdutos><ProdutosPage /></SoProProdutos></FeatureErrorBoundary>} />

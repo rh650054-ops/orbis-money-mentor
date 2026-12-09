@@ -7,6 +7,7 @@ import { AvatarCropper } from "@/components/AvatarCropper";
 import { useFotoMutation, type MudancaFoto } from "../api/use-foto-mutation";
 import { AvatarVantPicker } from "./avatar-vant-picker";
 import { COR, Folha } from "@/shared/components/vant-ui";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 type Props = { aberta: boolean; onFechar: () => void; userId: string; atual: string | null; temFoto: boolean };
 
@@ -35,7 +36,7 @@ export function FotoMenu({ aberta, onFechar, userId, atual, temFoto }: Props) {
   const opcao = "flex items-center gap-3 w-full rounded-xl px-3.5 h-12 text-[14px] font-bold transition-transform duration-100 active:scale-[0.97]";
   return (
     <>
-      <Folha aberta={aberta && !recorte} onFechar={onFechar} titulo="Sua foto" sub="Aparece no ranking, nas competições e no X1.">
+      <Folha aberta={aberta && !recorte} onFechar={onFechar} titulo="Sua foto" sub={ALVO_IOS ? "Aparece no ranking e no seu perfil." : "Aparece no ranking, nas competições e no X1."}>
         <div className="flex flex-col gap-2">
           <button type="button" className={opcao} style={{ background: "#141416" }} onClick={() => camera.current?.click()} disabled={foto.isPending}>
             <Camera className="w-5 h-5" style={{ color: COR.ouro }} /> Tirar foto

@@ -5,6 +5,7 @@ import { AvatarRanking, NomeComSelo } from "./AvatarRanking";
 import { Crown, Swords } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { TEM_X1 } from "@/app/so-web";
 
 type Variant = "mensal" | "semanal" | "premium";
 
@@ -120,7 +121,7 @@ function Col({ entry, position, avatarSize, barHeight, champion, green, formatCu
 function DesafiarPodio({ uid, champion }: { uid: string; champion?: boolean }) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  if (!user || user.id === uid) return null;
+  if (!TEM_X1 || !user || user.id === uid) return null;
   return (
     <button
       onClick={() => navigate(`/x1?desafiar=${uid}`)}

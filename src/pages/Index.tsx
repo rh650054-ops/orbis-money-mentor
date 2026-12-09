@@ -31,6 +31,7 @@ import { lembrarMetaDia } from "@/shared/lib/offline-day";
 import { avisar } from "@/shared/lib/avisar";
 import { useMissaoResumo } from "@/features/objetivo-lucro";
 import { ChamaTopo, ConstanciaPainel, FimDoDia, fimDoDiaPendente, limparFimDoDia, useConstanciaQuery } from "@/features/constancia";
+import { TEM_X1 } from "@/app/so-web";
 
 const REWARD_TIERS = [
   { name: "Semente", emoji: "🌱", threshold: 10_000, accent: "140 70% 45%", rarity: "Comum" },
@@ -592,7 +593,8 @@ export default function Index() {
           O RankingCard já desenha o próprio título "Ranking" — não pode ter outro
           por fora (aparecia duas vezes). */}
       <RankingCard userId={user.id} onClick={() => navigate('/ranking')} />
-      <CompeticaoRow onClick={() => navigate('/competitions')} />
+      {/* Competições: web/Android only (not part of the iPhone app, app/so-web) */}
+      {TEM_X1 && <CompeticaoRow onClick={() => navigate('/competitions')} />}
 
 
 

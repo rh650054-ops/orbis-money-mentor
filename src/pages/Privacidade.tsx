@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 // Política de Privacidade (LGPD) — URL fixa: /privacidade
 // Atualizar "Última atualização" a cada mudança relevante.
@@ -49,14 +50,14 @@ export default function Privacidade() {
           <p><strong>No cadastro:</strong> nome/apelido, CPF, e-mail, telefone/WhatsApp, cidade e estado, e senha (armazenada de forma criptografada — nunca temos acesso à senha em texto).</p>
           <p><strong>No uso do app:</strong> registros de vendas, metas, custos, despesas, contas a pagar, produtos, insumos e estoque, rotinas de trabalho, participação em rankings e competições, e foto de perfil (opcional).</p>
           <p><strong>Localização (opcional, só com a sua permissão no aparelho):</strong> a posição do seu ponto de venda, para a previsão do tempo, a dica do clima, o Caça-Sinal (pontos de venda próximos) e a distância no Modo Foco. Você pode negar ou retirar a permissão nos ajustes do aparelho; o resto do app continua funcionando.</p>
-          <p><strong>Financeiros (opcionais):</strong> chave Pix cadastrada por você para receber pagamentos; extratos bancários enviados por você ou obtidos via conexão bancária autorizada (Open Finance, pela Pluggy); movimentações da carteira X1.</p>
+          <p><strong>Financeiros (opcionais):</strong> chave Pix cadastrada por você para receber pagamentos; extratos bancários enviados por você ou obtidos via conexão bancária autorizada (Open Finance, pela Pluggy){ALVO_IOS ? "" : "; movimentações da carteira X1 (somente na versão web)"}.</p>
           <p><strong>Assistente de IA:</strong> as mensagens que você troca com o assistente da Vant, para gerar as respostas e conselhos.</p>
           <p><strong>Pagamento da assinatura:</strong> pelo site, processado pela Hotmart — recebemos da Hotmart apenas a confirmação do pagamento, e-mail e CPF do comprador para liberar seu acesso. Pelo iPhone, processado pela Apple — recebemos da Apple, assinados por ela, o identificador da compra, o plano, as datas, o país da loja, o preço e se a assinatura renova, foi cancelada ou reembolsada; a compra é ligada à sua conta da Vant pelo identificador interno da conta (não é seu CPF nem e-mail), e não recebemos seu nome, e-mail ou Apple ID. Em nenhum dos casos temos acesso a números de cartão.</p>
           <p><strong>Técnicos:</strong> registros de acesso (logs), identificadores de dispositivo e dados de uso necessários à segurança e ao funcionamento.</p>
         </S>
 
         <S t="3. Para que usamos (finalidades e bases legais)">
-          <p><strong>Prestar o serviço</strong> (execução de contrato): manter sua conta, calcular metas, custos, lucros e relatórios, operar rankings, competições e a carteira X1.</p>
+          <p><strong>Prestar o serviço</strong> (execução de contrato): manter sua conta, calcular metas, custos, lucros e relatórios, operar rankings{ALVO_IOS ? "" : ", competições e a carteira X1 (somente na versão web)"}.</p>
           <p><strong>Conexão bancária e extratos</strong> (consentimento): só acontecem quando você autoriza expressamente; você pode desconectar a qualquer momento.</p>
           <p><strong>Funções de inteligência artificial</strong> (consentimento, art. 7º, I e art. 8º da LGPD): só com a sua autorização, dada numa caixa separada e desmarcada na tela de Termos ou em Minha Conta → Inteligência artificial. Sem ela, nenhum dado é enviado a provedores de IA e as demais funções do app continuam disponíveis. Você pode retirar a autorização a qualquer momento, no mesmo lugar; a partir daí nenhum novo envio é feito. Se mudarmos os provedores ou os dados enviados, a autorização anterior deixa de valer e pedimos uma nova antes de qualquer envio. Guardamos o histórico das suas respostas (data, versão do texto e escolha) como registro do consentimento.</p>
           <p><strong>Segurança e melhoria</strong> (legítimo interesse): prevenção de fraude (inclusive em competições), estabilidade e evolução do produto.</p>
@@ -77,7 +78,7 @@ export default function Privacidade() {
             <li><strong>Leitura de nota fiscal</strong>: a foto da nota que você escolhe → Anthropic.</li>
             <li><strong>Raio-X e conferência de extrato</strong>: o arquivo do extrato que você envia (pode conter seu nome, banco e transações) e seu apelido → Anthropic; OpenAI de reserva. O arquivo não é guardado.</li>
             <li><strong>Importar histórico</strong>: o PDF, a foto ou as anotações de vendas e gastos que você envia (com o que estiver escrito neles) → Anthropic; OpenAI de reserva. O arquivo não é guardado.</li>
-            <li><strong>Comprovante da carteira X1</strong>: a foto do comprovante Pix (valor, data, nomes e banco) → Anthropic.</li>
+            {!ALVO_IOS && <li><strong>Comprovante da carteira X1</strong> (somente na versão web): a foto do comprovante Pix (valor, data, nomes e banco) → Anthropic.</li>}
             <li><strong>Estúdio de Marca</strong>: o estilo descrito, o nome da banca, o contato que você puser na arte e a foto de referência, se enviada → OpenAI.</li>
           </ul>
           <p>"De reserva" significa: só quando o primeiro provedor está fora do ar. A VANT usa apenas esses dois provedores de IA; não usa mais Google (Gemini) nem Cerebras.</p>
@@ -87,7 +88,7 @@ export default function Privacidade() {
           <p><strong>Resend</strong> — envio dos e-mails do app (confirmação de e-mail e recuperação de senha): recebe o seu e-mail e o conteúdo da mensagem.</p>
           <p><strong>Clima e mapas</strong> — quando você usa a previsão do tempo, a dica do clima ou o Caça-Sinal, os servidores da Vant consultam a <strong>Open-Meteo</strong> e a <strong>WeatherAPI</strong> (previsão do tempo) e a <strong>OpenStreetMap</strong> (Nominatim, para saber a cidade ou o endereço do ponto, e Overpass, para achar semáforos próximos), enviando só as coordenadas do ponto ou o endereço digitado, sem seu nome, CPF ou e-mail. As imagens do mapa são carregadas pelo seu aparelho direto dos servidores da OpenStreetMap, que recebem o seu endereço IP e a área do mapa exibida.</p>
           <p><strong>Pluggy</strong> — conexão bancária via Open Finance, somente quando você autoriza (Brasil, regulada pelo ecossistema do Banco Central).</p>
-          <p><strong>Mercado Pago</strong> — processamento de depósitos e saques da carteira X1, quando você usa essa função.</p>
+          {!ALVO_IOS && <p><strong>Mercado Pago</strong> — processamento de depósitos e saques da carteira X1 (somente na versão web), quando você usa essa função.</p>}
           <p><strong>Google</strong> — integração opcional com a sua agenda, somente se você conectar.</p>
         </S>
 

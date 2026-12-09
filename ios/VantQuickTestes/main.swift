@@ -1,6 +1,6 @@
 // Behavioural tests of the Live Activity / widget ordering rules (review of 28/11/2026).
 // Plain Swift, run on the macOS CI runner (ios-compila.yml), outside the Xcode project:
-//   swiftc QuickServidor.swift QuickArmazem.swift QuickCofre.swift main.swift && ./a.out
+//   swiftc QuickServidor.swift QuickArmazem.swift QuickKeychain.swift main.swift && ./a.out
 // They run the SAME QuickOrdem code the app and the widget extension use, with panels decoded
 // from JSON exactly as the server sends them.
 import Foundation
