@@ -10,7 +10,7 @@ import { DefconBlock, type MotivoPausa } from "@/hooks/useDefconChallenge";
 import { DefconQuickSaleButtons } from "./DefconQuickSaleButtons";
 import { DefconOccurrenceModal } from "./DefconOccurrenceModal";
 import { DefconSmartNotification } from "./DefconSmartNotification";
-import { DefconX1Live } from "./DefconX1Live";
+import { DefconX1Live } from "@/app/so-web";
 import { DefconBlockReport } from "./DefconBlockReport";
 import type { X1LiveState } from "@/hooks/useX1DefconAlert";
 import QuickExpenseButton from "@/components/QuickExpenseButton";

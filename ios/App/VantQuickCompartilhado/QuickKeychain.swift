@@ -5,7 +5,7 @@ import Security
 /// files). Shared by the app and the widget extension through the App Group, which iOS also accepts
 /// as a keychain access group (no extra entitlement). Readable only on this device and only after
 /// the first unlock since boot; removed on sign-out / account switch (QuickArmazem.limpar).
-enum QuickCofre {
+enum QuickKeychain {
     private static let servico = "app.vant.vendas.quick.credencial"
     private static func base() -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,

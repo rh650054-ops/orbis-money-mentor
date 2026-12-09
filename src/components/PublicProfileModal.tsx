@@ -12,6 +12,7 @@ import { SeloVerificado } from "@/components/ranking/AvatarRanking";
 import { useToast } from "@/shared/hooks/use-toast";
 import { abrirLinkExterno } from "@/shared/lib/link-externo";
 import { linkWhatsappLead, useEquipeComercialQuery, useWhatsappLeadMutation } from "@/features/equipe-comercial";
+import { TEM_X1 } from "@/app/so-web";
 
 const EXCLUSIVE_EMOJIS = ["🦁", "🐺", "🦅", "🔥", "⚡", "💎", "🚀", "👑", "🎯", "💪", "🏆", "⭐", "🐉", "🦈", "🐯", "🦊"];
 const isEmojiAvatar = (a: string | null) => !!a && EXCLUSIVE_EMOJIS.includes(a);
@@ -112,13 +113,16 @@ export default function PublicProfileModal({ open, onOpenChange, userId }: Props
     (async () => {
       const [{ data: w }, { data: x1s }, { data: cw }] = await Promise.all([
         (supabase as any).rpc("get_user_winnings", { p_user: userId }),
-        supabase
-          .from("x1_challenges" as any)
-          .select("id, challenger_id, opponent_id, winner_user_id, prize_amount, created_at")
-          .eq("status", "finished")
-          .or(`challenger_id.eq.${userId},opponent_id.eq.${userId}`)
-          .order("created_at", { ascending: false })
-          .limit(20),
+        // X1 history: web/Android only (the iPhone app has no X1, app/so-web)
+        TEM_X1
+          ? supabase
+            .from("x1_challenges" as any)
+            .select("id, challenger_id, opponent_id, winner_user_id, prize_amount, created_at")
+            .eq("status", "finished")
+            .or(`challenger_id.eq.${userId},opponent_id.eq.${userId}`)
+            .order("created_at", { ascending: false })
+            .limit(20)
+          : Promise.resolve({ data: [] as unknown[] }),
         supabase
           .from("competition_winners" as any)
           .select("id, prize_label, prize_value, awarded_at")
@@ -237,7 +241,7 @@ export default function PublicProfileModal({ open, onOpenChange, userId }: Props
               </div>
 
               {/* Chamar pra X1 — livre pra qualquer usuário (menos você mesmo) */}
-              {viewer && userId && viewer.id !== userId && (
+              {TEM_X1 && viewer && userId && viewer.id !== userId && (
                 <div className="px-5 mt-3">
                   <button
                     onClick={() => {
@@ -309,7 +313,7 @@ export default function PublicProfileModal({ open, onOpenChange, userId }: Props
                             <span className="text-foreground font-semibold">{formatCurrency(c.value)}</span>
                           </div>
                         ))}
-                        {x1Hist.map((h) => (
+                        {TEM_X1 && x1Hist.map((h) => (
                           <div key={h.id} className="flex items-center justify-between text-xs">
                             <span className="text-muted-foreground flex items-center gap-1">
                               <Swords className="w-3 h-3" />

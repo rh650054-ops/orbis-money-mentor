@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { avisar } from "@/shared/lib/avisar";
 import { ChevronRight, ChevronUp, Swords } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { TEM_X1 } from "@/app/so-web";
 
 interface Props {
   ranking: LeaderboardEntry[];
@@ -94,7 +95,7 @@ function Row({ entry, position, isMe, subtitle, suspect, formatCurrency, onOpenP
         )}
         <span className="text-white font-black text-sm shrink-0">{formatCurrency(entry.faturamento_total_mes || 0)}</span>
         {/* DESAFIAR: botão de X1 direto do ranking — vermelho sangue, estilo "apontar o dedo" */}
-        {!isMe && (
+        {TEM_X1 && !isMe && (
           <span
             role="button"
             onClick={(e) => {

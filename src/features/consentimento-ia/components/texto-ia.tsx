@@ -4,6 +4,7 @@
    enviado e pra quem"), the AI sheet and Minha Conta, so the vendor always reads the same promise.
    Keep in sync with the edge functions gated by _shared/consentimento-ia.ts and with Privacidade. */
 import { Link } from "react-router-dom";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 const LINHAS: { funcao: string; dados: string; quem: string }[] = [
   { funcao: "Mentor (chat e voz)", dados: "o que você escreve ou fala, seu apelido e, quando você pergunta, suas vendas, estoque, finanças e ranking", quem: "Anthropic (texto) e OpenAI (ouvir e falar)" },
@@ -14,7 +15,8 @@ const LINHAS: { funcao: string; dados: string; quem: string }[] = [
   { funcao: "Ler nota fiscal", dados: "a foto da nota que você escolhe", quem: "Anthropic" },
   { funcao: "Raio-X e conferência de extrato", dados: "o extrato que você envia (pode ter seu nome, banco e transações) e seu apelido", quem: "Anthropic; OpenAI de reserva" },
   { funcao: "Importar histórico", dados: "o PDF, a foto ou as anotações de vendas e gastos que você envia (com o que estiver escrito neles)", quem: "Anthropic; OpenAI de reserva" },
-  { funcao: "Comprovante do X1", dados: "a foto do comprovante Pix (valor, data, nomes e banco)", quem: "Anthropic" },
+  // X1: web only (not part of the iPhone app)
+  ...(ALVO_IOS ? [] : [{ funcao: "Comprovante do X1", dados: "a foto do comprovante Pix (valor, data, nomes e banco)", quem: "Anthropic" }]),
   { funcao: "Estúdio de Marca", dados: "o estilo que você descreve, o nome da banca, o contato que você puser na arte e a foto de referência, se você enviar", quem: "OpenAI" },
 ];
 
