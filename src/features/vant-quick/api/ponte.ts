@@ -11,7 +11,11 @@ interface PluginQuick {
   salvarPainel(o: { painel: Painel }): Promise<void>;
   guardarCredencial(o: { token: string; servidor: string }): Promise<void>;
   definirInterativo(o: { ativo: boolean }): Promise<void>;
-  atividade(o: { acao: "atualizar"; dados: Atividade } | { acao: "encerrar" }): Promise<void>;
+  atividade(o: { acao: "atualizar"; dados: Atividade } | { acao: "encerrar"; dados?: Atividade }): Promise<void>;
+  /** "Sons" and "Vibração" of Configurações, for the lock screen sale sound and the block-end notification */
+  preferencias(o: { som: boolean; vibracao: boolean }): Promise<void>;
+  /** the iPhone's haptic engine (the web view has no navigator.vibrate) */
+  vibrar(o: { tipo: "venda" | "bloco" }): Promise<void>;
   limpar(): Promise<void>;
   estado(): Promise<EstadoQuick>;
 }
@@ -48,7 +52,10 @@ export const quick = {
   guardarCredencial: (token: string, servidor: string) => seguro(async () => { await nativo.guardarCredencial({ token, servidor }); return true; }, false),
   definirInterativo: (ativo: boolean) => seguro(() => nativo.definirInterativo({ ativo }), undefined),
   atualizarAtividade: (dados: Atividade) => seguro(() => nativo.atividade({ acao: "atualizar", dados }), undefined),
-  encerrarAtividade: () => seguro(() => nativo.atividade({ acao: "encerrar" }), undefined),
+  /** `final` (an ended DEFCON): the day's result stays on the lock screen for a few minutes */
+  encerrarAtividade: (final?: Atividade | null) => seguro(() => nativo.atividade(final ? { acao: "encerrar", dados: final } : { acao: "encerrar" }), undefined),
+  preferencias: (som: boolean, vibracao: boolean) => seguro(() => nativo.preferencias({ som, vibracao }), undefined),
+  vibrar: (tipo: "venda" | "bloco") => seguro(() => nativo.vibrar({ tipo }), undefined),
   limpar: () => seguro(() => nativo.limpar(), undefined),
   estado: () => seguro<EstadoQuick | null>(() => nativo.estado(), null),
 };

@@ -87,6 +87,34 @@ TestFlight, com a própria `revisao.compra`, antes de colar.
 Campo de senha da segunda conta: colocar a senha da `revisao.apple` no fim das notas (o campo
 "Sign-in required" só aceita uma conta).
 
+## Notas para a próxima versão: som da venda, fim do bloco e VANT Quick (09/12/2026)
+
+Entra nas notas da próxima versão consolidada (colar em inglês, depois do bloco "How to test the core
+flow"). Detalhes e checklist de aparelho: `docs/homologacao/2026-12-09-feedback-vendas-fim-do-bloco.md`.
+
+> New in this version (DEFCON, the sales timer):
+> - Sale feedback: when a sale is saved the app plays a short original chime (0.4 s, synthesised by the
+>   app, no third-party audio) and a light haptic. Both can be turned off in "Perfil" > "Configurações"
+>   ("Sons" and "Vibração"). Sounds follow the silent switch.
+> - End of a 1-hour block: the app asks for notification permission the first time a block starts and
+>   schedules ONE local notification for the end of that block ("Bloco 1 concluído", with the block's
+>   result). It is rescheduled when the timer is paused or resumed and cancelled when the DEFCON ends.
+>   No push notifications, no remote notifications, no marketing content. Declining the permission
+>   keeps everything else working.
+> - Live Activity ("VANT Quick", lock screen and Dynamic Island): it now shows the real state of the
+>   timer: "DEFCON ATIVO", "BLOCO 1 CONCLUÍDO" when the hour ends, the break countdown, "DEFCON EM
+>   PAUSA" and "DEFCON ENCERRADO". When the DEFCON ends, the Live Activity shows the day's result and
+>   is dismissed 10 minutes later. A sale confirmed from the lock screen button plays the same chime
+>   through a Live Activity alert.
+> - The app declares no background modes. Nothing runs continuously in the background: the lock screen
+>   changes at the end of the block through the Live Activity's stale date, and the reminder is a
+>   scheduled local notification.
+>
+> To see it quickly: "Foco" > "Iniciar DEFCON 4" > "Começar", allow notifications, register a sale
+> with "+ Venda" (chime + haptic), then "Encerrar" (the Live Activity shows "DEFCON ENCERRADO").
+
+Conferir antes de colar: o caminho "Perfil > Configurações" e os nomes dos botões no build enviado.
+
 ## Antes de enviar
 - [x] Conta demo `revisao@vantapp.com.br` com Pro de cortesia, fora do ranking e 3 semanas de dados (23/10/2026)
 - [x] Nada no app da loja mostra preço nem checkout (modelo Néctar, 23/10/2026); o botão "Assinar" abre o site

@@ -81,8 +81,11 @@ export function novoDiaOffline(userId: string, dailyGoal: number, date = hojeBR(
 }
 
 /** Grava no localStorage (instantâneo) E na fila do IndexedDB (pra sync). */
-export async function salvarDiaOffline(dia: DiaOffline): Promise<void> {
-  try { localStorage.setItem(chave(dia.user_id, dia.date), JSON.stringify(dia)); } catch (e) { avisar.silencioso("offline-day: guardar dia no aparelho", e); }
+/** true = the day is kept on the phone (in at least one of the two stores). The sale feedback
+ *  (sound, haptic) only plays after that. */
+export async function salvarDiaOffline(dia: DiaOffline): Promise<boolean> {
+  let guardou = false;
+  try { localStorage.setItem(chave(dia.user_id, dia.date), JSON.stringify(dia)); guardou = true; } catch (e) { avisar.silencioso("offline-day: guardar dia no aparelho", e); }
   try {
     await addOfflineRecord("pending_defcon", {
       id: `offline_day_${dia.user_id}_${dia.date}`,
@@ -91,7 +94,9 @@ export async function salvarDiaOffline(dia: DiaOffline): Promise<void> {
       created_at: dia.started_at,
       synced: false,
     });
+    guardou = true;
   } catch (e) { avisar.erro("offline-day: enfileirar dia no IndexedDB", e); }
+  return guardou;
 }
 
 export function totaisDoDia(dia: DiaOffline) {

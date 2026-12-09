@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { formatCurrency } from "@/shared/lib/utils";
+import { EVENTO_PREFERENCIAS, sonsLigados, usarVibracaoNativa, vibracaoLigada } from "@/shared/lib/feedback-venda";
 import { quick, temQuick } from "../api/ponte";
 import { revogarComToken } from "../api/credencial";
 import { useCredencialQuick } from "../hooks/use-credencial-quick";
@@ -36,6 +37,17 @@ export function VigiaQuick() {
       await quick.salvarConfig(c?.valor ?? null, c ? formatCurrency(c.valor) : null);
     })();
   }, [conta, loading, session?.access_token]);
+
+  // Sale / block-end feedback (09/12): the iPhone's haptics come from the native side, and the
+  // native side follows "Sons" and "Vibração" (lock screen sale sound, block-end notification).
+  useEffect(() => {
+    if (!temQuick()) return;
+    usarVibracaoNativa((t) => { void quick.vibrar(t); });
+    const enviar = () => { void quick.preferencias(sonsLigados(), vibracaoLigada()); };
+    enviar();
+    window.addEventListener(EVENTO_PREFERENCIAS, enviar);
+    return () => { window.removeEventListener(EVENTO_PREFERENCIAS, enviar); usarVibracaoNativa(null); };
+  }, []);
 
   return null;
 }

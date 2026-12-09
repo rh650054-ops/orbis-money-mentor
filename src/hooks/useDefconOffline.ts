@@ -18,6 +18,7 @@ import {
   carregarDiaOffline, novoDiaOffline, salvarDiaOffline, totaisDoDia, metaDiaLembrada, hojeBR,
   type DiaOffline, type MetodoVenda,
 } from "@/shared/lib/offline-day";
+import { blocoEncerrado, preparar as prepararSom, vendaSalva } from "@/shared/lib/feedback-venda";
 
 const BLOCO_S = 60 * 60;   // 1 hora de corre
 const DESCANSO_S = 5 * 60; // 5 minutos de descanso entre as horas (igual ao DEFCON com internet)
@@ -49,8 +50,9 @@ export function useDefconOffline(userId: string | null) {
   }, [rodando]);
 
   const gravar = useCallback((next: DiaOffline) => { setDia(next); void salvarDiaOffline(next); }, []);
-  const mudar = useCallback((fn: (d: DiaOffline) => DiaOffline) => {
-    setDia((d) => { if (!d) return d; const next = fn(d); void salvarDiaOffline(next); return next; });
+  /** `depois` runs once the new day is kept on the phone (the sale feedback waits for that). */
+  const mudar = useCallback((fn: (d: DiaOffline) => DiaOffline, depois?: () => void) => {
+    setDia((d) => { if (!d) return d; const next = fn(d); void salvarDiaOffline(next).then((guardou) => { if (guardou) depois?.(); }); return next; });
   }, []);
 
   /* ---- CICLO DAS HORAS ----
@@ -93,6 +95,9 @@ export function useDefconOffline(userId: string | null) {
     const ini = dia.bloco_inicio ? new Date(dia.bloco_inicio).getTime() : inicioMs;
     if (!ini) return;
     if (agora - ini >= BLOCO_S * 1000) {
+      // no `fimMs`: the offline DEFCON has no scheduled notification, so the sound also plays when
+      // the seller comes back to the app after the hour ended
+      blocoEncerrado({ chave: `offline:${dia.date}:${dia.bloco_atual ?? 0}:${ini}` });
       mudar((d) => ({ ...d, relatorio_bloco: d.bloco_atual ?? 0 }));
     }
   }, [agora, dia, emPausa, emDescanso, inicioMs, mudar]);
@@ -144,12 +149,14 @@ export function useDefconOffline(userId: string | null) {
     if (!(amount > 0)) return;
     const agoraISO = new Date().toISOString();
     const ehGorjeta = method === "gorjeta";
+    const id = novoId();
+    if (!ehGorjeta) prepararSom(); // inside the tap; the sound plays once the sale is kept on the phone
     mudar((d) => ({
       ...d,
-      sales: [...d.sales, { id: novoId(), amount: r2(amount), method, at: agoraISO, block_index: currentBlockIndex }],
+      sales: [...d.sales, { id, amount: r2(amount), method, at: agoraISO, block_index: currentBlockIndex }],
       approaches: ehGorjeta ? (d.approaches || 0) : (d.approaches || 0) + 1,
       approaches_log: ehGorjeta ? (d.approaches_log ?? []) : [...(d.approaches_log ?? []), agoraISO],
-    }));
+    }), ehGorjeta ? undefined : () => vendaSalva(id));
   };
   const addTip = async (amount: number) => addSale(amount, "gorjeta");
   const addApproach = () => {

@@ -23,6 +23,9 @@ struct DiaQuick {
     var bloco: Int? = nil
     var inicio: Date? = nil, fim: Date? = nil
     var pausado = false
+    /// 09/12: the block's hour is over and the app has not moved the DEFCON yet (phone locked, app
+    /// closed). Set per timeline entry, so the widget flips at 0:00 by itself.
+    var concluido = false
     var opcoes: [QuickServidor.Opcao] = []
     /// false = no DEFCON today (the server said sessao: null)
     var emOperacao = true
@@ -68,13 +71,21 @@ struct VendaProvedor: TimelineProvider {
             completion(linha())
         }
     }
-    /// Now, and the moment the "last operation" line should fade (3 min): never a fixed message.
+    /// Now, the moment the "last operation" line should fade (3 min, never a fixed message), and the
+    /// moment the block's hour ends (09/12: the widget kept "EM OPERAÇÃO" at 0:00 until its next reload).
     private func linha() -> Timeline<VendaEntrada> {
         let e = agora()
+        // when the "last operation" line fades, and when the block's hour ends
+        let apaga = e.ultima.map { Date(timeIntervalSince1970: $0.quando / 1000).addingTimeInterval(180) }
+        var fimDoBloco: Date? = nil
+        if let d = e.dia, d.emOperacao, !d.pausado, let fim = d.fim, fim > e.date { fimDoBloco = fim }
         var entradas = [e]
-        if let u = e.ultima {
-            let some = Date(timeIntervalSince1970: u.quando / 1000).addingTimeInterval(180)
-            if some > e.date { entradas.append(VendaEntrada(date: some, conta: e.conta, ultima: nil, interativo: e.interativo, dia: e.dia)) }
+        for quando in [apaga, fimDoBloco].compactMap({ $0 }).filter({ $0 > e.date }).sorted() {
+            var dia = e.dia
+            if let fim = fimDoBloco, quando >= fim { dia?.concluido = true }
+            var ultima = e.ultima
+            if let apaga, quando >= apaga { ultima = nil }
+            entradas.append(VendaEntrada(date: quando, conta: e.conta, ultima: ultima, interativo: e.interativo, dia: dia))
         }
         return Timeline(entries: entradas, policy: .after(Date().addingTimeInterval(15 * 60)))
     }
@@ -87,6 +98,7 @@ struct VendaProvedor: TimelineProvider {
         } else if let p = QuickArmazem.painel, p.conta == conta, p.data == hoje {
             dia = .doApp(p)
         }
+        if let fim = dia?.fim, dia?.pausado == false, fim <= Date() { dia?.concluido = true }
         return VendaEntrada(date: Date(), conta: conta, ultima: ultima, interativo: QuickArmazem.interativo, dia: dia)
     }
 }
@@ -130,8 +142,8 @@ private struct Cabecalho: View {
             Text("DEFCON 4").font(.system(size: compacto ? 11 : 13, weight: .black))
             Spacer(minLength: 4)
             if !compacto {
-                Text(d.pausado ? "● EM PAUSA" : "● EM OPERAÇÃO").font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(d.pausado ? Estilo.apagado : Estilo.verde)
+                Text(d.concluido ? "● BLOCO CONCLUÍDO" : d.pausado ? "● EM PAUSA" : "● EM OPERAÇÃO").font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(d.pausado || d.concluido ? Estilo.apagado : Estilo.verde)
             }
         }
         .foregroundStyle(Estilo.ouro)
@@ -144,7 +156,10 @@ private struct Relogio: View {
     let d: DiaQuick
     let tamanho: CGFloat
     var body: some View {
-        if d.pausado {
+        if d.concluido {
+            // the hour is over: a fixed 0:00, and the buttons dim (the server refuses a sale now)
+            Text("0:00").font(.system(size: tamanho, weight: .heavy, design: .rounded)).monospacedDigit().foregroundStyle(Estilo.apagado)
+        } else if d.pausado {
             Text("PAUSA").font(.system(size: tamanho * 0.7, weight: .black, design: .rounded)).foregroundStyle(Estilo.apagado)
         } else if let i = d.inicio, let f = d.fim {
             Text(timerInterval: i...max(i, f), countsDown: true)
@@ -282,7 +297,7 @@ private struct Grande: View {
                 Text("VENDA RÁPIDA").font(.system(size: 9.5, weight: .bold)).tracking(2.5).foregroundStyle(Estilo.apagado)
                 HStack(spacing: 8) {
                     if d.opcoes.isEmpty { SemOpcao(alto: 50) }
-                    ForEach(d.opcoes.prefix(2), id: \.id) { BotaoVenda(o: $0, origem: "widget", alto: 50, apagado: d.pausado) }
+                    ForEach(d.opcoes.prefix(2), id: \.id) { BotaoVenda(o: $0, origem: "widget", alto: 50, apagado: d.pausado || d.concluido) }
                 }
                 BotaoAbordagem(origem: "widget", alto: 36)
                 UltimaOperacao(u: e.ultima)
@@ -323,7 +338,7 @@ private struct Medio: View {
             if e.interativo {
                 VStack(spacing: 6) {
                     if d.opcoes.isEmpty { SemOpcao(alto: 72) }
-                    ForEach(d.opcoes.prefix(2), id: \.id) { BotaoVenda(o: $0, origem: "widget", alto: d.opcoes.count > 1 ? 40 : 72, apagado: d.pausado) }
+                    ForEach(d.opcoes.prefix(2), id: \.id) { BotaoVenda(o: $0, origem: "widget", alto: d.opcoes.count > 1 ? 40 : 72, apagado: d.pausado || d.concluido) }
                     BotaoAbordagem(origem: "widget", alto: 32)
                 }
                 .frame(width: 138)
@@ -345,7 +360,7 @@ private struct Pequeno: View {
                 .minimumScaleFactor(0.6).lineLimit(1)
             BarraOuro(valor: d.progresso, altura: 4)
             if e.interativo {
-                if let o = d.opcoes.first { BotaoVenda(o: o, origem: "widget", alto: 40, apagado: d.pausado) } else { SemOpcao(alto: 40) }
+                if let o = d.opcoes.first { BotaoVenda(o: o, origem: "widget", alto: 40, apagado: d.pausado || d.concluido) } else { SemOpcao(alto: 40) }
                 BotaoAbordagem(origem: "widget", alto: 26)
             } else {
                 Faltam(d: d, tamanho: 10)
