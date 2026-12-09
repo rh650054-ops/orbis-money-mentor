@@ -1,6 +1,7 @@
 import Capacitor
 import Foundation
 import UIKit
+import UserNotifications
 import WidgetKit
 #if canImport(ActivityKit)
 import ActivityKit
@@ -21,7 +22,10 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "definirInterativo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "atividade", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "limpar", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "estado", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "estado", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "vibrar", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "agendarAviso", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cancelarAviso", returnType: CAPPluginReturnPromise)
     ]
 
     /// Performance widget reloads: at most one per 30 s (WidgetKit budget), but never dropped. A change
@@ -198,14 +202,64 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
+// 09/12 (Rick): sales feedback and the end of each DEFCON block. A light tap of the Taptic Engine
+// after a sale (WKWebView ignores navigator.vibrate on the iPhone), a stronger one at a block's end,
+// and a local notification scheduled for the block's end, so the seller knows even with the phone
+// in the pocket. Nothing leaves the phone.
+
+extension VantQuickPlugin {
+    @objc func vibrar(_ call: CAPPluginCall) {
+        let tipo = call.getString("tipo") ?? "venda"
+        DispatchQueue.main.async {
+            if tipo == "bloco" {
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            } else {
+                let g = UIImpactFeedbackGenerator(style: .medium)
+                g.prepare()
+                g.impactOccurred()
+            }
+            call.resolve()
+        }
+    }
+
+    /// { id, quando (ms since 1970), titulo, texto }: one pending notice per id (rescheduling replaces it).
+    @objc func agendarAviso(_ call: CAPPluginCall) {
+        guard let id = call.getString("id"), let quando = call.getDouble("quando"),
+              let titulo = call.getString("titulo"), let texto = call.getString("texto") else { return call.reject("dados") }
+        let data = Date(timeIntervalSince1970: quando / 1000)
+        let intervalo = data.timeIntervalSinceNow
+        guard intervalo > 1 else { return call.resolve() }
+        let centro = UNUserNotificationCenter.current()
+        centro.requestAuthorization(options: [.alert, .sound]) { ok, _ in
+            guard ok else { return call.resolve() }
+            let conteudo = UNMutableNotificationContent()
+            conteudo.title = titulo
+            conteudo.body = texto
+            conteudo.sound = .default
+            if #available(iOS 15.0, *) { conteudo.interruptionLevel = .timeSensitive }
+            let pedido = UNNotificationRequest(identifier: "vant.\(id)", content: conteudo,
+                                               trigger: UNTimeIntervalNotificationTrigger(timeInterval: intervalo, repeats: false))
+            centro.removePendingNotificationRequests(withIdentifiers: ["vant.\(id)"])
+            centro.add(pedido) { _ in call.resolve() }
+        }
+    }
+
+    @objc func cancelarAviso(_ call: CAPPluginCall) {
+        guard let id = call.getString("id") else { return call.resolve() }
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["vant.\(id)"])
+        call.resolve()
+    }
+}
+
 #if canImport(ActivityKit)
 /// One DEFCON Live Activity at a time, of the signed-in account.
 @available(iOS 16.2, *)
 enum GerenteAtividade {
     static func atualizar(conta: String, estado: QuickAtributos.ContentState) async {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        // stale 15 min after the block's end: the lock screen shows it as old, never as live
-        let conteudo = ActivityContent(state: estado, staleDate: estado.blocoFim.addingTimeInterval(15 * 60))
+        // 09/12: stale exactly at the block's end, so the countdown never freezes at 0:00 — the
+        // views then say "Bloco encerrado" until the app opens the next block (paused: no end)
+        let conteudo = ActivityContent(state: estado, staleDate: estado.pausado ? nil : estado.blocoFim)
         let atuais = Activity<QuickAtributos>.activities
         if let daConta = atuais.first(where: { $0.attributes.conta == conta }) {
             await daConta.update(conteudo)

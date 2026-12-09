@@ -14,6 +14,11 @@ interface PluginQuick {
   atividade(o: { acao: "atualizar"; dados: Atividade } | { acao: "encerrar" }): Promise<void>;
   limpar(): Promise<void>;
   estado(): Promise<EstadoQuick>;
+  /** 09/12: Taptic Engine (WKWebView ignores navigator.vibrate on the iPhone) */
+  vibrar(o: { tipo: "venda" | "bloco" }): Promise<void>;
+  /** 09/12: a local notification at `quando` (ms); one pending per id */
+  agendarAviso(o: { id: string; quando: number; titulo: string; texto: string }): Promise<void>;
+  cancelarAviso(o: { id: string }): Promise<void>;
 }
 
 /** Diagnosis of the widget channel (Minha Conta). */
@@ -51,4 +56,7 @@ export const quick = {
   encerrarAtividade: () => seguro(() => nativo.atividade({ acao: "encerrar" }), undefined),
   limpar: () => seguro(() => nativo.limpar(), undefined),
   estado: () => seguro<EstadoQuick | null>(() => nativo.estado(), null),
+  vibrar: (tipo: "venda" | "bloco") => seguro(() => nativo.vibrar({ tipo }), undefined),
+  agendarAviso: (id: string, quando: number, titulo: string, texto: string) => seguro(() => nativo.agendarAviso({ id, quando, titulo, texto }), undefined),
+  cancelarAviso: (id: string) => seguro(() => nativo.cancelarAviso({ id }), undefined),
 };

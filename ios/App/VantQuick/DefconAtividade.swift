@@ -8,7 +8,7 @@ import WidgetKit
 struct DefconAtividade: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: QuickAtributos.self) { ctx in
-            TelaBloqueada(s: ctx.state)
+            TelaBloqueada(s: ctx.state, encerrado: ctx.isStale)
                 .activityBackgroundTint(Color.black)
                 .activitySystemActionForegroundColor(Estilo.ouro)
         } dynamicIsland: { ctx in
@@ -20,7 +20,7 @@ struct DefconAtividade: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Cronometro(s: ctx.state, tamanho: 22).frame(maxWidth: 90, alignment: .trailing)
+                    Cronometro(s: ctx.state, tamanho: 22, encerrado: ctx.isStale).frame(maxWidth: 90, alignment: .trailing)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 6) {
@@ -36,9 +36,9 @@ struct DefconAtividade: Widget {
             } compactLeading: {
                 Text(Estilo.reaisCurto(ctx.state.faturamentoBloco)).font(.system(size: 13, weight: .black)).foregroundStyle(Estilo.ouro)
             } compactTrailing: {
-                Cronometro(s: ctx.state, tamanho: 13).frame(maxWidth: 48)
+                Cronometro(s: ctx.state, tamanho: 13, encerrado: ctx.isStale).frame(maxWidth: 48)
             } minimal: {
-                Cronometro(s: ctx.state, tamanho: 11)
+                Cronometro(s: ctx.state, tamanho: 11, encerrado: ctx.isStale)
             }
             .keylineTint(Estilo.ouro)
         }
@@ -49,12 +49,18 @@ private func progresso(_ s: QuickAtributos.ContentState) -> Double {
     s.metaHora > 0 ? min(1, s.faturamentoBloco / s.metaHora) : 0
 }
 
-/// The block countdown; "Pausa" during a break.
+/// The block countdown; "Pausa" during a break. 09/12 (Rick): "cronômetro do Quick travado em 0:00" —
+/// once the block's hour is over (the activity goes stale at the block's end) it says the block
+/// ended instead of a frozen 0:00, until the app opens the next block.
 struct Cronometro: View {
     let s: QuickAtributos.ContentState
     let tamanho: CGFloat
+    var encerrado: Bool = false
     var body: some View {
-        if s.pausado {
+        if !s.pausado && (encerrado || s.blocoFim <= s.blocoInicio) {
+            Text(tamanho < 16 ? "FIM" : "Encerrado").font(.system(size: tamanho * (tamanho < 16 ? 0.85 : 0.7), weight: .black, design: .rounded))
+                .foregroundStyle(Estilo.ouro).lineLimit(1).minimumScaleFactor(0.6)
+        } else if s.pausado {
             Text("Pausa").font(.system(size: tamanho, weight: .black)).foregroundStyle(Estilo.apagado)
         } else {
             Text(timerInterval: s.blocoInicio...max(s.blocoInicio, s.blocoFim), countsDown: true)
@@ -71,6 +77,7 @@ struct Cronometro: View {
 /// one line. The last operation shows in the header for a moment, never as a fixed line.
 struct TelaBloqueada: View {
     let s: QuickAtributos.ContentState
+    var encerrado: Bool = false
     private var progressoDia: Double { s.metaDia > 0 ? min(1, s.faturamentoDia / s.metaDia) : 0 }
     private var conversao: String { s.abordagensDia > 0 ? Estilo.porcento(Double(s.vendasDia) / Double(s.abordagensDia)) : "—" }
     private static let tinta = Color(red: 26 / 255, green: 18 / 255, blue: 0)
@@ -90,8 +97,8 @@ struct TelaBloqueada: View {
                         .font(.system(size: 10.5, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                         .foregroundStyle(s.avisoOk ? Estilo.verde : Estilo.coral)
                 } else {
-                    Text(s.pausado ? "DEFCON EM PAUSA" : "DEFCON ATIVO").font(.system(size: 10.5, weight: .bold))
-                        .foregroundStyle(s.pausado ? Estilo.apagado : Estilo.ouro)
+                    Text(encerrado && !s.pausado ? "BLOCO \(s.bloco) ENCERRADO · ABRA O VANT" : s.pausado ? "DEFCON EM PAUSA" : "DEFCON ATIVO").font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(s.pausado ? Estilo.apagado : Estilo.ouro).lineLimit(1).minimumScaleFactor(0.7)
                 }
             }
             HStack(alignment: .lastTextBaseline) {
@@ -103,7 +110,7 @@ struct TelaBloqueada: View {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 0) {
                     Text("Tempo restante").font(.system(size: 10, weight: .semibold)).foregroundStyle(Estilo.apagado)
-                    Cronometro(s: s, tamanho: 21)
+                    Cronometro(s: s, tamanho: 21, encerrado: encerrado)
                 }
             }
             BarraOuro(valor: progressoDia, altura: 5)

@@ -3,6 +3,7 @@ import { getBrazilDate } from "@/shared/lib/date-utils";
 import { quick, temQuick } from "../api/ponte";
 import { lerConfig } from "../lib/memoria";
 import { atividadeDoBloco, painelDoDia } from "../lib/regras";
+import { avisoFimDoBloco } from "../lib/feedback";
 
 /** The DEFCON numbers VANT Quick mirrors (from useDefconChallenge). */
 export interface DefconParaEspelho {
@@ -57,4 +58,14 @@ export function useEspelhoQuick(conta: string | null, d: DefconParaEspelho) {
     if (a) void quick.atualizarAtividade(a);
   }, [conta, d.loading, d.phase, d.currentBlockIndex, d.blocks.length, bloco?.achieved_amount, bloco?.target_amount, d.blockSalesCount, inicio, fim,
       d.totalSold, d.dailyGoal, d.totalSalesCount, d.totalApproaches, d.sessionId]);
+
+  // 09/12 (Rick): a notification at the end of the running block (sound + banner even with the phone
+  // in the pocket). Rescheduled whenever the block or its end changes; cancelled on pause, report,
+  // end of the DEFCON or practice run.
+  useEffect(() => {
+    if (!temQuick() || !conta || d.loading) return;
+    if (d.phase !== "running" || !fim || fim <= Date.now()) { void quick.cancelarAviso("fim-bloco"); return; }
+    const t = avisoFimDoBloco(d.currentBlockIndex + 1, Math.max(d.currentBlockIndex + 1, d.blocks.length));
+    void quick.agendarAviso("fim-bloco", fim, t.titulo, t.texto);
+  }, [conta, d.loading, d.phase, d.currentBlockIndex, d.blocks.length, fim]);
 }

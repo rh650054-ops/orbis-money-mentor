@@ -207,6 +207,31 @@ class CelebrationSoundManager {
     }
   }
 
+  // 09/12 (Rick): a sale was registered — a short, bright "cha-ching" (two quick high notes), under
+  // 0.3 s so a row of sales never overlaps into noise
+  async playSale() {
+    if (!this.enabled) return;
+    try {
+      const ctx = await this.resumeContext();
+      const now = ctx.currentTime;
+      ([[1318.5, 0], [1760, 0.07]] as const).forEach(([freq, delay]) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0, now + delay);
+        gain.gain.linearRampToValueAtTime(0.16, now + delay + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.005, now + delay + 0.18);
+        osc.start(now + delay);
+        osc.stop(now + delay + 0.2);
+      });
+    } catch (e) {
+      console.warn('Could not play sale sound:', e);
+    }
+  }
+
   // Quick notification blip
   async playNotification() {
     if (!this.enabled) return;

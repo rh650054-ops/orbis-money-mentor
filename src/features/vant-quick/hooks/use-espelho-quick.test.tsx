@@ -9,6 +9,8 @@ vi.mock("../api/ponte", () => ({
     salvarPainel: async (p: unknown) => { chamadas.push({ nome: "painel", arg: p }); },
     atualizarAtividade: async (a: unknown) => { chamadas.push({ nome: "atividade", arg: a }); },
     encerrarAtividade: async () => { chamadas.push({ nome: "encerrar" }); },
+    agendarAviso: async (id: string, quando: number, titulo: string, texto: string) => { chamadas.push({ nome: "aviso", arg: { id, quando, titulo, texto } }); },
+    cancelarAviso: async (id: string) => { chamadas.push({ nome: "cancelar-aviso", arg: id }); },
   },
 }));
 
@@ -77,5 +79,23 @@ describe("VANT Quick mirror of the DEFCON", () => {
     renderHook(() => useEspelhoQuick(null, base));
     await act(async () => { vi.advanceTimersByTime(2000); });
     expect(chamadas).toEqual([]);
+  });
+
+  // 09/12 (Rick): "alerta sonoro, tátil e notificação ao finalizar cada bloco"
+  it("schedules a notice for the end of the running block, and cancels it on pause", async () => {
+    vi.setSystemTime(new Date("2026-11-28T11:10:00Z"));
+    const { rerender } = renderHook((d: DefconParaEspelho) => useEspelhoQuick(CONTA, d), { initialProps: base });
+    expect(so("aviso")).toHaveLength(1);
+    expect(so("aviso")[0]!.arg).toMatchObject({ id: "fim-bloco", quando: fim.getTime(), titulo: "Bloco 2 de 2 encerrado" });
+    expect((so("aviso")[0]!.arg as { texto: string }).texto).toContain("Último bloco");
+    rerender({ ...base, phase: "break" });
+    expect(so("cancelar-aviso")).toHaveLength(1);
+  });
+
+  it("a block already over gets no notice in the past", async () => {
+    vi.setSystemTime(new Date("2026-11-28T12:30:00Z"));
+    renderHook((d: DefconParaEspelho) => useEspelhoQuick(CONTA, d), { initialProps: base });
+    expect(so("aviso")).toHaveLength(0);
+    expect(so("cancelar-aviso")).toHaveLength(1);
   });
 });

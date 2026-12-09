@@ -76,6 +76,11 @@ struct VendaProvedor: TimelineProvider {
             let some = Date(timeIntervalSince1970: u.quando / 1000).addingTimeInterval(180)
             if some > e.date { entradas.append(VendaEntrada(date: some, conta: e.conta, ultima: nil, interativo: e.interativo, dia: e.dia)) }
         }
+        // 09/12: a new entry at the block's end, so the widget redraws "Encerrado" instead of 0:00
+        if let f = e.dia?.fim, f > e.date, !(e.dia?.pausado ?? true) {
+            entradas.append(VendaEntrada(date: f, conta: e.conta, ultima: nil, interativo: e.interativo, dia: e.dia))
+            entradas.sort { $0.date < $1.date }
+        }
         return Timeline(entries: entradas, policy: .after(Date().addingTimeInterval(15 * 60)))
     }
     private func agora() -> VendaEntrada {
@@ -143,9 +148,14 @@ private struct Cabecalho: View {
 private struct Relogio: View {
     let d: DiaQuick
     let tamanho: CGFloat
+    var agora: Date = Date()
     var body: some View {
         if d.pausado {
             Text("PAUSA").font(.system(size: tamanho * 0.7, weight: .black, design: .rounded)).foregroundStyle(Estilo.apagado)
+        } else if let f = d.fim, f <= agora {
+            // 09/12: the block's hour is over: never a frozen 0:00 (the app opens the next block)
+            Text("Encerrado").font(.system(size: tamanho * 0.62, weight: .black, design: .rounded)).foregroundStyle(Estilo.ouro)
+                .lineLimit(1).minimumScaleFactor(0.6)
         } else if let i = d.inicio, let f = d.fim {
             Text(timerInterval: i...max(i, f), countsDown: true)
                 .font(.system(size: tamanho, weight: .heavy, design: .rounded)).monospacedDigit()

@@ -15,6 +15,7 @@ import {
   novaLinhaVenda, guardarVendaOffline, guardarTotalSessaoOffline, apagarVendaOffline, type LinhaVenda,
 } from "@/shared/lib/venda-offline";
 import { enviarFila } from "@/shared/lib/offline-sync";
+import { feedbackFimDoBloco, feedbackVenda } from "@/features/vant-quick";
 import {
   temSinal, filaAtualizar, filaContadoresBloco, lerFilaDoDia, aplicarFilaNosBlocos, juntarVendas,
   salvarRetrato, lerRetrato, retratoValido, contarPendentes, type TabelaFila,
@@ -348,8 +349,8 @@ export function useDefconChallenge(userId: string | undefined) {
       await saveBlockApproaches(sid, idx, blockApproachesRef.current, undefined, true);
     }
 
-    // Play block complete alert sound
-    celebrationSounds.playSuccess();
+    // Block complete: sound + strong vibration (09/12); the notice for the pocket was scheduled
+    feedbackFimDoBloco();
 
     // Calculate block sold amount
     const blockSold = currentBlock
@@ -1208,6 +1209,9 @@ export function useDefconChallenge(userId: string | undefined) {
 
     const currentBlock = blocks[currentBlockIndex];
     if (!currentBlock) return;
+    // 09/12 (Rick): sound + light vibration on the seller's own tap (a VANT Quick widget tap
+    // arrives here with its id and already gave the system's feedback on the lock screen)
+    if (!idVenda) feedbackVenda();
 
     const newDinheiro = round2(currentBlock.valor_dinheiro + (method === "dinheiro" ? amount : 0));
     const newPix = round2(currentBlock.valor_pix + (method === "pix" ? amount : 0));
