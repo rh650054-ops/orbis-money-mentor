@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { toast } from "@/shared/hooks/use-toast";
 import { GoldenTicket } from "@/components/competitions/GoldenTicket";
+import { TEM_X1 } from "@/app/so-web";
 
 // Preview do bilhete dourado — pra ver, testar (arrastar + som) e personalizar.
 // Dados de exemplo (o padrão do mockup). Depois ligamos no fluxo da competição.
@@ -26,7 +27,7 @@ export default function BilhetePreview() {
       commissionNote="Cada faixa vale para os indicados dentro dela. Quanto mais você traz, mais alta fica sua faixa."
       onAccept={() => {
         toast({ title: "Desafio aceito! 🔥", description: "Bora pro topo do ranking." });
-        navigate("/competitions");
+        navigate(TEM_X1 ? "/competitions" : "/ranking");
       }}
     />
   );

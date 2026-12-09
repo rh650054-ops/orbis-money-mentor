@@ -112,7 +112,7 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func guardarCredencial(_ call: CAPPluginCall) {
         guard let token = call.getString("token"), token.hasPrefix("vq1_"), token.count == 68,
               let servidor = call.getString("servidor"), servidor.hasPrefix("https://") else { return call.reject("dados") }
-        guard QuickCofre.guardar(token) else { return call.reject("keychain") }
+        guard QuickKeychain.guardar(token) else { return call.reject("keychain") }
         QuickArmazem.servidor = servidor
         call.resolve()
     }

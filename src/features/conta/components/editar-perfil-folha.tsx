@@ -7,6 +7,7 @@ import type { Conta, PerfilPublico } from "../types";
 import { useRankingVisivelMutation, useSalvarPerfilMutation } from "../api/use-conta-mutations";
 import { Botao, Campo, COR, Folha, INPUT, LinhaToggle } from "@/shared/components/vant-ui";
 import { FotoConta } from "./foto-conta";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 const doConta = (c: Conta): PerfilPublico => ({
   nickname: c.nickname ?? "", bio: c.bio ?? "", what_i_sell: c.what_i_sell ?? "", where_i_sell: c.where_i_sell ?? "",
@@ -44,7 +45,7 @@ export function EditarPerfilFolha({ aberta, onFechar, conta, onFoto }: Props) {
   };
 
   return (
-    <Folha aberta={aberta} onFechar={onFechar} titulo="Editar perfil público" sub="O que outros vendedores veem no ranking, nas competições e no X1.">
+    <Folha aberta={aberta} onFechar={onFechar} titulo="Editar perfil público" sub={ALVO_IOS ? "O que outros vendedores veem no ranking." : "O que outros vendedores veem no ranking, nas competições e no X1."}>
       <Parte titulo="IDENTIDADE">
         <div className="flex items-center gap-3">
           <FotoConta url={conta.avatar_url} nome={f.nickname} tamanho={56} />

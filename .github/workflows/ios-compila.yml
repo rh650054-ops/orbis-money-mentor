@@ -45,7 +45,7 @@ jobs:
           xcrun swiftc -O -o "$RUNNER_TEMP/ordem" \
             ios/App/VantQuickCompartilhado/QuickServidor.swift \
             ios/App/VantQuickCompartilhado/QuickArmazem.swift \
-            ios/App/VantQuickCompartilhado/QuickCofre.swift \
+            ios/App/VantQuickCompartilhado/QuickKeychain.swift \
             ios/VantQuickTestes/main.swift
           "$RUNNER_TEMP/ordem"
       - name: Install dependencies
