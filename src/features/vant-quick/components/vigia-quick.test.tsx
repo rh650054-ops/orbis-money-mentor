@@ -19,8 +19,11 @@ vi.mock("../api/ponte", () => ({
     limpar: async () => { chamadas.push("limpar"); },
     definirConta: async (c: string | null) => { chamadas.push(`conta:${c}`); },
     salvarConfig: async (v: number | null) => { chamadas.push(`config:${v}`); },
+    preferencias: async (som: boolean, vibracao: boolean) => { prefs.push(`${som}/${vibracao}`); },
+    vibrar: async (t: string) => { toques.push(t); },
   },
 }));
+const prefs: string[] = [], toques: string[] = [];
 
 import { salvarConfig, lerConfig } from "../lib/memoria";
 import { VigiaQuick } from "./vigia-quick";
@@ -28,7 +31,7 @@ import { VigiaQuick } from "./vigia-quick";
 function Onde() { return <p data-testid="rota">{useLocation().pathname}</p>; }
 const montar = (rota = "/") => render(<MemoryRouter initialEntries={[rota]}><VigiaQuick /><Routes><Route path="*" element={<Onde />} /></Routes></MemoryRouter>);
 
-beforeEach(() => { chamadas.length = 0; revogados.length = 0; localStorage.clear(); usuario = { id: A }; carregando = false; sessao = { access_token: "jwt-de-A" }; });
+beforeEach(() => { chamadas.length = 0; prefs.length = 0; toques.length = 0; revogados.length = 0; localStorage.clear(); usuario = { id: A }; carregando = false; sessao = { access_token: "jwt-de-A" }; });
 
 describe("VANT Quick's guard", () => {
   it("stamps the signed-in account and its quick sale for the widget", async () => {
@@ -75,5 +78,19 @@ describe("VANT Quick's guard", () => {
     await act(async () => { await Promise.resolve(); });
     expect(chamadas).not.toContain("limpar");
     expect(revogados).toEqual([]);
+  });
+  it("sale feedback on the iPhone: Sons/Vibração reach the native side (and again when changed), haptics go through the bridge", async () => {
+    const { definirVibracao, vendaSalva, _zerar } = await import("@/shared/lib/feedback-venda");
+    _zerar();
+    const r = montar();
+    await waitFor(() => expect(prefs).toEqual(["true/true"]));
+    act(() => definirVibracao(false));
+    await waitFor(() => expect(prefs).toEqual(["true/true", "true/false"]));
+    act(() => definirVibracao(true));
+    vendaSalva("venda-1");
+    expect(toques).toEqual(["venda"]);
+    r.unmount();
+    vendaSalva("venda-2");
+    expect(toques).toEqual(["venda"]); // bridge unplugged with the guard
   });
 });

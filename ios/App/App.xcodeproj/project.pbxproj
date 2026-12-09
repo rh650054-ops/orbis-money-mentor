@@ -10,6 +10,8 @@
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
+		A7C0DE0000000000000000B2 /* vant-venda.wav in Resources */ = {isa = PBXBuildFile; fileRef = A7C0DE0000000000000000B1 /* vant-venda.wav */; };
+		A7C0DE0000000000000000B4 /* vant-bloco.wav in Resources */ = {isa = PBXBuildFile; fileRef = A7C0DE0000000000000000B3 /* vant-bloco.wav */; };
 		4A1C0DE12E9A000100A1B2C3 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 4A1C0DE02E9A000100A1B2C3 /* PrivacyInfo.xcprivacy */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
@@ -54,6 +56,8 @@
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
+		A7C0DE0000000000000000B1 /* vant-venda.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "vant-venda.wav"; sourceTree = "<group>"; };
+		A7C0DE0000000000000000B3 /* vant-bloco.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "vant-bloco.wav"; sourceTree = "<group>"; };
 		4A1C0DE02E9A000100A1B2C3 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -176,6 +180,8 @@
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				4A1C0DE02E9A000100A1B2C3 /* PrivacyInfo.xcprivacy */,
+				A7C0DE0000000000000000B1 /* vant-venda.wav */,
+				A7C0DE0000000000000000B3 /* vant-bloco.wav */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
@@ -419,6 +425,8 @@
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				4A1C0DE12E9A000100A1B2C3 /* PrivacyInfo.xcprivacy in Resources */,
+				A7C0DE0000000000000000B2 /* vant-venda.wav in Resources */,
+				A7C0DE0000000000000000B4 /* vant-bloco.wav in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 			);

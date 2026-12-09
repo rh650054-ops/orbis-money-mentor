@@ -29,6 +29,8 @@ enum QuickArmazem {
         static let servidor = "servidor", interativo = "interativo", painelServidor = "painel-servidor", duvida = "duvida"
         static let mes = "mes"
         static let todas = [conta, painel, config, pendentes, ultima, leitura, servidor, interativo, painelServidor, duvida, mes]
+        /// not in `todas`: the phone owner's taste, not account data (sign-out keeps it)
+        static let preferencias = "preferencias"
     }
 
     /// One tap on the widget. It carries no amount: the app uses its own configuration.
@@ -206,6 +208,14 @@ enum QuickArmazem {
         let daConta = todos.filter { $0.nome.conta == conta }.sorted { $0.nome > $1.nome }
         for velho in daConta.dropFirst(manter) { try? FileManager.default.removeItem(at: velho.url) }
     }
+    /// "Sons" and "Vibração" of the app's Configurações (09/12), for what the native side plays by
+    /// itself: the sale sound of a lock screen tap and the sound of the block-end notification.
+    struct Preferencias: Codable, Equatable { var som = true; var vibracao = true }
+    static var preferencias: Preferencias {
+        get { ler(Preferencias.self, Chave.preferencias) ?? Preferencias() }
+        set { gravar(newValue, Chave.preferencias) }
+    }
+
     /// The last tap whose answer never arrived: asked about later (QuickAcao.resolverDuvida).
     struct Duvida: Codable { let id: String; let tipo: String; let conta: String; let quando: Double }
     static var duvida: Duvida? { get { ler(Duvida.self, Chave.duvida) } set { gravar(newValue, Chave.duvida) } }

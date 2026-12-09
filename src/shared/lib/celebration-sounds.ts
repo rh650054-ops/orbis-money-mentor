@@ -3,7 +3,9 @@
 
 class CelebrationSoundManager {
   private audioContext: AudioContext | null = null;
-  private enabled: boolean = true;
+  // the stored choice counts from the first sound (before 09/12 it only applied after the
+  // Configurações screen had been opened in that app run)
+  private enabled: boolean = (() => { try { return localStorage.getItem("orbis_sounds_enabled") !== "false"; } catch { return true; } })();
 
   private getAudioContext(): AudioContext {
     if (!this.audioContext) {
