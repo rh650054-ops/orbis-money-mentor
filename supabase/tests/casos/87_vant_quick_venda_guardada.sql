@@ -4,6 +4,7 @@
 create table if not exists public.competitions (id uuid primary key default gen_random_uuid(), starts_at timestamptz, ends_at timestamptz, status text);
 create table if not exists public.competition_participants (id uuid primary key default gen_random_uuid(), competition_id uuid, user_id uuid);
 \ir ../../migrations/20261205130000_vant_quick_venda_guardada.sql
+\ir ../../migrations/20261209140000_vant_quick_guardada_apos_bloco.sql
 
 create or replace function pg_temp.u(p text) returns uuid language sql immutable as $$ select md5('u-' || p)::uuid $$;
 create or replace function pg_temp.id(p text) returns uuid language sql immutable as $$ select md5('id-' || p)::uuid $$;

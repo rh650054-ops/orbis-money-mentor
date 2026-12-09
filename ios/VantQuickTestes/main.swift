@@ -403,5 +403,36 @@ do {
     checar("20l ...and is account data: sign-out wipes it", QuickArmazem.blocoDoApp == nil)
 }
 
+// 21. Rick, 09/12: after 0:00 nothing new is registered by the Quick, with or without a connection.
+//     A sale tap that got no answer from the server is kept on the phone only inside the block's hour.
+do {
+    let antes = t0.addingTimeInterval(3000), depois = t0.addingTimeInterval(3700)
+    checar("21a block running, tap inside the hour, no answer: kept on the phone (as build 46)",
+           QuickEstado.podeGuardarToque(atividade: noBloco("bloco"), painel: nil, toque: antes))
+    checar("21b tap after the block's hour, no answer: NOT kept (it would land in the ended block)",
+           !QuickEstado.podeGuardarToque(atividade: noBloco("bloco"), painel: nil, toque: depois))
+    checar("21c block report on screen, break, break over, DEFCON over: not kept",
+           ["relatorio", "intervalo", "encerrado"].allSatisfy { !QuickEstado.podeGuardarToque(atividade: noBloco($0, pausado: true, ate: 3900), painel: nil, toque: depois) }
+           && !QuickEstado.podeGuardarToque(atividade: noBloco("intervalo", pausado: true, ate: 3900), painel: nil, toque: t0.addingTimeInterval(4000)))
+    checar("21d a pause is not this rule: kept, as before",
+           QuickEstado.podeGuardarToque(atividade: noBloco("pausa", pausado: true), painel: nil, toque: antes))
+    let painelVelho = painel(gerado: 1000, bloco: 3, dia: 300, fatBloco: 120)   // server: running, its end at 60 min
+    checar("21e resumed on this phone without a connection (the hour moved 10 min): a tap at 61 min is inside the block, kept,"
+           + " even with the last server panel still showing the old end (the app's own timing wins)",
+           QuickEstado.podeGuardarToque(atividade: retomado, painel: painelVelho, toque: depois))
+    checar("21f no Live Activity: the server panel decides (past its end: not kept; inside the hour: kept)",
+           !QuickEstado.podeGuardarToque(atividade: nil, painel: painelVelho, toque: depois)
+           && QuickEstado.podeGuardarToque(atividade: nil, painel: painelVelho, toque: antes))
+    checar("21g no Live Activity, block already closed by the app: not kept",
+           !QuickEstado.podeGuardarToque(atividade: nil, painel: painel(gerado: 1000, bloco: 3, dia: 300, fatBloco: 120, estado: "finalizado"), toque: antes))
+    checar("21h no Live Activity, block paused: kept, as before",
+           QuickEstado.podeGuardarToque(atividade: nil, painel: painel(gerado: 1000, bloco: 3, dia: 300, fatBloco: 120, estado: "pausado"), toque: depois))
+    checar("21i nothing known about the block: kept (a sale is never lost for lack of information)",
+           QuickEstado.podeGuardarToque(atividade: nil, painel: nil, toque: depois))
+    checar("21j a sale an older build kept after the hour: the server's answer keeps it on the phone for review, never dropped",
+           QuickServidor.situacaoDaSincronia(status: 409, ok: false, motivo: "revisao_bloco_concluido") == .revisao("revisao_bloco_concluido")
+           && QuickServidor.frase("revisao_bloco_concluido") == "Venda guardada precisa de revisão")
+}
+
 print("\n\(total - falhas)/\(total) ok")
 exit(falhas == 0 ? 0 : 1)

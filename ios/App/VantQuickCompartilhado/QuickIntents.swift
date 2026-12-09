@@ -77,7 +77,13 @@ enum QuickAcao {
             }
             await anunciar(id: id, tipo: tipo, estado: "recusada", texto: QuickServidor.frase(motivo), ok: false, painel: painel, conta: conta)
         case .inconclusiva:
-            if let v = guardavel {
+            // 09/12 (Rick): the same rule with or without a connection. A sale tapped after the
+            // block's hour is over is not kept for later (it would land in the ended block): the
+            // seller is told what the server would have answered.
+            if guardavel != nil, !QuickEstado.podeGuardarToque(atividade: vistaDaAtividade(conta), painel: painelDaConta(conta),
+                                                               toque: Date(timeIntervalSince1970: agora / 1000)) {
+                await anunciar(id: id, tipo: tipo, estado: "recusada", texto: QuickServidor.frase("bloco_concluido"), ok: false, conta: conta)
+            } else if let v = guardavel {
                 // 05/12 (build 46): written on the phone BEFORE anything is said; sent again with the
                 // same id later (if the server did get it, the resend is answered "repetido": once)
                 QuickArmazem.guardarVenda(v)
@@ -88,6 +94,18 @@ enum QuickAcao {
                 await anunciar(id: id, tipo: tipo, estado: "nao_confirmada", texto: "Sem conexão — \(nome.lowercased()) não confirmada", ok: false, conta: conta)
             }
         }
+    }
+
+    /// What the phone knows about the running block without asking the server (podeGuardarToque).
+    private static func vistaDaAtividade(_ conta: String) -> QuickVista? {
+        #if canImport(ActivityKit)
+        if #available(iOS 16.2, *) { return QuickAtividadeServidor.viva(conta)?.content.state.vista }
+        #endif
+        return nil
+    }
+    private static func painelDaConta(_ conta: String) -> QuickServidor.Painel? {
+        guard let ps = QuickArmazem.painelServidor, ps.conta == conta else { return nil }
+        return ps.painel
     }
 
     /// Everything of the moment of the tap, from the last server panel the phone has: the option's

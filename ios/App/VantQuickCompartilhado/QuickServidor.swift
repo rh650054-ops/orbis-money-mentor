@@ -151,7 +151,8 @@ enum QuickServidor {
         case "defcon_nao_habilitado", "desativado", "bloqueado": return "Registro rápido indisponível"
         case "credencial_invalida", "credencial_expirada": return "Abra a VANT para reconectar"
         case "encerrada": return "Não registrada — toque de novo"
-        case "revisao_mais_de_48h", "revisao_horario", "revisao_sessao", "revisao_ranking_encerrado", "revisao_valor", "revisao_produto", "revisao_nao_gravada":
+        case "revisao_mais_de_48h", "revisao_horario", "revisao_sessao", "revisao_ranking_encerrado", "revisao_valor", "revisao_produto", "revisao_nao_gravada",
+             "revisao_bloco_concluido":   // 09/12: kept by an older build after its block's hour was over
             return "Venda guardada precisa de revisão"
         default: return "Não registrada"
         }
@@ -357,6 +358,30 @@ enum QuickEstado {
     /// Activity's stale date). nil = nothing counts down, it stays as drawn until the next update.
     static func prazo(_ v: QuickVista, agora: Date) -> Date? {
         momento(v, agora: agora).relogio
+    }
+
+    /// A sale tap that got NO answer from the server: may the phone keep it to send later (the
+    /// offline queue of build 46)? Rick, 09/12: the same rule with or without a connection. With a
+    /// connection the server refuses a tap once the block's hour is over (bloco_concluido); without
+    /// one, the phone used to keep the sale and it landed in the ended block. Now it is not kept:
+    /// the seller reads "Bloco concluído — abra a VANT", exactly as online.
+    ///  - `atividade`: the Live Activity's state (the app's own timing: it knows a pause or a resume
+    ///    made on this phone even offline). Concluded, break, break over or DEFCON over: not kept;
+    ///  - `painel`: the last server panel, when there is no Live Activity (turned off in iOS);
+    ///  - nothing known about the block: kept, as before (a sale is never lost for lack of information).
+    /// A pause is not this rule: a tap during a pause is treated as it was before.
+    static func podeGuardarToque(atividade: QuickVista?, painel: QuickServidor.Painel?, toque: Date) -> Bool {
+        if let v = atividade {
+            switch momento(v, agora: toque).tela {
+            case .concluido, .intervalo, .proximo, .encerrado: return false
+            case .ativo, .pausa: return true
+            }
+        }
+        if let p = painel {
+            if p.blocoEstado == "finalizado" { return false }
+            if p.blocoEstado == "running", let fim = QuickOrdem.data(p.blocoFim), toque >= fim { return false }
+        }
+        return true
     }
 
     /// The block's money for the notification: the most recent the phone has (verified 09/12 for
