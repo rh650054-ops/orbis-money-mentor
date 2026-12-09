@@ -26,7 +26,7 @@ alter table public.profiles add column if not exists monthly_goal numeric, add c
 \ir ../../migrations/20261205120000_regra_unica_faturamento_lucro.sql
 \ir ../../migrations/20261208090000_meta_recalcula_ao_editar.sql
 \ir ../../migrations/20261208100000_meta_maior_missao_ou_planejamento.sql
-\ir ../../migrations/20261209120000_metas_hierarquia.sql
+\ir ../../migrations/20261209130000_metas_hierarquia.sql
 
 -- the mission's revenue for today is driven by a fake objetivo_lucro_meta_dia (its own math is case 86)
 create table pg_temp.missao (faturar numeric, trabalha boolean);
