@@ -3,9 +3,9 @@
    "Editar missão", que refaz a missão no fluxo de sempre — a nova substitui a atual.
    01/11: "Ver o dia a dia" abre o calendário do plano (acompanhar dia após dia). */
 import { useState } from "react";
-import { CalendarDays, Pencil } from "lucide-react";
+import { CalendarDays, Loader2, Pencil, XCircle } from "lucide-react";
 import { Gaveta } from "@/shared/components/gaveta";
-import { useDesafioAtualQuery } from "../api/use-objetivo-lucro";
+import { useCancelarDesafioMutation, useDesafioAtualQuery } from "../api/use-objetivo-lucro";
 import { DesafioCard } from "./desafio-card";
 import { DiaADia } from "./dia-a-dia";
 import { DiaDetalheSheet } from "./dia-detalhe-sheet";
@@ -18,6 +18,10 @@ export function MissaoAcoesSheet({ open, onOpenChange, onEditar }: { open: boole
   const [verDias, setVerDias] = useState(false);
   const [diaAberto, setDiaAberto] = useState<string | null>(null);  // 05/11: tap a day card
   const temPlano = !!d && d.plano.length > 0;
+  // 09/12 (Rick): a clear "Cancelar missão" next to "Editar missão" (two taps: cancel, confirm)
+  const cancelar = useCancelarDesafioMutation();
+  const [confirmar, setConfirmar] = useState(false);
+  const ativa = d?.status === "ativo";
   return (
     <Gaveta open={open} onOpenChange={onOpenChange} titulo="Sua missão" style={{ background: COR.fundo, borderColor: "#2a2416" }}>
       <div className="px-[18px] pt-1 space-y-3" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 24px)" }}>
@@ -31,7 +35,7 @@ export function MissaoAcoesSheet({ open, onOpenChange, onEditar }: { open: boole
             <span className="vant-missao-num text-[28px] leading-none shrink-0" style={{ color: COR.texto }}>{brl0(faturamentoDoPlano(d.plano, d.custo_unid, d.lucro_unid))}</span>
           </div>
         )}
-        {d ? <DesafioCard /> : <p className="text-[13px]" style={{ color: COR.sub }}>A missão foi apagada. A meta do dia volta a seguir o seu planejamento.</p>}
+        {d ? <DesafioCard /> : <p className="text-[13px]" style={{ color: COR.sub }}>A missão foi cancelada. A meta do dia volta a seguir o seu planejamento, e as vendas e o histórico continuam.</p>}
         {temPlano && (
           <button type="button" onClick={() => setVerDias((v) => !v)}
             className={`w-full h-[48px] rounded-[14px] inline-flex items-center justify-center gap-2 text-[14px] font-black ${PRESS}`}
@@ -41,11 +45,22 @@ export function MissaoAcoesSheet({ open, onOpenChange, onEditar }: { open: boole
         )}
         {temPlano && verDias && d && <DiaADia d={d} onDia={setDiaAberto} />}
         {d && <DiaDetalheSheet d={d} dia={diaAberto} onFechar={() => setDiaAberto(null)} />}
-        <button type="button" onClick={() => { onOpenChange(false); onEditar(); }}
-          className={`w-full h-[50px] rounded-[14px] inline-flex items-center justify-center gap-2 text-[14.5px] font-black ${PRESS}`}
-          style={{ background: "linear-gradient(180deg,#FFF1B3 0%,#FFC800 55%,#D9A800 100%)", color: "#1A1200" }}>
-          <Pencil className="w-4 h-4" /> {d ? "Editar missão" : "Criar nova missão"}
-        </button>
+        <div className={ativa ? "grid grid-cols-2 gap-2.5" : ""}>
+          <button type="button" onClick={() => { onOpenChange(false); onEditar(); }}
+            className={`w-full h-[50px] rounded-[14px] inline-flex items-center justify-center gap-2 text-[14.5px] font-black ${PRESS}`}
+            style={{ background: "linear-gradient(180deg,#FFF1B3 0%,#FFC800 55%,#D9A800 100%)", color: "#1A1200" }}>
+            <Pencil className="w-4 h-4" /> {d ? "Editar missão" : "Criar nova missão"}
+          </button>
+          {ativa && d && (
+            <button type="button" disabled={cancelar.isPending}
+              onClick={() => (confirmar ? cancelar.mutate(d.id, { onSuccess: () => setConfirmar(false) }) : setConfirmar(true))}
+              className={`w-full h-[50px] rounded-[14px] inline-flex items-center justify-center gap-2 text-[14px] font-black ${PRESS}`}
+              style={{ color: confirmar ? "#fff" : COR.vermelho, background: confirmar ? "#C9374A" : "transparent", border: `1px solid ${confirmar ? "#C9374A" : "rgba(229,115,127,.45)"}` }}>
+              {cancelar.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><XCircle className="w-4 h-4" /> {confirmar ? "Confirmar" : "Cancelar missão"}</>}
+            </button>
+          )}
+        </div>
+        {confirmar && ativa && <p className="text-[11.5px] text-center leading-snug" style={{ color: COR.sub }}>A missão para aqui. Suas vendas, custos e histórico continuam. A meta do DEFCON volta ao planejamento do mês.</p>}
         {d && <p className="text-[11px] text-center leading-snug" style={{ color: COR.mute }}>Editar refaz a missão com valor, prazo e dias novos. A nova substitui esta.</p>}
       </div>
     </Gaveta>

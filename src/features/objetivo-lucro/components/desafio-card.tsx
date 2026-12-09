@@ -1,9 +1,9 @@
 /* Active mission on Planejar → Objetivos: HUD card with the ring of real profit,
    one bar per day, today's target in units (live from DEFCON) and the Vant's read. */
 import { useState } from "react";
-import { Crosshair, Sparkles, Trash2, Trophy } from "lucide-react";
+import { Crosshair, Sparkles, Trophy, XCircle } from "lucide-react";
 import { formatCurrency } from "@/shared/lib/utils";
-import { useDesafioAtualQuery, useExcluirDesafioMutation } from "../api/use-objetivo-lucro";
+import { useCancelarDesafioMutation, useDesafioAtualQuery } from "../api/use-objetivo-lucro";
 import { nomeUnidade } from "../lib/plano";
 import { brl0 } from "../lib/formato";
 import { AnelProgresso } from "./anel-progresso";
@@ -13,7 +13,7 @@ import { COR } from "./ui";
 
 export function DesafioCard() {
   const { data: d } = useDesafioAtualQuery();
-  const excluir = useExcluirDesafioMutation();
+  const cancelar = useCancelarDesafioMutation();
   const [confirmar, setConfirmar] = useState(false);
   // 05/11 (Rick): tap a bar → how that day went, wherever this card appears
   const [diaAberto, setDiaAberto] = useState<string | null>(null);
@@ -92,12 +92,12 @@ export function DesafioCard() {
       <div className="mt-3 flex items-center justify-between gap-2">
         {/* 02/11 (Rick): dia fechado = recebido − custo da receita; hoje = estimativa com o calote médio */}
         <p className="text-[10.5px] leading-snug" style={{ color: COR.mute }}>lucro = recebido − {formatCurrency(d.analise.custo_receita || d.custo_unid)} por {nomeUnidade(d.analise.produto_nome, 1)} · hoje é estimativa até o banco fechar</p>
-        <button type="button" disabled={excluir.isPending}
-          onClick={() => (confirmar ? excluir.mutate(d.id) : setConfirmar(true))}
+        {ativo && <button type="button" disabled={cancelar.isPending}
+          onClick={() => (confirmar ? cancelar.mutate(d.id) : setConfirmar(true))}
           className="h-8 px-2.5 rounded-full text-[11.5px] font-bold inline-flex items-center gap-1 shrink-0"
           style={{ color: confirmar ? COR.vermelho : COR.mute, border: `1px solid ${confirmar ? "rgba(229,115,127,.4)" : COR.linha}` }}>
-          <Trash2 className="w-3.5 h-3.5" /> {confirmar ? "Confirmar" : "Abortar"}
-        </button>
+          <XCircle className="w-3.5 h-3.5" /> {confirmar ? "Confirmar cancelamento" : "Cancelar missão"}
+        </button>}
       </div>
     </section>
   );

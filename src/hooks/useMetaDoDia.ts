@@ -1,5 +1,7 @@
 /* META DO DIA — lê metas_dia pelo RPC meta_do_dia(), replaneja por meta_replanejar()
    e troca o modo (padrão / adaptativo) por meta_definir_modo().
+   09/12: meta de hoje personalizada (meta_hoje_definir / meta_hoje_restaurar) e qual meta guia o
+   DEFCON, planejamento ou missão (meta_referencia_definir). O servidor já alinha o plano de hoje.
    A conta é do servidor (cérebro); aqui é só leitura + invalidação. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -49,5 +51,20 @@ export function useMetaDoDia(userId: string | undefined, dia: string) {
       void qc.invalidateQueries({ queryKey: ["meta-do-dia"] });
     },
   });
-  return { meta: q.data ?? null, carregando: q.isLoading, replanejar, definirModo };
+  // 09/12: every goal change returns the recalculated row; the plan of today is aligned on the server
+  const aplicar = (fn: string) => async (args: object) => {
+    const { data, error } = await rpc.rpc(fn, args);
+    if (error) throw new Error(error.message);
+    return lerMetaDoDia(data);
+  };
+  const aoMudar = {
+    onSuccess: (m: MetaDoDia | null) => {
+      qc.setQueryData(metaKeys.dia(userId, dia), m);
+      void qc.invalidateQueries({ queryKey: ["meta-do-dia"] });
+    },
+  };
+  const definirHoje = useMutation({ mutationFn: (a: { meta: number; horas: number }) => aplicar("meta_hoje_definir")({ p_meta: a.meta, p_horas: a.horas }), ...aoMudar });
+  const restaurarHoje = useMutation({ mutationFn: () => aplicar("meta_hoje_restaurar")({}), ...aoMudar });
+  const definirReferencia = useMutation({ mutationFn: (ref: "planejamento" | "missao") => aplicar("meta_referencia_definir")({ p_ref: ref }), ...aoMudar });
+  return { meta: q.data ?? null, carregando: q.isLoading, replanejar, definirModo, definirHoje, restaurarHoje, definirReferencia };
 }
