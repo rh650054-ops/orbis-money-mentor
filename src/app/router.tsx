@@ -4,7 +4,7 @@ import { plataforma } from "@/shared/lib/platform";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Layout from "@/app/layout";
 import RankingAlertas from "@/components/ranking/RankingAlertas";
-import { X1ConviteGlobal, rotasSoWeb } from "@/app/so-web";
+import { BilhetePreview, TEM_BILHETE, X1ConviteGlobal, rotasSoWeb } from "@/app/so-web";
 import PulsoOrbis from "@/components/PulsoOrbis";
 import PaywallGate from "@/components/PaywallGate";
 import FeatureErrorBoundary from "@/shared/components/feature-error-boundary";
@@ -49,7 +49,6 @@ function IrParaCrm() {
 const MeuExtrato = lazyWithReload(() => import("@/pages/MeuExtrato"));
 const RaioXExtrato = lazyWithReload(() => import("@/pages/RaioXExtrato"));
 const Caixa = lazyWithReload(() => import("@/pages/Caixa"));
-const BilhetePreview = lazyWithReload(() => import("@/pages/BilhetePreview"));
 const Install = lazyWithReload(() => import("@/pages/Install"));
 const OnboardingNovo = lazyWithReload(() => import("@/pages/onboarding/OnboardingNovo"));
 const ModoOffline = lazyWithReload(() => import("@/pages/ModoOffline"));
@@ -130,7 +129,7 @@ export function AppRouter() {
           {/* Placar Offline: fora do Layout — não depende de nada do servidor */}
           <Route path="/offline" element={<ModoOffline />} />
           <Route path="/defcon" element={<DefconChallenge />} />
-          <Route path="/bilhete" element={<BilhetePreview />} />
+          {TEM_BILHETE && <Route path="/bilhete" element={<BilhetePreview />} />}
           {/* Caixa da Vant: painel financeiro dos sócios, fora do Layout (login próprio) */}
           <Route path="/caixa" element={<Caixa />} />
           <Route

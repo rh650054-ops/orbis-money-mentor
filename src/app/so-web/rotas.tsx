@@ -6,6 +6,9 @@ import { x1SoPontos } from "@/shared/lib/x1-loja";
 
 export const TEM_X1 = true;
 export const TEM_INDICA = true;
+/** The golden-ticket preview of the prize challenge (admin tool, with affiliate commissions). */
+export const TEM_BILHETE = true;
+export const BilhetePreview = lazyWithReload(() => import("@/pages/BilhetePreview"));
 
 const Competitions = lazyWithReload(() => import("@/pages/Competitions"));
 const X1 = lazyWithReload(() => import("@/pages/X1"));
