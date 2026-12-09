@@ -13,6 +13,8 @@ let atual = desafioSchema.parse(base);
 vi.mock("../api/use-objetivo-lucro", () => ({
   useDesafioAtualQuery: () => ({ data: atual }),
   useExcluirDesafioMutation: () => ({ mutate: vi.fn(), isPending: false }),
+  // 09/12 (#465): the card cancels the mission instead of deleting it
+  useCancelarDesafioMutation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("../api/use-dia-missao", () => ({ useDiaMissaoQuery: () => ({ data: null, isLoading: false }) }));
 import { DesafioCard } from "./desafio-card";
