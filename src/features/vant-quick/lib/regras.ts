@@ -1,4 +1,4 @@
-import type { Atividade, Painel } from "../types";
+import type { Atividade, FaseQuick, Painel } from "../types";
 
 const limitar = (x: number) => Math.min(1, Math.max(0, x));
 const reais = (x: number) => Math.round(x * 100) / 100;
@@ -22,7 +22,7 @@ export function atividadeDoBloco(d: {
   conta: string; inicio: Date | null; fim: Date | null; bloco: number; totalBlocos: number;
   faturamentoBloco: number; metaHora: number; vendasBloco: number; pausado: boolean;
   faturamentoDia: number; metaDia: number; vendasDia: number; abordagensDia: number; rapidaValor: number | null;
-  sessao?: string | null;
+  sessao?: string | null; fase?: FaseQuick; ate?: Date | null;
 }): Atividade | null {
   if (!d.inicio || !d.fim || d.fim.getTime() <= d.inicio.getTime()) return null;
   return {
@@ -33,5 +33,18 @@ export function atividadeDoBloco(d: {
     vendasDia: Math.max(0, d.vendasDia), abordagensDia: Math.max(0, d.abordagensDia),
     rapidaValor: d.rapidaValor !== null && d.rapidaValor > 0 ? reais(d.rapidaValor) : null,
     sessao: d.sessao ?? null,
+    ...(d.fase ? { fase: d.fase, ate: d.ate ? d.ate.getTime() : null } : {}),
   };
+}
+
+/** The DEFCON phase as the lock screen names it; null = no session on (the Live Activity ends). */
+export function faseDoDefcon(phase: string): FaseQuick | null {
+  switch (phase) {
+    case "running": return "bloco";
+    case "block_report": return "relatorio";
+    case "break": return "intervalo";
+    case "lunch_pause": return "pausa";
+    case "finished": case "abandoned": return "encerrado";
+    default: return null;
+  }
 }
