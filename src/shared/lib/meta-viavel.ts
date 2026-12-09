@@ -65,9 +65,15 @@ export interface MetaDoDia {
   metaAdaptativa: number;
   /** dias com venda nas últimas 8 semanas */
   diasVendidos: number;
-  /** 28/10: active profit mission — the day's goal above is what it needs today */
+  /** 28/10: active profit mission — what it needs today (it leads the goal only when chosen, see origem) */
   missao: MissaoHoje | null;
+  /** 09/12: where today's goal comes from — today's custom goal, the mission (when chosen) or the planning */
+  origem: OrigemMeta;
+  /** 09/12: hours of today's custom goal (null = the planning hours) */
+  horasHoje: number | null;
 }
+
+export type OrigemMeta = "planejamento" | "missao" | "personalizada";
 
 /** What the active profit mission asks for today (metas_dia.missao). */
 export interface MissaoHoje {
@@ -138,6 +144,8 @@ export function lerMetaDoDia(row: unknown): MetaDoDia | null {
     metaAdaptativa: r.meta_adaptativa == null ? n(r.meta) : n(r.meta_adaptativa),
     diasVendidos: Number(r.dias_vendidos) || 0,
     missao: lerMissao(r.missao),
+    origem: r.origem === "missao" || r.origem === "personalizada" ? r.origem : "planejamento",
+    horasHoje: r.horas == null ? null : Number(r.horas) || null,
   };
 }
 

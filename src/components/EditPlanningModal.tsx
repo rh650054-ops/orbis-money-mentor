@@ -14,6 +14,7 @@ import { useToast } from "@/shared/hooks/use-toast";
 import { formatCurrency } from "@/shared/lib/utils";
 import { getBrazilDate } from "@/shared/lib/date-utils";
 import CampoHoraVenda from "@/components/CampoHoraVenda";
+import { NoDefconVale } from "@/components/metas/no-defcon-vale";
 
 interface EditPlanningModalProps {
   userId: string;
@@ -138,72 +139,80 @@ export function EditPlanningModal({ userId, isOpen, onClose, onSalvo, isRequired
       return;
     }
 
-    // Update today's plan if exists
-    const today = getBrazilDate();
-    const { data: todayPlan } = await supabase
-      .from("daily_goal_plans")
-      .select("id")
-      .eq("user_id", userId)
-      .eq("date", today)
-      .maybeSingle();
-
-    let planErr: unknown = null;
-    if (todayPlan) {
-      ({ error: planErr } = await supabase
+    // 09/12 (P0 metas): before the DEFCON starts, today's plan follows the day's goal on the server
+    // (custom goal → chosen mission → this planning), so the DEFCON, Dashboard, Quick and widgets show
+    // the same number. With the DEFCON already started, the behaviour of 18/10 stays: completed blocks
+    // and blocks with sales are never touched; only the open hours follow the new planning.
+    const { data: alinhado, error: alinharErr } = await (supabase as unknown as { rpc: (f: string) => Promise<{ data: unknown; error: unknown }> }).rpc("meta_alinhar_hoje");
+    const jaComecou = (alinhado as { defcon_iniciado?: boolean } | null)?.defcon_iniciado === true;
+    let planErr: unknown = alinharErr;
+    if (jaComecou) {
+      // Update today's plan if exists
+      const today = getBrazilDate();
+      const { data: todayPlan } = await supabase
         .from("daily_goal_plans")
-        .update({
-          daily_goal: dailyGoal,
-          work_hours: workHours,
-          hourly_goal: hourlyGoal,
-        })
-        .eq("id", todayPlan.id));
+        .select("id")
+        .eq("user_id", userId)
+        .eq("date", today)
+        .maybeSingle();
 
-      // Update hourly blocks
-      const { data: blocks } = await supabase
-        .from("hourly_goal_blocks")
-        .select("*")
-        .eq("plan_id", todayPlan.id);
+      if (todayPlan) {
+        ({ error: planErr } = await supabase
+          .from("daily_goal_plans")
+          .update({
+            daily_goal: dailyGoal,
+            work_hours: workHours,
+            hourly_goal: hourlyGoal,
+          })
+          .eq("id", todayPlan.id));
 
-      if (blocks) {
-        // 18/10/2026 (Jonathan, R$ 1.440 → R$ 208): mudar as horas no meio do dia APAGAVA
-        // todos os blocos e recriava zerados — as vendas do dia sumiam do total e do
-        // ranking. Agora nunca apaga bloco com venda: só cria as horas que faltam e
-        // remove as horas vazias do fim.
-        if (blocks.length !== workHours) {
-          const temValor = (b: Record<string, unknown>) =>
-            ["achieved_amount", "valor_dinheiro", "valor_pix", "valor_cartao", "valor_calote", "valor_gorjeta"]
-              .some((k) => (Number(b[k]) || 0) > 0);
-          const existentes = new Set(blocks.map((b) => Number(b.hour_index)));
-          const sobrando = blocks.filter((b) => Number(b.hour_index) >= workHours && !temValor(b as Record<string, unknown>));
-          if (sobrando.length > 0) {
-            const { error: delErr } = await supabase
-              .from("hourly_goal_blocks")
-              .delete()
-              .in("id", sobrando.map((b) => b.id));
-            planErr ??= delErr;
-          }
-          const novos = Array.from({ length: workHours }, (_, i) => i)
-            .filter((i) => !existentes.has(i))
-            .map((i) => ({ plan_id: todayPlan.id, user_id: userId, hour_index: i, hour_label: `H${i + 1}`, target_amount: hourlyGoal }));
-          if (novos.length > 0) {
-            const { error: insErr } = await supabase.from("hourly_goal_blocks").insert(novos);
-            planErr ??= insErr;
-          }
-          for (const block of blocks) {
-            if (!block.is_completed && Number(block.hour_index) < workHours) {
-              const { error: updErr } = await supabase.from("hourly_goal_blocks").update({ target_amount: hourlyGoal }).eq("id", block.id);
-              planErr ??= updErr;
-            }
-          }
-        } else {
-          // Just update target amounts
-          for (const block of blocks) {
-            if (!block.is_completed) {
-              const { error: updErr } = await supabase
+        // Update hourly blocks
+        const { data: blocks } = await supabase
+          .from("hourly_goal_blocks")
+          .select("*")
+          .eq("plan_id", todayPlan.id);
+
+        if (blocks) {
+          // 18/10/2026 (Jonathan, R$ 1.440 → R$ 208): mudar as horas no meio do dia APAGAVA
+          // todos os blocos e recriava zerados — as vendas do dia sumiam do total e do
+          // ranking. Agora nunca apaga bloco com venda: só cria as horas que faltam e
+          // remove as horas vazias do fim.
+          if (blocks.length !== workHours) {
+            const temValor = (b: Record<string, unknown>) =>
+              ["achieved_amount", "valor_dinheiro", "valor_pix", "valor_cartao", "valor_calote", "valor_gorjeta"]
+                .some((k) => (Number(b[k]) || 0) > 0);
+            const existentes = new Set(blocks.map((b) => Number(b.hour_index)));
+            const sobrando = blocks.filter((b) => Number(b.hour_index) >= workHours && !temValor(b as Record<string, unknown>));
+            if (sobrando.length > 0) {
+              const { error: delErr } = await supabase
                 .from("hourly_goal_blocks")
-                .update({ target_amount: hourlyGoal })
-                .eq("id", block.id);
-              planErr ??= updErr;
+                .delete()
+                .in("id", sobrando.map((b) => b.id));
+              planErr ??= delErr;
+            }
+            const novos = Array.from({ length: workHours }, (_, i) => i)
+              .filter((i) => !existentes.has(i))
+              .map((i) => ({ plan_id: todayPlan.id, user_id: userId, hour_index: i, hour_label: `H${i + 1}`, target_amount: hourlyGoal }));
+            if (novos.length > 0) {
+              const { error: insErr } = await supabase.from("hourly_goal_blocks").insert(novos);
+              planErr ??= insErr;
+            }
+            for (const block of blocks) {
+              if (!block.is_completed && Number(block.hour_index) < workHours) {
+                const { error: updErr } = await supabase.from("hourly_goal_blocks").update({ target_amount: hourlyGoal }).eq("id", block.id);
+                planErr ??= updErr;
+              }
+            }
+          } else {
+            // Just update target amounts
+            for (const block of blocks) {
+              if (!block.is_completed) {
+                const { error: updErr } = await supabase
+                  .from("hourly_goal_blocks")
+                  .update({ target_amount: hourlyGoal })
+                  .eq("id", block.id);
+                planErr ??= updErr;
+              }
             }
           }
         }
@@ -404,6 +413,9 @@ export function EditPlanningModal({ userId, isOpen, onClose, onSalvo, isRequired
               </div>
             </div>
           </div>
+
+          {/* 09/12: which goal the DEFCON will use */}
+          <NoDefconVale userId={userId} />
 
           {/* NOVO: que horas começa a vender amanhã? — grava sozinho; a cobrança lê daqui.
               (Modal fica como era — decisão do Rick, 31/08.) */}

@@ -20,8 +20,9 @@ const N: HeroNumeros = {
   horaInicio: null, ativoDesde: null,
 };
 
-const hero = (dailyGoal: number) => (
-  <FocoHero estado="antes" meta={lerMetaDoDia(LINHA)} temFaixas={false} overnightOpen={false} exporting={false}
+// 09/12: the mission leads the day's goal only when the seller chose it (origem = missao)
+const hero = (dailyGoal: number, origem = "missao") => (
+  <FocoHero estado="antes" meta={lerMetaDoDia({ ...LINHA, origem })} temFaixas={false} overnightOpen={false} exporting={false}
     onEditar={vi.fn()} onIrDefcon={vi.fn()} onPDF={vi.fn()} n={{ ...N, dailyGoal }} />
 );
 
@@ -41,19 +42,39 @@ describe("missão de lucro no Foco", () => {
     expect(screen.getByText(/atrás do plano/)).toBeTruthy();
   });
 
-  it("dia de folga no plano: a meta vira 'se for pra rua'", () => {
-    const m = lerMetaDoDia({ ...LINHA, missao: { ...LINHA.missao, trabalha: false, ritmo: "no_plano", atraso: 0 } });
+  it("dia de folga no plano: a meta volta ao planejamento e a faixa diz 'se for pra rua'", () => {
+    // 09/12: on a mission day off the server returns the planning goal (origem = planejamento)
+    const m = lerMetaDoDia({ ...LINHA, origem: "planejamento", missao: { ...LINHA.missao, trabalha: false, ritmo: "no_plano", atraso: 0 } });
     render(<FocoHero estado="antes" meta={m} temFaixas={false} overnightOpen={false} exporting={false}
       onEditar={vi.fn()} onIrDefcon={vi.fn()} onPDF={vi.fn()} n={{ ...N, dailyGoal: 950 }} />);
-    expect(screen.getByText(/Folga na missão/)).toBeTruthy();
+    expect(screen.queryByText(/Meta da missão/)).toBeNull();
     expect(screen.getByText(/folga no plano/)).toBeTruthy();
     expect(screen.queryByText(/atrás do plano/)).toBeNull();
   });
 
-  it("DEFCON começado antes da missão (plano com outra meta): fica como estava", () => {
+  it("DEFCON começado antes da missão (plano com outra meta): a meta fica como estava", () => {
     render(hero(400));
     expect(screen.queryByText(/Meta da missão/)).toBeNull();
-    expect(screen.queryByText(/53 batidas/)).toBeNull();
+    // the profit-mission strip still shows (it is about profit, and opens Editar / Cancelar)
+    expect(screen.getByText(/53 batidas/)).toBeTruthy();
+  });
+
+  it("09/12: missão ativa que ele não escolheu: a meta é do planejamento, com a troca à mão", () => {
+    render(<FocoHero estado="antes" meta={lerMetaDoDia({ ...LINHA, meta: 400, origem: "planejamento" })} temFaixas={false} overnightOpen={false} exporting={false}
+      onEditar={vi.fn()} onIrDefcon={vi.fn()} onPDF={vi.fn()} onOrigem={vi.fn()} onMetaHoje={vi.fn()} n={{ ...N, dailyGoal: 400 }} />);
+    expect(screen.queryByText(/Meta da missão/)).toBeNull();
+    expect(screen.getByText("Pelo planejamento do mês")).toBeTruthy();
+    expect(screen.getByText(/Usar a meta da missão/)).toBeTruthy();
+    expect(screen.getByText("Quer outra meta diária hoje?")).toBeTruthy();
+  });
+
+  it("09/12: meta personalizada de hoje: diz que é só hoje e oferece voltar", () => {
+    render(<FocoHero estado="antes" meta={lerMetaDoDia({ ...LINHA, meta: 600, origem: "personalizada", horas: 4 })} temFaixas={false} overnightOpen={false} exporting={false}
+      onEditar={vi.fn()} onIrDefcon={vi.fn()} onPDF={vi.fn()} onOrigem={vi.fn()} onMetaHoje={vi.fn()} n={{ ...N, dailyGoal: 600, workHours: 4 }} />);
+    expect(screen.getByText(/Sua meta de hoje/)).toBeTruthy();
+    expect(screen.getByText("Meta personalizada · só hoje")).toBeTruthy();
+    expect(screen.getByText("Voltar à meta original")).toBeTruthy();
+    expect(screen.getByText(/4 blocos/)).toBeTruthy();
   });
 });
 

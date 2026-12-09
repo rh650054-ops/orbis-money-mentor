@@ -37,6 +37,7 @@ import { AvisoRenovacaoPix } from "@/features/renovacao";
 import { Utilitarios } from "./foco/utilitarios";
 import { BlocosDeHoje } from "./foco/blocos-de-hoje";
 import { CATEGORIAS_CUSTO, PRESS, type CategoriaCusto, type DayTotals, type ItemCarga } from "./foco/foco-tipos";
+import { MetaHojeSheet } from "./foco/meta-hoje-sheet";
 
 /* ============================================================
    FOCO — a central de execução do dia (redesign 18/10/2026).
@@ -76,7 +77,7 @@ export default function DefconHub() {
   const today = getBrazilDate();
   // meta viável (11/10): a meta do cérebro, as faixas e o replanejamento do mês
   const qc = useQueryClient();
-  const { meta: metaViavel, replanejar, definirModo } = useMetaDoDia(user?.id, today);
+  const { meta: metaViavel, replanejar, definirModo, definirHoje, restaurarHoje, definirReferencia } = useMetaDoDia(user?.id, today);
   // 01/11 (Rick): com missão de lucro ativa, o card do mês mostra o faturamento que a missão pede
   const resumoMissao = useMissaoResumo();
   const mesCard = metaViavel && resumoMissao ? mesPelaMissao(metaViavel, resumoMissao.faturamento, resumoMissao.folgas, today) : metaViavel;
@@ -89,6 +90,9 @@ export default function DefconHub() {
   // 29/10: "Editar planejamento" pergunta lucro × faturamento; lucro abre a missão aqui mesmo
   const [desafioOpen, setDesafioOpen] = useState(false);
   const [missaoOpen, setMissaoOpen] = useState(false);
+  // 09/12 (P0 metas): today's custom goal sheet
+  const [metaHojeOpen, setMetaHojeOpen] = useState(false);
+  const mudandoMeta = definirHoje.isPending || restaurarHoje.isPending || definirReferencia.isPending;
   const abrirReplanejar = (tipo?: TipoReplanejar) => { setReplanInicial(tipo ?? null); setReplanOpen(true); };
   // 13/10 (Rick): mudou a meta no Planejar e a conta nova diz que não chega no mês →
   // a Vant avisa e já abre o replanejamento (máximo / realista / manter).
@@ -434,6 +438,27 @@ export default function DefconHub() {
 
   const custosHoje: CustosDia = { mercadoria: mercHoje, transporte: totals.transport, alimentacao: totals.food, outro: outroHoje };
 
+  // 09/12: every goal change is saved on the server, which also aligns today's plan (Dashboard,
+  // DEFCON, Quick and widgets read it); then the screen reloads the plan.
+  const erroMeta = (e: unknown) => {
+    const msg = e instanceof Error ? e.message : "";
+    toast({
+      title: "A meta não mudou",
+      description: typeof navigator !== "undefined" && navigator.onLine === false ? "Sem internet. Conecte e tente de novo."
+        : msg.includes("defcon_iniciado") ? "O DEFCON de hoje já começou: a meta dele fica como está." : "Tente de novo em instantes.",
+      variant: "destructive",
+    });
+  };
+  const mudarMeta = async (a: "restaurar" | "missao" | "planejamento" | { meta: number; horas: number }) => {
+    try {
+      if (a === "restaurar") await restaurarHoje.mutateAsync();
+      else if (a === "missao" || a === "planejamento") await definirReferencia.mutateAsync(a);
+      else await definirHoje.mutateAsync(a);
+      setMetaHojeOpen(false);
+      await loadAll();
+    } catch (e) { erroMeta(e); }
+  };
+
   return (
     <div className="pb-8 max-w-md mx-auto px-1 orbis-stagger">
       <FocoCabecalho estado={estado} dataLabel={dataLabel} nome={nome} diasNoMes={rank.dias} horaInicio={horaInicio}
@@ -443,6 +468,9 @@ export default function DefconHub() {
         overnightOpen={overnightOpen} exporting={exporting}
         onEditar={() => setShowEdit(true)} onIrDefcon={() => navigate("/defcon")} onPDF={() => void handlePDF()}
         onMissao={estado === "antes" ? () => setMissaoOpen(true) : undefined}
+        onMetaHoje={estado === "antes" ? () => setMetaHojeOpen(true) : undefined}
+        onOrigem={estado === "antes" ? (a) => void mudarMeta(a) : undefined}
+        mudandoMeta={mudandoMeta}
         amanhaFolga={resumoMissao?.folgas.get(new Date(Date.now() + 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })) === false}
         n={{
           dailyGoal, totalVendido, totalCaiu, faltaCair, lucro: totals.profit, workHours, blocosTot, projecao,
@@ -518,6 +546,9 @@ export default function DefconHub() {
       <EditPlanningModal userId={user.id} isOpen={showEdit} onSalvo={() => { acabouDePlanejar.current = true; }}
         onClose={() => { setShowEdit(false); void qc.invalidateQueries({ queryKey: ["meta-do-dia"] }); void loadAll(); }}
         onLucro={() => setDesafioOpen(true)} proTravado={travaPro(acesso)} onPro={() => navigate("/pro")} />
+      <MetaHojeSheet aberto={metaHojeOpen} onFechar={() => setMetaHojeOpen(false)} metaAtual={dailyGoal} horasAtuais={workHours}
+        personalizada={metaViavel?.origem === "personalizada"} salvando={mudandoMeta}
+        onConfirmar={(meta, horas) => void mudarMeta({ meta, horas })} onRestaurar={() => void mudarMeta("restaurar")} />
       <MissaoAcoesSheet open={missaoOpen} onOpenChange={(o) => { setMissaoOpen(o); if (!o) { void qc.invalidateQueries({ queryKey: ["meta-do-dia"] }); void sobrar.refetch(); void loadAll(); } }}
         onEditar={() => setDesafioOpen(true)} />
       <NovoDesafioSheet open={desafioOpen} onOpenChange={(o) => { setDesafioOpen(o); if (!o) { void sobrar.refetch(); void loadAll(); } }} />
