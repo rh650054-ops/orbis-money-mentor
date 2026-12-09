@@ -2356,12 +2356,7 @@ export default function Finances() {
           )}
 
           {comBanco && casa && <FolegoFinanceiro h={casa} parcial={!!saldoC?.conferido && saldoC.parcial} onPlanejar={() => irAba("planejar")} />}
-          {comBanco && casa && (
-            <>
-              <SecaoResumo titulo="Fluxo de caixa" lado={mesDoResumo()} />
-              <FluxoDeCaixa h={casa} onVer={() => irAba("raiox")} />
-            </>
-          )}
+          {comBanco && casa && <FluxoDeCaixa h={casa} mes={mesDoResumo()} onVer={() => irAba("raiox")} />}
         </div>
       )}
 

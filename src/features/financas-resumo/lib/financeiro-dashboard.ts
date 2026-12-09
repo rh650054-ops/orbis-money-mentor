@@ -25,8 +25,9 @@ export interface FinanceiroDashboard {
 
 const reais = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 
-const origem = (sobre: number, fonte: "vendas" | "produtos" = "vendas") =>
-  `custo de ${reais(sobre)} estimado ${fonte === "produtos" ? "pelos seus produtos" : "pelo seu histórico"}`;
+/** The estimated COST (never the sales value it was calculated over). */
+const origem = (custo: number, fonte: "vendas" | "produtos" = "vendas") =>
+  `${reais(custo)} de custo estimado ${fonte === "produtos" ? "pelos seus produtos" : "pelo seu histórico"}`;
 
 export function financeiroDashboard(core: FinanceiroMes | null | undefined, legado: LegadoMes): FinanceiroDashboard {
   if (core) {
@@ -39,7 +40,7 @@ export function financeiroDashboard(core: FinanceiroMes | null | undefined, lega
     const estimado = core.resultados?.estimado.valor ?? null;
     if (estimado != null) {
       const a = core.custo_automatico;
-      return { ...base, lucro: estimado, tipo: "estimado", falta: a ? origem(a.sobre, a.fonte) : pend };
+      return { ...base, lucro: estimado, tipo: "estimado", falta: a ? origem(a.valor, a.fonte) : pend };
     }
     if (core.status === "sem_vendas") return { ...base, lucro: 0, tipo: "apurado", falta: null };
     const falta = core.faturamento_sem_custo > 0 ? `${reais(core.faturamento_sem_custo)} vendidos sem custo` : pend ?? "custos incompletos";
@@ -54,7 +55,7 @@ export function financeiroDashboard(core: FinanceiroMes | null | undefined, lega
     const fator = vendidoCom >= 100 ? comCusto.reduce((s, d) => s + d.custo, 0) / vendidoCom : null;
     if (fator == null || fator >= 1) return { faturamento: legado.faturamento, custos, lucro: null, tipo: "nao_apurado", falta: `${reais(semCusto)} vendidos sem custo` };
     const total = custos + semCusto * fator;
-    return { faturamento: legado.faturamento, custos: total, lucro: legado.faturamento - total, tipo: "estimado", falta: origem(semCusto) };
+    return { faturamento: legado.faturamento, custos: total, lucro: legado.faturamento - total, tipo: "estimado", falta: origem(semCusto * fator) };
   }
   return { faturamento: legado.faturamento, custos, lucro: legado.faturamento - custos, tipo: "apurado", falta: null };
 }

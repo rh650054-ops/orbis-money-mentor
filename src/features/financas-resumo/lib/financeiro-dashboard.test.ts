@@ -44,7 +44,7 @@ describe("Dashboard Financeiro — one rule (homologation build 46)", () => {
   it("not released: a day sold without cost takes his own cost ratio (build 47)", () => {
     const r = financeiroDashboard(null, legado([{ vendido: 200, custo: 50 }, { vendido: 400, custo: 0 }], { faturamento: 600 }));
     expect(r).toMatchObject({ custos: 150, lucro: 450, tipo: "estimado" });
-    expect(r.falta).toContain("estimado pelo seu histórico");
+    expect(r.falta).toMatch(/R\$\s100 de custo estimado pelo seu histórico/);
   });
 
   it("not released with no costed day at all: still not measured", () => {
@@ -64,7 +64,7 @@ describe("Dashboard Financeiro — one rule (homologation build 46)", () => {
       resultados: { ...coreRick.resultados!, apurado: null, estimado: { valor: 865.23, minimo: 865.23, cmv_estimado: 280.92 } } });
     const r = financeiroDashboard(est, legado([]));
     expect(r).toMatchObject({ lucro: 865.23, tipo: "estimado" });
-    expect(r.falta).toMatch(/^custo de R\$\s1\.016 estimado pelo seu histórico$/);
+    expect(r.falta).toMatch(/^R\$\s281 de custo estimado pelo seu histórico$/);
     expect(r.custos).toBeCloseTo(330.77, 2);
   });
 
