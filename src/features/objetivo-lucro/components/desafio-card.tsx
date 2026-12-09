@@ -20,7 +20,10 @@ export function DesafioCard() {
   if (!d) return null;
 
   const un = nomeUnidade(d.analise.produto_nome);
-  const pct = d.alvo > 0 ? (d.lucro / d.alvo) * 100 : 0;
+  // 05/12 15:25: progress on the estimate when costs are estimated; concluded only on the real profit
+  const estimado = d.status !== "concluido" && d.lucro_status === "estimado" && d.lucro_estimado != null;
+  const lucroVisto = estimado ? (d.lucro_estimado ?? d.lucro) : d.lucro;
+  const pct = d.alvo > 0 ? Math.min(100, (lucroVisto / d.alvo) * 100) : 0;
   const bateu = d.status === "concluido";
   const acabou = d.status === "encerrado";
   const ativo = !bateu && !acabou;
@@ -53,11 +56,12 @@ export function DesafioCard() {
           <span className="vant-missao-num text-[30px] leading-none" style={{ color: cor }}>{Math.round(pct)}%</span>
         </AnelProgresso>
         <div className="min-w-0 flex-1">
-          <p className="vant-missao-num text-[36px] leading-none tracking-tight" style={{ color: COR.texto }}>{formatCurrency(d.lucro)}</p>
+          <p className="vant-missao-num text-[36px] leading-none tracking-tight" style={{ color: COR.texto }}>{formatCurrency(lucroVisto)}</p>
+          {estimado && <p className="text-[11px] mt-0.5" style={{ color: COR.mute }}>estimado · {formatCurrency(d.lucro)} apurado</p>}
           <p className="text-[12.5px] mt-1" style={{ color: COR.sub }}>de <b className="orbis-num" style={{ color: cor }}>{brl0(d.alvo)}</b> de lucro em {d.dias_periodo} dias</p>
-          {d.meta && !d.meta.lucro_apurado && (d.meta.lucro_status === "estimado" && d.meta.lucro_estimado != null
-            ? <p className="text-[11.5px] mt-1 leading-snug" style={{ color: COR.mute }}>Acima, o lucro apurado · <b className="orbis-num" style={{ color: COR.sub }}>Lucro estimado {formatCurrency(d.meta.lucro_estimado)}</b> (custo de {formatCurrency(d.meta.vendido_sem_custo)} pelo seu histórico)</p>
-            : <p className="text-[11.5px] mt-1 leading-snug" style={{ color: COR.mute }}>Lucro apurado só das vendas com custo · {formatCurrency(d.meta.vendido_sem_custo)} vendidos sem custo</p>)}
+          {d.meta && !d.meta.lucro_apurado && !estimado && (
+            <p className="text-[11.5px] mt-1 leading-snug" style={{ color: COR.mute }}>Lucro apurado só das vendas com custo · {formatCurrency(d.meta.vendido_sem_custo)} vendidos sem custo</p>
+          )}
           <p className="orbis-num text-[11.5px] mt-1.5" style={{ color: COR.mute }}>{d.unidades} {un} · {d.dias_trabalhados}/{d.dias_trabalho} dias de trabalho{ativo ? ` · faltam ${faltam} dias` : ""}</p>
         </div>
       </div>
@@ -67,6 +71,8 @@ export function DesafioCard() {
 
       {bateu ? (
         <p className="text-[14px] font-black mt-3" style={{ color: COR.verde }}>Missão cumprida: {formatCurrency(d.lucro)} de lucro de verdade. 🏆</p>
+      ) : d.meta_estimada_atingida && ativo ? (
+        <p className="text-[13px] mt-3" style={{ color: COR.sub }}>Pela estimativa você já chegou lá. A missão fecha como cumprida quando o lucro apurado passar de {brl0(d.alvo)} — continue vendendo normalmente.</p>
       ) : acabou ? (
         <p className="text-[13px] mt-3" style={{ color: COR.sub }}>O prazo acabou. Faltaram {formatCurrency(Math.max(0, d.alvo - d.lucro))} — bora pra próxima missão.</p>
       ) : (

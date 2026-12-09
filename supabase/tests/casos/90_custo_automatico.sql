@@ -22,6 +22,7 @@ alter table public.profiles add column if not exists monthly_goal numeric, add c
   add column if not exists working_days text[], add column if not exists base_daily_goal numeric, add column if not exists meta_adaptativa boolean;
 \ir ../../migrations/20261205120000_regra_unica_faturamento_lucro.sql
 \ir ../../migrations/20261205160000_custo_automatico.sql
+\ir ../../migrations/20261205170000_lucro_estimado_missao_sobrar.sql
 
 create or replace function pg_temp.custo(p_user uuid, p_dias int, p_valor numeric, p_custo numeric) returns void language plpgsql as $$
 declare v uuid;
@@ -94,4 +95,19 @@ select t.verdade('M3 lucro_apurado stays false (build 47 note unchanged)', not (
 select t.igual('M4 Lucro estimado = 75 + (260 − 65)', (:'m'::jsonb ->> 'lucro_estimado')::numeric, 270);
 select t.verdade('M5 says which: estimado', :'m'::jsonb ->> 'lucro_status' = 'estimado');
 select t.verdade('M6 an estimate never concludes the mission', (select status from public.objetivos_lucro where id = :'obj') = 'ativo');
+-- P: the mission screen shows progress on the estimate, but only the real profit concludes it
+select set_config('request.jwt.claim.sub', :'a', false);
+select public.objetivo_lucro_atual() as at \gset
+select t.igual('P1 the real profit stays in lucro', (:'at'::jsonb ->> 'lucro')::numeric, 75);
+select t.igual('P2 the estimate beside it', (:'at'::jsonb ->> 'lucro_estimado')::numeric, 270);
+select t.verdade('P3 says which: estimado', :'at'::jsonb ->> 'lucro_status' = 'estimado');
+select t.verdade('P4 not reached yet', not (:'at'::jsonb ->> 'meta_estimada_atingida')::boolean);
+update public.objetivos_lucro set alvo = 250 where id = :'obj';
+select public.objetivo_lucro_atual() as at2 \gset
+select t.verdade('P5 the estimate reaches the target: said as reached by the estimate', (:'at2'::jsonb ->> 'meta_estimada_atingida')::boolean);
+select t.verdade('P6 ... but the mission is never concluded on an estimate', :'at2'::jsonb ->> 'status' = 'ativo'
+  and (select status from public.objetivos_lucro where id = :'obj') = 'ativo');
+update public.objetivos_lucro set alvo = 60 where id = :'obj';
+select t.verdade('P7 the real profit reaching the target concludes it (unchanged rule)', public.objetivo_lucro_atual() ->> 'status' = 'concluido');
+select set_config('request.jwt.claim.sub', '', false);
 commit;

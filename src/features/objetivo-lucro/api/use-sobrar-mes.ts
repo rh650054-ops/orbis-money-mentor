@@ -12,6 +12,8 @@ const sobrarSchema = z.object({
   hoje: z.string(),
   vendas_mes: num, unidades_mes: num, dias_mes: num,
   lucro_unid: num, lucro_mes: talvez, ticket: num,
+  /** 05/12: the month's estimate (seller's own cost history) when lucro_mes is not measured */
+  lucro_mes_estimado: z.coerce.number().nullable().optional().catch(null),
   /** 30/11 (released accounts): what the month result is; absent on the old answer */
   lucro_status: z.enum(["calculado", "estimado", "incompleto"]).nullable().optional().catch(null),
   /** 'sem_custo' = no product cost known → the pocket number is a guess, show "?" */

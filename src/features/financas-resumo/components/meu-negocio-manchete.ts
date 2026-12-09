@@ -46,6 +46,6 @@ export function manchete(f: FinanceiroMes, leituraAntiga: { selo: string | null;
     return { titulo: "Lucro estimado", texto: valor(Math.round(e.valor)), cor: COR.texto, selo: "Estimado", nota: auto || porCompra || nota || "falta confirmar um gasto" };
   }
   // 30/11: unknown cost is never a 100% margin: no profit, and what is missing
-  const nota = f.faturamento_sem_custo > 0 ? `${reais(f.faturamento_sem_custo)} vendidos sem custo · confirme no fechamento` : "informe o custo dos produtos para calcular";
+  const nota = f.faturamento_sem_custo > 0 ? `${reais(f.faturamento_sem_custo)} vendidos sem custo · cadastre o custo de um produto` : "informe o custo dos produtos para calcular";
   return { titulo: "Lucro não apurado", texto: "—", cor: COR.mute, selo: "Incompleto", nota };
 }
