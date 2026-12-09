@@ -76,6 +76,10 @@ export const desafioSchema = z.object({
   custo_unid: num,
   lucro_unid: num,
   lucro: num,
+  /** 05/12: progress may follow the estimate (seller's own cost history); only `lucro` concludes */
+  lucro_status: z.enum(["apurado", "estimado", "nao_apurado"]).optional().catch(undefined),
+  lucro_estimado: z.coerce.number().nullable().optional().catch(null),
+  meta_estimada_atingida: z.boolean().optional().catch(false),
   vendas: num,
   unidades: num,
   hoje: z.object({
