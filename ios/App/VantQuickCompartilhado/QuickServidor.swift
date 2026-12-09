@@ -60,7 +60,7 @@ enum QuickServidor {
     /// Asks the server about a tap whose answer never arrived. "não existe" also CLOSES the id on
     /// the server, so the original request can never land later: the answer shown never changes.
     static func situacao(id: String) async -> Situacao {
-        guard let url = endereco(), let token = QuickCofre.ler(),
+        guard let url = endereco(), let token = QuickKeychain.ler(),
               let dados = try? JSONSerialization.data(withJSONObject: ["acao": "status", "id": id, "origem": "widget"]) else { return .desconhecida }
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
         req.httpMethod = "POST"
@@ -80,7 +80,7 @@ enum QuickServidor {
     }
 
     static func enviar(acao: String, id: String?, origem: String, opcao: String? = nil, valor: Double? = nil) async -> Resultado {
-        guard let url = endereco(), let token = QuickCofre.ler() else { return .recusada("credencial_invalida", nil) }
+        guard let url = endereco(), let token = QuickKeychain.ler() else { return .recusada("credencial_invalida", nil) }
         var corpo: [String: Any] = ["acao": acao, "origem": origem]
         if let id { corpo["id"] = id }
         if acao == "venda", let opcao, !opcao.isEmpty { corpo["opcao"] = opcao }

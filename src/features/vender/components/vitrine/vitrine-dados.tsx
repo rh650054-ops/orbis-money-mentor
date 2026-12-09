@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import { SeloVerificado } from "@/components/ranking/AvatarRanking";
 import { ECONOMIA_ANUAL } from "@/components/conectar/pro-lib";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 export const RECURSOS_PRO: { ic: string; nome: string; linha: string }[] = [
   { ic: "🏦", nome: "Vendas Conectadas", linha: "O que caiu, o que está a caminho e o que virou calote." },
@@ -17,7 +18,7 @@ type Item = [ReactNode, ReactNode];
 
 const PRO: Item[] = [
   ...RECURSOS_PRO.map((r): Item => [r.ic, <><b>{r.nome}:</b> {r.linha}</>]),
-  [<SeloVerificado key="s" size={15} />, <><b>Verificado da VANT</b> e <b>X1</b></>],
+  [<SeloVerificado key="s" size={15} />, ALVO_IOS ? <><b>Verificado da VANT</b></> : <><b>Verificado da VANT</b> e <b>X1</b></>],
 ];
 export const PLANOS: Record<Plano, { nome: string; frase: string; preco: string; cor: string; cta: string; rodape: string; itens: Item[]; destaque?: ReactNode }> = {
   essencial: { nome: "Essencial", frase: "Você lança, a VANT organiza.", preco: "R$ 29,90", cor: "#e9e4d8", cta: "COMEÇAR COM O ESSENCIAL", rodape: "Essencial · R$ 29,90/mês · sem banco",

@@ -8,6 +8,7 @@ import { avisar } from "@/shared/lib/avisar";
 import { useAuth } from "@/hooks/useAuth";
 import { refazerTour } from "@/shared/lib/refazer-tour";
 import { Botao, COR, Folha, INPUT } from "@/shared/components/vant-ui";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 export function AcoesConta() {
   const navigate = useNavigate();
@@ -53,7 +54,7 @@ export function AcoesConta() {
       <Folha aberta={excluir} onFechar={() => !apagando && setExcluir(false)} titulo="Excluir conta" sub="Isso não tem volta.">
         <ul className="flex flex-col gap-1.5 text-[13.5px]" style={{ color: COR.suave }}>
           <li>• Apaga suas vendas, metas, produtos, finanças e conversas.</li>
-          <li>• Você sai do ranking e perde o histórico das competições e do X1.</li>
+          <li>{ALVO_IOS ? "• Você sai do ranking e perde o seu histórico." : "• Você sai do ranking e perde o histórico das competições e do X1."}</li>
           <li>• Seu acesso acaba na hora. Excluir a conta não cancela a assinatura: se assinou pelo iPhone, cancele nos Ajustes › seu nome › Assinaturas; se foi pela Hotmart, cancele lá.</li>
         </ul>
         <label className="flex flex-col gap-1.5">

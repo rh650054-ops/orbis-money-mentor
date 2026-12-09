@@ -16,8 +16,7 @@ import { ConviteCadastro } from "@/features/produtos";
 import { travaPro, useAcessoQuery } from "@/shared/api/acesso";
 import { emitMissionEvent } from "@/shared/lib/missionEvents";
 import { DayStartPopup } from "@/components/DayStartPopup";
-import { WeeklyChallengeDashboardCard } from "@/components/competitions/WeeklyChallenge";
-import { isWeeklyTicketPending, WEEKLY_TICKET_DONE_EVENT } from "@/shared/lib/weeklyChallenge";
+import { TEM_X1, WeeklyChallengeDashboardCard, isWeeklyTicketPending, WEEKLY_TICKET_DONE_EVENT } from "@/app/so-web";
 import { useMonthlyGoalRequired } from "@/hooks/useMonthlyGoalRequired";
 // Vant 2.0 (set/2026): blocos do dashboard novo + onboarding
 import RankingCard from "@/components/RankingCard";
@@ -611,7 +610,8 @@ export default function Index() {
           O RankingCard já desenha o próprio título "Ranking" — não pode ter outro
           por fora (aparecia duas vezes). */}
       <RankingCard userId={user.id} onClick={() => navigate('/ranking')} />
-      <CompeticaoRow onClick={() => navigate('/competitions')} />
+      {/* Competições: web/Android only (not part of the iPhone app, app/so-web) */}
+      {TEM_X1 && <CompeticaoRow onClick={() => navigate('/competitions')} />}
 
 
 

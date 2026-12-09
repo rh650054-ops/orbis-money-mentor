@@ -86,7 +86,10 @@ jobs:
           test -n "$VITE_SUPABASE_URL" || { echo "Missing repo variable VITE_SUPABASE_URL"; exit 1; }
           case "$VITE_COBRANCA_LOJA" in fora|link|apple) ;; *) echo "VITE_COBRANCA_LOJA_IOS must be fora, link or apple"; exit 1;; esac
           echo "::notice::iPhone billing mode: $VITE_COBRANCA_LOJA"
-          npm run build
+          # iPhone package (App Store 2.5.19, 09/12/2026): compiles without the web-only modules (X1,
+          # Competições, VANT Indica), removes the team sites from public/ (CRM, parceiro…) and fails
+          # the run if any of them or any legacy X1 money code is still in dist/.
+          npm run build:ios
 
       - name: Copy web bundle into the iOS project
         run: npx cap sync ios

@@ -8,6 +8,7 @@ import { getExtratoDia } from "@/shared/lib/date-utils";
 import { formatCurrency } from "@/shared/lib/utils";
 import { toast } from "@/shared/hooks/use-toast";
 import { useMeuExtrato, type ExtratoSlot } from "@/hooks/useMeuExtrato";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 // Tela do vendedor: manda o extrato do Pix e da maquininha pra comprovar as vendas.
 // So o que ENTROU (card + pix) conta no desafio — dinheiro vivo nao conta.
@@ -165,7 +166,7 @@ export default function MeuExtrato() {
             Cansou de mandar todo dia? Manda o extrato da <b className="text-foreground">semana</b> (ou do mês)
             <b className="text-foreground"> a qualquer hora</b>. A IA separa por dia e preenche o que entrou em cada
             dia que você trabalhou (DEFCON iniciado) e ainda está sem extrato. Não mexe nos dias já enviados.
-            <b className="text-foreground"> Só dia de X1 valendo dinheiro exige o extrato do dia até as 9h</b> — o duelo paga às 9h05.
+            {!ALVO_IOS && <><b className="text-foreground"> Só dia de X1 valendo dinheiro exige o extrato do dia até as 9h</b> — o duelo paga às 9h05.</>}
           </p>
           <div className="grid grid-cols-2 gap-2">
             {(["pix", "cartao"] as const).map((t) => (
