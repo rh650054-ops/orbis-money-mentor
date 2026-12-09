@@ -21,7 +21,7 @@ export const PROIBIDO = [
   "x1_wallets", "x1_wallet_transactions", "x1_deposit", "x1_withdraw", "x1_mp_payments", "x1_negotiate",
   "x1_challenges", "x1_sala", "x1_placar", "X1Carteira", "carteira X1", "admin_reembolsos", "hotmart-reembolsar",
   "orbis_conhecimento", "indica_painel", "indica_saque", "saque_minimo", "Chamar pra X1", "entry_fee",
-  "Arena Pro", "Sala de Competição", "valendo dinheiro", "Produtos e X1", "no X1", "X1 vs", "+ X1", "Comprovante do X1", "desafie outros vendedores", "Bilhete dourado",
+  "Arena Pro", "Sala de Competição", "valendo dinheiro", "Produtos e X1", "no X1", "X1 vs", "+ X1", "Comprovante do X1", "desafie outros vendedores", "Bilhete dourado", "Desafio Avante", "premio_resultado", "Grande Prêmio", "prêmios mensais", "Prêmios das competições", "COMEÇA 06/07",
 ];
 
 const arquivos = (dir) => readdirSync(dir).flatMap((n) => {

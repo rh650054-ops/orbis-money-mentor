@@ -9,3 +9,8 @@ export { DefconX1Live } from "@/components/defcon/DefconX1Live";
 export { VizinhosCard } from "@/components/x1/VizinhosCard";
 export { useX1DefconAlert } from "@/hooks/useX1DefconAlert";
 export { IndicaAtalho } from "@/features/indica";
+// Desafio Avante (prize contest in money) and the weekly golden ticket: web/Android only (09/12)
+export { TEM_PREMIO, TEM_CAIXA, Caixa } from "./rotas";
+export { isWeeklyTicketPending, WEEKLY_TICKET_DONE_EVENT } from "@/shared/lib/weeklyChallenge";
+export { RankingAbas } from "@/components/ranking/RankingAbas";
+export { WeeklyChallengeTicket, DesafioFluxoBar, WeeklyChallengeIcon, WeeklyChallengeDashboardCard } from "@/components/competitions/WeeklyChallenge";

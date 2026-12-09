@@ -10,7 +10,7 @@ import { useToast } from "@/shared/hooks/use-toast";
 import { generateDefconDayPDF } from "@/utils/generateDefconDayPDF";
 import { DefconLoadoutManager } from "@/components/defcon/DefconLoadoutManager";
 import { usePixDoBanco } from "@/components/conectar/banco-pix";
-import { WeeklyChallengeIcon } from "@/components/competitions/WeeklyChallenge";
+import { WeeklyChallengeIcon } from "@/app/so-web";
 import { EditPlanningModal } from "@/components/EditPlanningModal";
 import { RetomarLugar, SinalDeHoje } from "@/components/defcon/FocoExtras";
 import { MissaoDoDia } from "@/components/jornada/MissaoDoDia";
