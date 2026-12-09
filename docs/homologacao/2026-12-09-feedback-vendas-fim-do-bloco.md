@@ -46,9 +46,10 @@ sound, haptics, lock screen and notifications cannot run in CI.
 | 11 | Transition to the next block | Swift 14g/14h, 15b; SQL D1/D2 | break counts down to the next block; after opening the app the new block shows "DEFCON ATIVO" with a fresh hour |
 | 12 | Sale tapped on the lock screen after 0:00 | SQL B1–B5 | buttons are replaced by "Abra a VANT pra seguir pro bloco N+1"; an old widget still showing buttons gets "Bloco concluído — abra a VANT" |
 
-Automated totals when this was written: vitest (feature tests of `vant-quick` and `feedback-venda`),
-36 plain-Swift checks added to `ios/VantQuickTestes/main.swift` (run by `ios-compila.yml` on the Mac
-runner), SQL case `93_vant_quick_bloco_concluido.sql` (18 checks).
+Automated totals when this was written (PR #464, all green): preflight 254 files / 1806 tests;
+31 plain-Swift checks added to `ios/VantQuickTestes/main.swift` (69/69 on the Mac runner, which also
+compiled the app and the VANT Quick extension); SQL case `93_vant_quick_bloco_concluido.sql`
+(15 checks; 1856 ok, 0 failures in the whole SQL suite).
 
 ## iOS limits (not VANT bugs)
 
