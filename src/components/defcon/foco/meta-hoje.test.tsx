@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { lerMetaDoDia, type MetaDoDia } from "@/shared/lib/meta-viavel";
-import { alternativa, lerValor, metaHojeCalc, rotuloOrigem } from "./meta-hoje";
+import { alternativa, lerValor, metaHojeCalc, metaParaOffline, rotuloOrigem } from "./meta-hoje";
 import { MetaHojeSheet } from "./meta-hoje-sheet";
 import { MetaOrigem } from "./meta-origem";
 
@@ -62,5 +62,17 @@ describe("where the goal comes from", () => {
     expect(alternativa(linha({ origem: "personalizada", horas: 4 }))).toEqual({ rotulo: "Voltar à meta original", acao: "restaurar" });
     expect(lerMetaDoDia({ dia: "2026-12-09", origem: "personalizada", horas: 4 })?.horasHoje).toBe(4);
     expect(alternativa(linha({ missao: null }))).toBeNull();
+  });
+});
+
+describe("metaParaOffline (09/12)", () => {
+  const base = { hoje: "2026-12-09", meta: 600 } as unknown as MetaDoDia;
+  it("today's custom goal is the one kept for the offline DEFCON", () => {
+    expect(metaParaOffline(base, "2026-12-09")).toBe(600);
+  });
+  it("another day, no goal or no row: nothing is kept", () => {
+    expect(metaParaOffline(base, "2026-12-10")).toBeNull();
+    expect(metaParaOffline({ ...base, meta: 0 }, "2026-12-09")).toBeNull();
+    expect(metaParaOffline(null, "2026-12-09")).toBeNull();
   });
 });

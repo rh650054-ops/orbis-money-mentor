@@ -37,3 +37,10 @@ export function alternativa(m: MetaDoDia | null): { rotulo: string; acao: "resta
   if (m.origem === "missao") return { rotulo: "Usar o planejamento", acao: "planejamento" };
   return { rotulo: "Usar a meta da missão", acao: "missao" };
 }
+
+/** 09/12 (Rick, offline): the goal that leads today, kept on the phone for the offline DEFCON.
+ *  Only today's row and only a positive goal; the custom goal set online carries into offline mode. */
+export function metaParaOffline(m: MetaDoDia | null, hoje: string): number | null {
+  if (!m || m.hoje !== hoje || !(m.meta > 0)) return null;
+  return m.meta;
+}
