@@ -13,7 +13,7 @@ describe("VANT Focus seal during the DEFCON (4 states)", () => {
   it("permission taken away with Focus on for the account → revogado; Focus off → nothing", () => {
     const r = { ...base, ativo: false, autorizacao: "revogado" } as EstadoFoco;
     expect(seloFoco(r, o)).toBe("revogado");
-    expect(seloFoco(r, { ligado: false, emergencia: false })).toBeNull();
+    expect(seloFoco(r, { ligado: false, emergencia: false })).toBe("inativo");
   });
   it("emergency exit → desligado; web → nothing", () => {
     expect(seloFoco({ ...base, ativo: false } as EstadoFoco, { ligado: true, emergencia: true })).toBe("desligado");
@@ -23,5 +23,13 @@ describe("VANT Focus seal during the DEFCON (4 states)", () => {
     expect(precisaApresentacao({ ...base, autorizacao: "pendente" } as EstadoFoco)).toBe(true);
     expect(precisaApresentacao(base)).toBe(false);
     expect(precisaApresentacao({ ...base, autorizacao: "revogado" } as EstadoFoco)).toBe(false);
+  });
+
+  it("10/12: o selo nunca some durante o DEFCON (Focus desligado oferece ativar)", () => {
+    const parado = { ...base, ativo: false } as EstadoFoco;
+    expect(seloFoco(parado, { ligado: false, emergencia: false })).toBe("inativo");
+    expect(seloFoco({ ...parado, apps: 0, categorias: 0, sites: 0 } as EstadoFoco, { ligado: true, emergencia: false })).toBe("inativo");
+    expect(seloFoco({ ...parado, autorizacao: "pendente" } as EstadoFoco, { ligado: true, emergencia: false })).toBe("inativo");
+    expect(seloFoco(parado, { ligado: true, emergencia: false })).toBe("aguardando");
   });
 });

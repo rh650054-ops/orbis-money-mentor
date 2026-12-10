@@ -127,3 +127,30 @@ describe("DEFCON seal and setup", () => {
     expect(ponte.autorizar).not.toHaveBeenCalled();
   });
 });
+
+describe("10/12 — Focus reachable during the whole DEFCON (homologation of build 48)", () => {
+  it("DEFCON started without the Focus: the seal offers 'Ativar Focus' and the mirror then blocks (timer untouched)", async () => {
+    Object.assign(estado, { ativo: false });
+    localStorage.setItem("orbis_focus_ligado:u1", "0");
+    envolver(<FocoAoVivo sessao="u1:2026-12-10" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Ativar Focus/ }));
+    expect(localStorage.getItem("orbis_focus_ligado:u1")).toBe("1");
+    envolver(<Espelho fase="running" />);
+    await vi.waitFor(() => expect(ponte.iniciar).toHaveBeenCalledTimes(1));
+    expect(ponte.encerrar).not.toHaveBeenCalled();
+  });
+  it("after the emergency exit: 'Reativar' undoes it for this DEFCON and keeps the request count", async () => {
+    Object.assign(estado, { ativo: false });
+    localStorage.setItem("orbis_focus_sessao:u1:2026-12-10", JSON.stringify({ pedidos: 2, esperaAte: null, emergencia: true }));
+    envolver(<FocoAoVivo sessao="u1:2026-12-10" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Reativar/ }));
+    expect(JSON.parse(localStorage.getItem("orbis_focus_sessao:u1:2026-12-10")!)).toEqual({ pedidos: 2, esperaAte: null, emergencia: false });
+  });
+  it("Focus on: 'Gerenciar apps' is always there, and the setup cannot switch the Focus off", async () => {
+    envolver(<FocoAoVivo sessao="u1:2026-12-10" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Gerenciar aplicativos/ }));
+    expect(await screen.findByText(/O Focus está ligado/)).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+});
+

@@ -86,12 +86,27 @@ describe("Dynamic Island / lock screen wiring", () => {
     expect(intents).toMatch(/if tocar, QuickArmazem\.preferencias\.som \{/);
   });
 
+  // 10/12 (homologation of build 48, P0): the offline sale is on disk before any network is tried
+  it("a quick sale is written on the phone BEFORE any network, and nothing slow runs before its own send", () => {
+    const toque = intents.slice(intents.indexOf("static func executar("), intents.indexOf("case .confirmada(let painel):"));
+    expect(toque).toMatch(/QuickArmazem\.guardarEnviando\(v\)/);
+    expect(toque.indexOf("guardarEnviando")).toBeLessThan(toque.indexOf("QuickServidor.enviar("));
+    expect(toque).not.toMatch(/sincronizarFila\(\)|resolverDuvida\(\)/);
+    expect(toque).toMatch(/tentativas: 2, prazo: 6/);
+    const plugin = ler("ios/App/App/VantQuickPlugin.swift");
+    expect(plugin).toMatch(/NWPathMonitor\(\)/);                       // connection back with the app open
+    expect(plugin).toMatch(/for espera in \[3, 8, 20\]/);               // retries while the network comes up
+    expect(intents).toMatch(/QuickFila\.sincronia\.rodar/);             // one sync at a time
+  });
+
   // Rick, 09/12: "a mesma regra independentemente da conexão"
   it("a sale tapped after the block's hour is never kept for later: the phone answers as the server would", () => {
     const sem = intents.slice(intents.indexOf("case .inconclusiva:"), intents.indexOf("static func retrato("));
     expect(sem).toMatch(/if guardavel != nil, !QuickEstado\.podeGuardarToque\(atividade: vistaDaAtividade\(conta\), painel: painelDaConta\(conta\),/);
-    // the refusal comes BEFORE the sale could be written on the phone
-    expect(sem.indexOf("podeGuardarToque")).toBeLessThan(sem.indexOf("QuickArmazem.guardarVenda(v)"));
+    // the refusal comes BEFORE the tap could join the queue; the copy written at the tap (10/12, so a
+    // tap stopped by iOS is never lost) leaves at once, and anything left behind goes to review on the server
+    expect(sem.indexOf("podeGuardarToque")).toBeLessThan(sem.indexOf("QuickArmazem.toqueSemResposta(id)"));
+    expect(sem.slice(sem.indexOf("podeGuardarToque"), sem.indexOf("frase(\"bloco_concluido\")"))).toMatch(/QuickArmazem\.toqueRespondido\(id\)/);
     expect(sem).toMatch(/estado: "recusada", texto: QuickServidor\.frase\("bloco_concluido"\), ok: false, conta: conta\)/);
     // and the server sends what an older build did keep to review (never a block)
     const sql = ler("supabase/migrations/20261209140000_vant_quick_guardada_apos_bloco.sql");

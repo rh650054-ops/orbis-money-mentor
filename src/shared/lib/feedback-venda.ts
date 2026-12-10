@@ -35,12 +35,34 @@ export function definirVibracao(ativa: boolean): void {
 /** One partial of a sound: frequency (Hz), start (s), length (s), peak gain, wave. */
 export interface Parcial { f: number; t: number; d: number; p: number; onda?: OscillatorType }
 
-/** Sale saved: two quick rising notes with a faint shimmer, 0.4 s. */
+/** Sale saved (10/12, Rick: "dinheiro caindo na conta"): an ORIGINAL sound in that style, built from
+ *  the numbers below — two coin drops into the account. Each drop is a short metallic clink (a dense
+ *  burst of inharmonic partials and a low "thump") followed by a bright ring (strike ×2.32 and ×3.6,
+ *  so it rings like a coin, not a melody); the second drop is bigger, a small rattle closes it. 0.86 s.
+ *  Loud on purpose (Rick, 10/12: "tem que ser alto"): twice the level of the other sounds. */
 export const SOM_VENDA: readonly Parcial[] = [
-  { f: 1174.66, t: 0, d: 0.16, p: 0.16 },
-  { f: 1760, t: 0.07, d: 0.33, p: 0.14 },
-  { f: 3520, t: 0.07, d: 0.18, p: 0.03 },
+  { f: 620, t: 0, d: 0.06, p: 0.14, onda: "triangle" },
+  { f: 3310, t: 0, d: 0.035, p: 0.07 },
+  { f: 4470, t: 0.003, d: 0.03, p: 0.06 },
+  { f: 5870, t: 0.005, d: 0.03, p: 0.05 },
+  { f: 7420, t: 0.002, d: 0.025, p: 0.04 },
+  { f: 8890, t: 0.006, d: 0.02, p: 0.03 },
+  { f: 2349.32, t: 0.01, d: 0.38, p: 0.2 },
+  { f: 5450.42, t: 0.01, d: 0.22, p: 0.07 },
+  { f: 8457.55, t: 0.01, d: 0.12, p: 0.03 },
+  { f: 740, t: 0.3, d: 0.07, p: 0.18, onda: "triangle" },
+  { f: 3520, t: 0.3, d: 0.035, p: 0.09 },
+  { f: 4690, t: 0.303, d: 0.03, p: 0.08 },
+  { f: 6130, t: 0.305, d: 0.03, p: 0.06 },
+  { f: 7860, t: 0.302, d: 0.025, p: 0.05 },
+  { f: 9310, t: 0.306, d: 0.02, p: 0.036 },
+  { f: 2793.83, t: 0.31, d: 0.55, p: 0.26 },
+  { f: 6481.69, t: 0.31, d: 0.32, p: 0.09 },
+  { f: 10057.79, t: 0.31, d: 0.16, p: 0.036 },
+  { f: 4186.01, t: 0.4, d: 0.05, p: 0.06 },
+  { f: 5274.04, t: 0.43, d: 0.04, p: 0.04 },
 ];
+
 /** Block over: three calm falling notes that settle, about 1.1 s. Nothing like the sale sound. */
 export const SOM_FIM_DO_BLOCO: readonly Parcial[] = [
   { f: 783.99, t: 0, d: 0.5, p: 0.16, onda: "triangle" },

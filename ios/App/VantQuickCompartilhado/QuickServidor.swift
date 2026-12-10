@@ -79,17 +79,20 @@ enum QuickServidor {
         return u.appendingPathComponent("functions/v1/vant-quick")
     }
 
-    static func enviar(acao: String, id: String?, origem: String, opcao: String? = nil, valor: Double? = nil) async -> Resultado {
+    /// `tentativas` / `prazo`: a lock screen tap uses 2 tries of 6 s (10/12), so its answer — or the
+    /// "kept on the phone" — always comes well inside the time iOS gives the button.
+    static func enviar(acao: String, id: String?, origem: String, opcao: String? = nil, valor: Double? = nil,
+                       tentativas maximo: Int? = nil, prazo: TimeInterval = 8) async -> Resultado {
         guard let url = endereco(), let token = QuickKeychain.ler() else { return .recusada("credencial_invalida", nil) }
         var corpo: [String: Any] = ["acao": acao, "origem": origem]
         if let id { corpo["id"] = id }
         if acao == "venda", let opcao, !opcao.isEmpty { corpo["opcao"] = opcao }
         if acao == "venda", let valor, valor > 0 { corpo["valor"] = valor }
         guard let dados = try? JSONSerialization.data(withJSONObject: corpo) else { return .inconclusiva }
-        let tentativas = acao == "painel" ? 1 : 3
+        let tentativas = maximo ?? (acao == "painel" ? 1 : 3)
         for n in 0..<tentativas {
             if n > 0 { try? await Task.sleep(nanoseconds: UInt64(n) * 700_000_000) }
-            var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+            var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: prazo)
             req.httpMethod = "POST"
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -445,6 +448,9 @@ actor QuickFila {
     static let atividade = QuickFila()
     /// the block-end notification (09/12): scheduled, moved and cancelled in the order asked
     static let aviso = QuickFila()
+    /// the kept sales' sync (10/12): the app's start, its return, the network coming back, the app's
+    /// screen and a tap can all ask at once; one sync runs at a time and the next one sees what it left
+    static let sincronia = QuickFila()
     private var cauda: Task<Void, Never>? = nil
     func rodar(_ op: @escaping @Sendable () async -> Void) async {
         let anterior = cauda
