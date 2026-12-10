@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
-"""Generates the VANT block-end sound as a WAV file for the iPhone's native side.
-
-10/12/2026: the SALE sound is no longer generated here. It is the file Rick chose and supplied for the
-VANT ("dinheiro caindo na conta"), trimmed and made loud with ffmpeg:
-  ffmpeg -i dinheiro-caindo-na-conta.mp3 -af "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.01,\
-    areverse,silenceremove=start_periods=1:start_threshold=-60dB:start_silence=0.05,areverse" -ac 1 -ar 44100 aparado.wav
-  ffmpeg -i aparado.wav -af "volume=10dB,alimiter=limit=0.89:attack=1:release=40:level=false" -ac 1 -ar 44100 \
-    -c:a pcm_s16le ios/App/App/vant-venda.wav
-  ffmpeg -i ios/App/App/vant-venda.wav -c:a libmp3lame -b:a 128k public/sons/vant-venda.mp3
+"""Generates the two VANT feedback sounds as WAV files for the iPhone's native side.
 
   python3 scripts/gerar-sons-vant.py        # rewrites ios/App/App/vant-venda.wav and vant-bloco.wav
 
@@ -30,6 +22,28 @@ from pathlib import Path
 
 TAXA = 44_100
 # (frequency Hz, start s, length s, peak gain, wave)
+SOM_VENDA = [
+    (620.00, 0.000, 0.060, 0.140, "triangle"),
+    (3310.00, 0.000, 0.035, 0.070, "sine"),
+    (4470.00, 0.003, 0.030, 0.060, "sine"),
+    (5870.00, 0.005, 0.030, 0.050, "sine"),
+    (7420.00, 0.002, 0.025, 0.040, "sine"),
+    (8890.00, 0.006, 0.020, 0.030, "sine"),
+    (2349.32, 0.010, 0.380, 0.200, "sine"),
+    (5450.42, 0.010, 0.220, 0.070, "sine"),
+    (8457.55, 0.010, 0.120, 0.030, "sine"),
+    (740.00, 0.300, 0.070, 0.180, "triangle"),
+    (3520.00, 0.300, 0.035, 0.090, "sine"),
+    (4690.00, 0.303, 0.030, 0.080, "sine"),
+    (6130.00, 0.305, 0.030, 0.060, "sine"),
+    (7860.00, 0.302, 0.025, 0.050, "sine"),
+    (9310.00, 0.306, 0.020, 0.036, "sine"),
+    (2793.83, 0.310, 0.550, 0.260, "sine"),
+    (6481.69, 0.310, 0.320, 0.090, "sine"),
+    (10057.79, 0.310, 0.160, 0.036, "sine"),
+    (4186.01, 0.400, 0.050, 0.060, "sine"),
+    (5274.04, 0.430, 0.040, 0.040, "sine"),
+]
 SOM_FIM_DO_BLOCO = [(783.99, 0.00, 0.50, 0.16, "triangle"), (659.25, 0.16, 0.50, 0.15, "triangle"),
                     (523.25, 0.32, 0.80, 0.16, "triangle"), (1046.50, 0.32, 0.60, 0.05, "sine")]
 ATAQUE = 0.012
@@ -75,5 +89,6 @@ def gerar(parciais, destino: Path) -> None:
 
 if __name__ == "__main__":
     pasta = Path(__file__).resolve().parent.parent / "ios" / "App" / "App"
+    gerar(SOM_VENDA, pasta / "vant-venda.wav")
     gerar(SOM_FIM_DO_BLOCO, pasta / "vant-bloco.wav")
-    print("ok: vant-bloco.wav")
+    print("ok:", ", ".join(p.name for p in sorted(pasta.glob("vant-*.wav"))))
