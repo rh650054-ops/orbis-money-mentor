@@ -63,7 +63,10 @@ export function FocoConfigurar({ aberta, onFechar, conta }: { aberta: boolean; o
           ocupado={acao.isPending || !autorizado} onClick={() => (usaLista ? setLista(true) : acao.mutate({ tipo: "escolherApps" }))} />
       </Cartao>
 
-      <Cartao>
+      {e?.ativo ? (
+        // 10/12: with the Focus on, the setup manages the apps only (switching it off here dropped every block silently)
+        <p className="text-[13px] -mt-1" style={{ color: COR.sub }}>O Focus está ligado. As mudanças nos apps valem na hora, sem reiniciar o DEFCON. Para parar o bloqueio, use a saída de emergência.</p>
+      ) : <Cartao>
         <button type="button" role="switch" aria-checked={ligado} disabled={!e || !pronto(e)}
           onClick={() => { haptic(); const v = !ligado; setLigado(v); definirFocoLigado(conta, v); }}
           className="w-full flex items-center justify-between gap-3 text-left disabled:opacity-50">
@@ -75,7 +78,7 @@ export function FocoConfigurar({ aberta, onFechar, conta }: { aberta: boolean; o
             <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${ligado && e && pronto(e) ? "translate-x-5" : ""}`} />
           </span>
         </button>
-      </Cartao>
+      </Cartao>}
 
       <p className={ROT} style={{ color: COR.mute }}>Como funciona</p>
       <ul className="text-[13px] space-y-1.5 -mt-2" style={{ color: COR.sub }}>

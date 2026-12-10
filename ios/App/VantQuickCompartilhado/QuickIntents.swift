@@ -12,7 +12,8 @@ import UserNotifications
 /// They run IN THE BACKGROUND, without opening the VANT (LiveActivityIntent: iOS runs perform() in
 /// the app's process, invisibly), and only after the iPhone is unlocked (authenticationPolicy).
 /// The tap is registered by the SERVER (vant-quick → SQL), with the account of the device credential
-/// in the Keychain, and shown as done only when the server confirms it. No queue for later.
+/// in the Keychain, and shown as done only when the server confirms it. A sale with no answer is kept
+/// on the phone (written before the network is tried) and sent later with the same id.
 @available(iOS 17.0, *)
 struct RegistrarVendaIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Registrar venda rápida"
@@ -56,21 +57,25 @@ enum QuickAcao {
             await anunciar(id: id, tipo: tipo, estado: "recusada", texto: "Registro pelo widget indisponível", ok: false)
             return
         }
-        // a previous tap still without an answer is cleared up first (no new tap hides it), and the
-        // sales kept on the phone go up first, in their order (05/12, build 46)
-        await resolverDuvida()
-        await sincronizarFila()
+        // 10/12 (homologation of build 48, P0): the sale goes to the phone's disk FIRST, before any
+        // network. The kept sales and the last lost answer are handled AFTER this tap's answer, and
+        // only when the server answered (there is a connection): with a weak signal, doing them first
+        // used up the time iOS gives the button and the sale was lost before it was ever kept.
         let guardavel = tipo == "venda" ? retrato(id: id, conta: conta, origem: origem, opcao: opcao, valor: valor, agora: agora) : nil
+        if let v = guardavel { QuickArmazem.guardarEnviando(v) }
         QuickArmazem.ultima = .init(id: id, tipo: tipo, estado: "registrando", texto: nil, quando: agora)
         recarregar()
-        switch await QuickServidor.enviar(acao: tipo, id: id, origem: origem, opcao: opcao, valor: valor) {
+        let resposta = await QuickServidor.enviar(acao: tipo, id: id, origem: origem, opcao: opcao, valor: valor, tentativas: 2, prazo: 6)
+        switch resposta {
         case .confirmada(let painel):
+            if guardavel != nil { QuickArmazem.toqueRespondido(id) }   // written on the server: not the queue's
             // the account may have changed while waiting: never show one account's numbers to another
             guard QuickArmazem.conta == conta else { return }
             if let painel { QuickArmazem.guardarPainelServidor(conta: conta, painel) }
             // the sale is on the server: only now the sale sound (never on a later re-check or sync)
             await anunciar(id: id, tipo: tipo, estado: "confirmada", texto: confirmada, ok: true, painel: painel, conta: conta, tocar: tipo == "venda")
         case .recusada(let motivo, let painel):
+            if guardavel != nil { QuickArmazem.toqueRespondido(id) }   // nothing was written: nothing to send later
             // nothing was written; a fresh panel (new options, e.g. a changed price) still redraws the buttons
             if let painel, QuickArmazem.conta == conta {
                 QuickArmazem.guardarPainelServidor(conta: conta, painel)
@@ -82,18 +87,23 @@ enum QuickAcao {
             // seller is told what the server would have answered.
             if guardavel != nil, !QuickEstado.podeGuardarToque(atividade: vistaDaAtividade(conta), painel: painelDaConta(conta),
                                                                toque: Date(timeIntervalSince1970: agora / 1000)) {
+                QuickArmazem.toqueRespondido(id)
                 await anunciar(id: id, tipo: tipo, estado: "recusada", texto: QuickServidor.frase("bloco_concluido"), ok: false, conta: conta)
-            } else if let v = guardavel {
-                // 05/12 (build 46): written on the phone BEFORE anything is said; sent again with the
-                // same id later (if the server did get it, the resend is answered "repetido": once)
-                QuickArmazem.guardarVenda(v)
+            } else if guardavel != nil {
+                // kept on the phone since the tap; sent again with the same id later (if the server did
+                // get it, the resend is answered "repetido": once)
+                QuickArmazem.toqueSemResposta(id)
                 await anunciar(id: id, tipo: tipo, estado: "guardada", texto: "Venda guardada no aparelho — envia quando a internet voltar", ok: true, conta: conta)
             } else {
                 // an approach: kept to be asked about later by its id, never shown as done
                 QuickArmazem.duvida = .init(id: id, tipo: tipo, conta: conta, quando: Date().timeIntervalSince1970 * 1000)
                 await anunciar(id: id, tipo: tipo, estado: "nao_confirmada", texto: "Sem conexão — \(nome.lowercased()) não confirmada", ok: false, conta: conta)
             }
+            return
         }
+        // the server answered: there is a connection, the earlier kept sales and the lost answer go up now
+        await resolverDuvida()
+        await sincronizarFila()
     }
 
     /// What the phone knows about the running block without asking the server (podeGuardarToque).
@@ -127,8 +137,14 @@ enum QuickAcao {
     /// an answer (still no signal): the rest wait, in order. Never removes a sale the server did not
     /// confirm; a refusal keeps it as "revisao" (shown in the app).
     static func sincronizarFila() async {
+        // 10/12: one sync at a time (the app's start, its return, the network coming back, the app's
+        // screen and a tap may all ask together); each one reads the queue as the previous left it
+        await QuickFila.sincronia.rodar { await sincronizarAgora() }
+    }
+
+    private static func sincronizarAgora() async {
         guard let conta = QuickArmazem.conta else { return }
-        let fila = QuickArmazem.vendasGuardadas.filter { $0.conta == conta && $0.estado == "guardada" }.sorted { $0.quando < $1.quando }
+        let fila = QuickArmazem.filaParaEnviar(conta: conta, agora: Date().timeIntervalSince1970 * 1000)
         guard !fila.isEmpty else { return }
         var enviadas = 0, revisao = 0
         var ultimo: QuickServidor.Painel? = nil

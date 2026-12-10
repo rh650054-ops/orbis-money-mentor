@@ -285,6 +285,33 @@ enum QuickArmazem {
         alterarFila { fila in fila.map { v in v.id == id ? { var n = v; n.tentativas += 1; return n }() : v } }
     }
 
+    // 10/12/2026 (homologation of build 48, P0): the tap is written HERE before the phone tries the
+    // network. Before, a tap first sent the kept sales and asked about the last lost answer, then tried
+    // the sale up to 3 times (8 s each) and only then kept it: with a weak signal (radio on, no data)
+    // that is more time than iOS gives a lock screen button, the button's work was stopped before the
+    // write and the sale was lost without a trace. Now:
+    //  - "enviando": on disk, the live send is running. Never sent by the queue (the live send could
+    //    still land) until it is a minute old: then the button's work was surely stopped and the sale
+    //    goes to the queue ("guardada") — same id, so the server applies it once whatever happened;
+    //  - the server answered (confirmed or refused): it leaves the queue (written, or nothing written);
+    //  - no answer: it becomes "guardada", as before.
+    static let esperaDoToqueMs: Double = 60_000
+    static func guardarEnviando(_ v: VendaGuardada) { var n = v; n.estado = "enviando"; guardarVenda(n) }
+    /// The live send got an answer from the server: this tap is not the queue's any more.
+    static func toqueRespondido(_ id: String) { alterarFila { $0.filter { !($0.id == id && $0.estado == "enviando") } } }
+    /// No answer: the tap waits in the queue, in its original order.
+    static func toqueSemResposta(_ id: String) {
+        alterarFila { fila in fila.map { v in v.id == id && v.estado == "enviando" ? { var n = v; n.estado = "guardada"; return n }() : v } }
+    }
+    /// The sales of the account to send now, oldest first. A tap left "enviando" for over a minute
+    /// (its button's work was stopped by iOS) joins them; a newer one is still being sent live.
+    static func filaParaEnviar(conta: String, agora: Double) -> [VendaGuardada] {
+        alterarFila { fila in fila.map { v in
+            v.estado == "enviando" && agora - v.quando >= esperaDoToqueMs ? { var n = v; n.estado = "guardada"; return n }() : v
+        } }
+        return vendasGuardadas.filter { $0.conta == conta && $0.estado == "guardada" }.sorted { $0.quando < $1.quando }
+    }
+
     /// Sign-out or account switch: everything of VANT Quick goes (also the old UserDefaults keys of build 29).
     static func limpar() {
         for c in Chave.todas { gravar(Optional<Texto>.none, c) }

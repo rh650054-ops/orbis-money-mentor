@@ -114,19 +114,23 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
         guard #available(iOS 16.0, *) else { call.resolve(["disponivel": false]); return }
         let ligado = call.getBool("ligado") ?? true
         DispatchQueue.main.async {
-            guard let vc = self.bridge?.viewController else { call.reject("sem_tela"); return }
-            let tela = FocoConfiguracao(selecao: FocoArmazem.selecao(), ligado: ligado, autorizacao: Self.autorizacao(),
+            // 10/12: with the Focus on, the setup manages the apps only: it cannot switch the Focus off
+            // or save an empty list (both used to drop every shield without a word)
+            let emFoco = FocoArmazem.ativo
+            let resposta = Resposta(call)
+            weak var hostRef: UIViewController?
+            let tela = FocoConfiguracao(selecao: FocoArmazem.selecao(), ligado: ligado, autorizacao: Self.autorizacao(), emFoco: emFoco,
                 salvar: { s in FocoArmazem.salvarSelecao(s); FocoArmazem.reavaliar() },
                 fim: { novo in
-                    vc.dismiss(animated: true)
-                    var r = Self.retrato(); r["ligado"] = novo
-                    call.resolve(r)
+                    var r = Self.retrato(); r["ligado"] = emFoco ? true : novo
+                    Self.fechar(hostRef) { resposta.resolver(r) }
                 })
             let host = UIHostingController(rootView: tela)
+            hostRef = host
             host.modalPresentationStyle = .pageSheet
             host.overrideUserInterfaceStyle = .dark
             host.isModalInPresentation = true   // closes only through its own button, so the call always resolves
-            vc.present(host, animated: true)
+            self.apresentar(host, resposta)
         }
     }
 
@@ -135,19 +139,20 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func escolherUm(_ call: CAPPluginCall) {
         guard #available(iOS 16.0, *) else { call.resolve(["escolhido": false]); return }
         DispatchQueue.main.async {
-            guard let vc = self.bridge?.viewController else { call.reject("sem_tela"); return }
+            let resposta = Resposta(call)
+            weak var hostRef: UIViewController?
             let apps = Array(FocoArmazem.selecao().applicationTokens)
             let tela = FocoEscolherUm(apps: apps) { token in
-                vc.dismiss(animated: true)
                 if let token { FocoArmazem.pedidoApp = token }
                 var r = Self.retrato(); r["escolhido"] = token != nil
-                call.resolve(r)
+                Self.fechar(hostRef) { resposta.resolver(r) }
             }
             let host = UIHostingController(rootView: tela)
+            hostRef = host
             host.modalPresentationStyle = .pageSheet
             host.overrideUserInterfaceStyle = .dark
             host.isModalInPresentation = true   // closes only through its own button, so the call always resolves
-            vc.present(host, animated: true)
+            self.apresentar(host, resposta)
         }
     }
 
@@ -165,19 +170,68 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func escolherApps(_ call: CAPPluginCall) {
         guard #available(iOS 16.0, *) else { call.resolve(["disponivel": false]); return }
         DispatchQueue.main.async {
-            guard let vc = self.bridge?.viewController else { call.reject("sem_tela"); return }
-            let tela = FocoSeletor(inicial: FocoArmazem.selecao()) { escolha in
-                vc.dismiss(animated: true)
+            let resposta = Resposta(call)
+            weak var hostRef: UIViewController?
+            let emFoco = FocoArmazem.ativo
+            let tela = FocoSeletor(inicial: FocoArmazem.selecao(), exigeAlgum: emFoco) { escolha in
                 if let s = escolha {
                     FocoArmazem.salvarSelecao(s)
                     FocoArmazem.reavaliar()  // a running session blocks the new choice at once
                 }
-                call.resolve(Self.retrato())
+                Self.fechar(hostRef) { resposta.resolver(Self.retrato()) }
             }
             let host = UIHostingController(rootView: tela)
+            hostRef = host
             host.modalPresentationStyle = .pageSheet
-            vc.present(host, animated: true)
+            host.isModalInPresentation = true
+            self.apresentar(host, resposta)
         }
+    }
+
+    // MARK: - Native sheets that never leave the app waiting (10/12/2026, homologation of build 48)
+    //
+    // The freeze: the setup was presented on the app's root screen with `present`. When something was
+    // still on top of it or still animating — Apple's Screen Time permission sheet that had just closed
+    // (the onboarding asks for it and opens the setup right after), a sheet being dismissed — iOS
+    // silently refused to present, and the JS call waited forever. The app kept the Focus button
+    // "busy" (disabled) until it was closed and reopened. Now the sheet goes on top of whatever is
+    // showing, waits for a running transition, and if iOS still refuses, the call answers at once with
+    // the current state. Each call answers exactly once, after its sheet is really gone.
+
+    /// Answers a plugin call once (a second answer would be dropped by Capacitor anyway; this makes it explicit).
+    final class Resposta {
+        private var call: CAPPluginCall?
+        init(_ call: CAPPluginCall) { self.call = call }
+        func resolver(_ r: [String: Any]) { call?.resolve(r); call = nil }
+    }
+
+    private func apresentar(_ host: UIViewController, _ resposta: Resposta, tentativa: Int = 0) {
+        guard let raiz = bridge?.viewController else { resposta.resolver(Self.estadoAtual()); return }
+        var topo = raiz
+        while let p = topo.presentedViewController, !p.isBeingDismissed { topo = p }
+        let ocupado = topo.isBeingPresented || topo.isBeingDismissed || topo.transitionCoordinator != nil
+            || raiz.presentedViewController?.isBeingDismissed == true
+        if ocupado {
+            // a transition is running: try again shortly (up to ~3 s), then give up without hanging
+            guard tentativa < 20 else { resposta.resolver(Self.estadoAtual()); return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self.apresentar(host, resposta, tentativa: tentativa + 1) }
+            return
+        }
+        topo.present(host, animated: true) {
+            // iOS refused (another presentation won the race): answer now, the app never stays busy
+            if host.presentingViewController == nil { resposta.resolver(Self.estadoAtual()) }
+        }
+    }
+
+    /// Closes exactly the given sheet (and anything on top of it), then answers.
+    static func fechar(_ host: UIViewController?, _ depois: @escaping () -> Void) {
+        guard let host, let embaixo = host.presentingViewController else { depois(); return }
+        embaixo.dismiss(animated: true, completion: depois)
+    }
+
+    static func estadoAtual() -> [String: Any] {
+        if #available(iOS 16.0, *) { return retrato() }
+        return ["disponivel": false]
     }
 
     /// The DEFCON started: the chosen apps are blocked.
@@ -239,16 +293,22 @@ public class VantFocusPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
-/// Apple's FamilyActivityPicker with Cancel / Save. Provisional chrome (design comes with the spec).
+/// Apple's FamilyActivityPicker with Cancel / Save. "Cancelar" keeps the previous choice untouched.
+/// `exigeAlgum` (10/12): with the Focus on, an empty list cannot be saved (it would drop every shield).
 @available(iOS 16.0, *)
 struct FocoSeletor: View {
     @State private var escolha: FamilyActivitySelection
+    @State private var avisoVazio = false
+    let exigeAlgum: Bool
     let fim: (FamilyActivitySelection?) -> Void
 
-    init(inicial: FamilyActivitySelection, fim: @escaping (FamilyActivitySelection?) -> Void) {
+    init(inicial: FamilyActivitySelection, exigeAlgum: Bool = false, fim: @escaping (FamilyActivitySelection?) -> Void) {
         _escolha = State(initialValue: inicial)
+        self.exigeAlgum = exigeAlgum
         self.fim = fim
     }
+
+    private var vazia: Bool { escolha.applicationTokens.isEmpty && escolha.categoryTokens.isEmpty && escolha.webDomainTokens.isEmpty }
 
     var body: some View {
         NavigationView {
@@ -257,8 +317,17 @@ struct FocoSeletor: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { fim(nil) } }
-                    ToolbarItem(placement: .confirmationAction) { Button("Salvar") { fim(escolha) } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Salvar") { if exigeAlgum && vazia { avisoVazio = true } else { fim(escolha) } }
+                    }
                 }
+        }
+        .navigationViewStyle(.stack)
+        .interactiveDismissDisabled()   // closes only through Cancelar / Salvar, so the caller always hears back
+        .alert("Escolha pelo menos um app", isPresented: $avisoVazio) {
+            Button("Ok", role: .cancel) {}
+        } message: {
+            Text("Com o Focus ligado, a lista não pode ficar vazia. Para parar o bloqueio, use a saída de emergência.")
         }
         .preferredColorScheme(.dark)
     }
@@ -289,15 +358,17 @@ struct FocoConfiguracao: View {
     @State var selecao: FamilyActivitySelection
     @State var ligado: Bool
     @State var autorizacao: String
+    /// 10/12: the Focus is on right now: apps only (no switch, no empty list)
+    let emFoco: Bool
     @State private var escolhendo = false
     @State private var infoPermissao = false
     let salvar: (FamilyActivitySelection) -> Void
     let fim: (Bool) -> Void
 
-    init(selecao: FamilyActivitySelection, ligado: Bool, autorizacao: String,
+    init(selecao: FamilyActivitySelection, ligado: Bool, autorizacao: String, emFoco: Bool = false,
          salvar: @escaping (FamilyActivitySelection) -> Void, fim: @escaping (Bool) -> Void) {
         _selecao = State(initialValue: selecao); _ligado = State(initialValue: ligado)
-        _autorizacao = State(initialValue: autorizacao); self.salvar = salvar; self.fim = fim
+        _autorizacao = State(initialValue: autorizacao); self.emFoco = emFoco; self.salvar = salvar; self.fim = fim
     }
 
     private var autorizado: Bool { autorizacao == "aprovado" }
@@ -309,7 +380,7 @@ struct FocoConfiguracao: View {
                 VStack(spacing: 14) {
                     permissao
                     apps
-                    comDefcon
+                    if emFoco { emFocoAviso } else { comDefcon }
                     comoFunciona
                 }
                 .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 30)
@@ -329,7 +400,7 @@ struct FocoConfiguracao: View {
         // 05/12 (build 46): Apple's picker in our own sheet with "Cancelar" / "Salvar" (pt-BR), the
         // choice saved only on Salvar — the modifier version saved every tap and had no clear way to finish
         .sheet(isPresented: $escolhendo) {
-            FocoSeletor(inicial: selecao) { escolha in
+            FocoSeletor(inicial: selecao, exigeAlgum: emFoco) { escolha in
                 escolhendo = false
                 if let s = escolha { selecao = s; salvar(s) }
             }
@@ -450,6 +521,15 @@ struct FocoConfiguracao: View {
             }
         }
         .tint(FocoCor.ouro).padding(16).background(cartao)
+    }
+
+    private var emFocoAviso: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "lock.fill").foregroundColor(FocoCor.ouro)
+            Text("O Focus está ligado. As mudanças nos apps valem na hora, sem reiniciar o DEFCON. Para parar o bloqueio, use a saída de emergência.")
+                .font(.system(size: 13)).foregroundColor(FocoCor.apagado)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(16).background(cartao)
     }
 
     private var comoFunciona: some View {

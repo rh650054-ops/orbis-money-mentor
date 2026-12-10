@@ -262,6 +262,39 @@ do {
     checar("15k older than 48 h = review, never dropped", QuickServidor.situacaoDaSincronia(status: 200, ok: false, motivo: "revisao_mais_de_48h") == .revisao("revisao_mais_de_48h"))
 }
 
+// 15b. 10/12/2026 (homologation of build 48, P0): the tap is on disk BEFORE the network is tried
+do {
+    let pasta = FileManager.default.temporaryDirectory.appendingPathComponent("vq-toque-\(UUID().uuidString)")
+    QuickArmazem.pastaDeTeste = pasta
+    defer { try? FileManager.default.removeItem(at: pasta); QuickArmazem.pastaDeTeste = nil }
+    func venda(_ id: String, quando: Double, estado: String = "guardada") -> QuickArmazem.VendaGuardada {
+        .init(id: id, conta: "A", quando: quando, origem: "atividade", opcao: "c", valor: 20, metodo: "pix",
+              produto: nil, qtd: 1, sessao: "S1", bloco: 1, estado: estado)
+    }
+    let agora = 10_000_000.0
+    QuickArmazem.guardarVenda(venda("antiga", quando: agora - 600_000))          // kept earlier, offline
+    QuickArmazem.guardarEnviando(venda("vivo", quando: agora - 5_000))            // being sent live right now
+    QuickArmazem.guardarEnviando(venda("parado", quando: agora - 120_000))        // its button's work was stopped by iOS
+    checar("15b-a the tap is written before any network (state 'enviando')",
+           QuickArmazem.vendasGuardadas.first { $0.id == "vivo" }?.estado == "enviando")
+    let fila = QuickArmazem.filaParaEnviar(conta: "A", agora: agora)
+    checar("15b-b the queue never sends a tap still being sent live (under a minute)", !fila.contains { $0.id == "vivo" })
+    checar("15b-c a tap stopped by iOS (over a minute) is never lost: it joins the queue, oldest first",
+           fila.map(\.id) == ["antiga", "parado"])
+    QuickArmazem.toqueSemResposta("vivo")
+    checar("15b-d no answer: the tap waits in the queue", QuickArmazem.vendasGuardadas.first { $0.id == "vivo" }?.estado == "guardada")
+    QuickArmazem.guardarEnviando(venda("ok", quando: agora - 1_000))
+    QuickArmazem.toqueRespondido("ok")
+    checar("15b-e the server answered (confirmed or refused): the tap leaves the queue",
+           !QuickArmazem.vendasGuardadas.contains { $0.id == "ok" })
+    QuickArmazem.toqueRespondido("antiga")
+    checar("15b-f an answer to a NEW tap never removes a sale already kept (only 'enviando' is touched)",
+           QuickArmazem.vendasGuardadas.contains { $0.id == "antiga" })
+    QuickArmazem.guardarVenda(venda("vivo", quando: agora - 5_000))
+    checar("15b-g one tap is one entry whatever its state (never two copies)",
+           QuickArmazem.vendasGuardadas.filter { $0.id == "vivo" }.count == 1)
+}
+
 // ---- 09/12/2026 (PR #464): sale feedback, block end and the lock screen states ----
 // 16. what the lock screen says at each moment (09/12/2026: at 0:00 it kept "DEFCON ATIVO")
 func noBloco(_ fase: String?, bloco: Int = 3, pausado: Bool = false, fat: Double = 120, ate: Double? = nil) -> QuickVista {

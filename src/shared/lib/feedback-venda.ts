@@ -35,11 +35,18 @@ export function definirVibracao(ativa: boolean): void {
 /** One partial of a sound: frequency (Hz), start (s), length (s), peak gain, wave. */
 export interface Parcial { f: number; t: number; d: number; p: number; onda?: OscillatorType }
 
-/** Sale saved: two quick rising notes with a faint shimmer, 0.4 s. */
+/** Sale saved (10/12, Rick: "som de dinheiro entrando", short, premium): an original "cha-ching" —
+ *  a tight register click, then two bright metallic strikes (a coin landing twice), 0.5 s.
+ *  The upper partials are inharmonic (×1.5, ×2.4 of the strike) so it rings like metal, not a melody. */
 export const SOM_VENDA: readonly Parcial[] = [
-  { f: 1174.66, t: 0, d: 0.16, p: 0.16 },
-  { f: 1760, t: 0.07, d: 0.33, p: 0.14 },
-  { f: 3520, t: 0.07, d: 0.18, p: 0.03 },
+  { f: 1567.98, t: 0, d: 0.04, p: 0.06, onda: "triangle" },
+  { f: 2400, t: 0, d: 0.025, p: 0.03, onda: "square" },
+  { f: 1046.5, t: 0.05, d: 0.2, p: 0.05, onda: "triangle" },
+  { f: 2093, t: 0.05, d: 0.42, p: 0.14 },
+  { f: 3139.5, t: 0.05, d: 0.34, p: 0.07 },
+  { f: 5023.2, t: 0.05, d: 0.25, p: 0.04 },
+  { f: 2637.02, t: 0.12, d: 0.38, p: 0.1 },
+  { f: 6328.85, t: 0.12, d: 0.18, p: 0.025 },
 ];
 /** Block over: three calm falling notes that settle, about 1.1 s. Nothing like the sale sound. */
 export const SOM_FIM_DO_BLOCO: readonly Parcial[] = [

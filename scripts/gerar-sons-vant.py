@@ -4,11 +4,11 @@
   python3 scripts/gerar-sons-vant.py        # rewrites ios/App/App/vant-venda.wav and vant-bloco.wav
 
 They are ORIGINAL sounds, synthesised from the numbers below (plain sine / triangle partials with
-a soft attack and an exponential decay). No sample, no recording, no third-party audio.
+a soft attack and an exponential decay; a very short square click for the register). No sample, no recording, no third-party audio.
 The same partials are played inside the app by src/shared/lib/feedback-venda.ts (Web Audio):
 keep the two lists identical, so a sale sounds the same in the app and on the lock screen.
 
-  vant-venda.wav  sale saved: two quick rising notes with a faint shimmer (0.4 s)
+  vant-venda.wav  sale saved: an original "cha-ching": a register click and two metallic strikes (0.5 s)
   vant-bloco.wav  block over: three calm falling notes that settle (about 1.1 s)
 
 Used by: the Live Activity alert of a sale confirmed from the lock screen, and the local
@@ -21,7 +21,9 @@ from pathlib import Path
 
 TAXA = 44_100
 # (frequency Hz, start s, length s, peak gain, wave)
-SOM_VENDA = [(1174.66, 0.00, 0.16, 0.16, "sine"), (1760.00, 0.07, 0.33, 0.14, "sine"), (3520.00, 0.07, 0.18, 0.03, "sine")]
+SOM_VENDA = [(1567.98, 0.00, 0.04, 0.06, "triangle"), (2400.00, 0.00, 0.025, 0.03, "square"), (1046.50, 0.05, 0.20, 0.05, "triangle"),
+             (2093.00, 0.05, 0.42, 0.14, "sine"), (3139.50, 0.05, 0.34, 0.07, "sine"), (5023.20, 0.05, 0.25, 0.04, "sine"),
+             (2637.02, 0.12, 0.38, 0.10, "sine"), (6328.85, 0.12, 0.18, 0.025, "sine")]
 SOM_FIM_DO_BLOCO = [(783.99, 0.00, 0.50, 0.16, "triangle"), (659.25, 0.16, 0.50, 0.15, "triangle"),
                     (523.25, 0.32, 0.80, 0.16, "triangle"), (1046.50, 0.32, 0.60, 0.05, "sine")]
 ATAQUE = 0.012
@@ -31,6 +33,8 @@ PISO = 0.0001
 def onda(tipo: str, fase: float) -> float:
     if tipo == "triangle":
         return 2 / math.pi * math.asin(math.sin(fase))
+    if tipo == "square":
+        return 1.0 if math.sin(fase) >= 0 else -1.0
     return math.sin(fase)
 
 
