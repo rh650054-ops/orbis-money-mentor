@@ -10,6 +10,7 @@ import {
 /** A fake AudioContext that records every oscillator started. */
 function audioFalso() {
   const notas: number[] = [];
+  const tocouArquivo: unknown[] = [];
   const estado = { state: "suspended" as string, resumes: 0 };
   class AC {
     currentTime = 0;
@@ -18,9 +19,11 @@ function audioFalso() {
     resume() { estado.resumes += 1; estado.state = "running"; return Promise.resolve(); }
     createOscillator() { const o = { type: "sine", frequency: { value: 0 }, connect() {}, start() { notas.push(o.frequency.value); }, stop() {} }; return o; }
     createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; }
+    decodeAudioData() { return Promise.resolve({ arquivo: true }); }
+    createBufferSource() { const f = { buffer: null as unknown, connect() {}, start() { tocouArquivo.push(f.buffer); } }; return f; }
   }
   (window as unknown as { AudioContext: unknown }).AudioContext = AC;
-  return { notas, estado };
+  return { notas, estado, tocouArquivo };
 }
 
 describe("feedback da venda e do fim do bloco", () => {
@@ -32,7 +35,7 @@ describe("feedback da venda e do fim do bloco", () => {
 
   it("som da venda é curto (0,3 a 0,5 s) e diferente do som de fim de bloco", () => {
     expect(duracao(SOM_VENDA)).toBeGreaterThanOrEqual(0.3);
-    expect(duracao(SOM_VENDA)).toBeLessThanOrEqual(1);   // 10/12: "dinheiro caindo na conta", still under a second
+    expect(duracao(SOM_VENDA)).toBeLessThanOrEqual(1);   // the synthesised stand-in   // 10/12: "dinheiro caindo na conta", still under a second
     expect(SOM_FIM_DO_BLOCO.map((x) => x.f)).not.toEqual(SOM_VENDA.map((x) => x.f));
     expect(duracao(SOM_FIM_DO_BLOCO)).toBeGreaterThan(duracao(SOM_VENDA));
   });
@@ -42,7 +45,7 @@ describe("feedback da venda e do fim do bloco", () => {
     const lista = (nome: string) => [...(gerador.match(new RegExp(`^${nome} = \\[([\\s\\S]*?)\\]$`, "m"))?.[1] ?? "").matchAll(/\(([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+), "(\w+)"\)/g)]
       .map((x) => ({ f: Number(x[1]), t: Number(x[2]), d: Number(x[3]), p: Number(x[4]), onda: x[5] }));
     const comOnda = (som: typeof SOM_VENDA) => som.map((x) => ({ f: x.f, t: x.t, d: x.d, p: x.p, onda: x.onda ?? "sine" }));
-    expect(lista("SOM_VENDA")).toEqual(comOnda(SOM_VENDA));
+    expect(gerador).not.toMatch(/^SOM_VENDA = /m);   // 10/12: the sale sound is Rick's file, not generated
     expect(lista("SOM_FIM_DO_BLOCO")).toEqual(comOnda(SOM_FIM_DO_BLOCO));
   });
 
@@ -143,4 +146,19 @@ describe("feedback da venda e do fim do bloco", () => {
     blocoEncerrado({ chave: "s1:4", fimMs: 0, agoraMs: 10 * 60_000 });
     expect(a.notas).toHaveLength(SOM_FIM_DO_BLOCO.length * 2);
   });
+
+  it("10/12: a venda toca o arquivo escolhido pelo Rick (alto), e o sintetizado só enquanto ele carrega", async () => {
+    const a = audioFalso();
+    const antes = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) })) as unknown as typeof fetch;
+    try {
+      preparar();                                   // the tap: loads the file
+      await new Promise((r) => setTimeout(r, 0));
+      expect(globalThis.fetch).toHaveBeenCalledWith("/sons/vant-venda.mp3");
+      vendaSalva("arq1");
+      expect(a.tocouArquivo).toEqual([{ arquivo: true }]);
+      expect(a.notas).toHaveLength(0);              // no synthesised notes once the file is there
+    } finally { globalThis.fetch = antes; }
+  });
 });
+

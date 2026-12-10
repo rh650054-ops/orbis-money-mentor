@@ -5,8 +5,11 @@
  *  - a sale is announced only after it is safely kept (server or the phone's persistent queue): the
  *    callers invoke vendaSalva() after that write, never before, and never from the sync code;
  *  - one announcement per sale id and per block (the sync delivering it later is not a new sale);
- *  - both sounds are synthesised here (Web Audio): no file, no third-party audio. Web Audio on the
- *    iPhone follows the silent switch and mixes with whatever the vendor is listening to;
+ *  - the sale sound (10/12) is the file Rick chose ("dinheiro caindo na conta", supplied by him for
+ *    the VANT): public/sons/vant-venda.mp3 in the app, ios/App/App/vant-venda.wav on the lock screen,
+ *    both trimmed and made loud. Until the file is loaded (or if it cannot be), an original
+ *    synthesised version plays instead, so a sale is never silent. The block-end sound is synthesised.
+ *    Web Audio on the iPhone follows the silent switch and mixes with whatever the vendor is listening to;
  *  - "Sons" and "Vibração" in Configurações turn each one off (read at call time, so the choice
  *    holds after the app restarts without opening that screen);
  *  - the iPhone has no navigator.vibrate: its haptics come from the native side, plugged in by
@@ -87,6 +90,7 @@ export function preparar(): void {
   if (!sonsLigados()) return;
   const c = contexto();
   if (c && c.state !== "running") void c.resume().catch(() => { /* stays silent */ });
+  if (c) carregarVenda(c);
 }
 
 function tocar(som: readonly Parcial[]): void {
@@ -107,6 +111,33 @@ function tocar(som: readonly Parcial[]): void {
       o.start(agora + x.t); o.stop(agora + x.t + x.d + 0.02);
     }
   } catch { /* a sound must never break a sale */ }
+}
+
+/** The sale sound file (10/12): decoded once, played at full level. */
+export const ARQUIVO_VENDA = "/sons/vant-venda.mp3";
+let somVenda: AudioBuffer | null = null;
+let carregandoVenda: Promise<void> | null = null;
+function carregarVenda(c: AudioContext): void {
+  if (somVenda || carregandoVenda || typeof fetch !== "function") return;
+  carregandoVenda = fetch(ARQUIVO_VENDA)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+    .then((b) => c.decodeAudioData(b))
+    .then((buf) => { somVenda = buf; })
+    .catch(() => { carregandoVenda = null; /* tried again at the next sale; the synthesised one plays meanwhile */ });
+}
+
+function tocarVenda(): void {
+  if (!sonsLigados()) return;
+  const c = contexto();
+  if (!c) return;
+  if (!somVenda) { carregarVenda(c); tocar(SOM_VENDA); return; }
+  try {
+    if (c.state !== "running") void c.resume().catch(() => { /* stays silent */ });
+    const fonte = c.createBufferSource();
+    fonte.buffer = somVenda;
+    fonte.connect(c.destination);
+    fonte.start(c.currentTime + 0.01);
+  } catch { tocar(SOM_VENDA); }
 }
 
 export type Toque = "venda" | "bloco";
@@ -134,7 +165,7 @@ function primeiraVez(chave: string): boolean {
 /** The sale is saved (server or persistent queue). Returns false when this id was already announced. */
 export function vendaSalva(id?: string | null): boolean {
   if (id && !primeiraVez(`venda:${id}`)) return false;
-  tocar(SOM_VENDA);
+  tocarVenda();
   vibrar("venda");
   return true;
 }
@@ -155,4 +186,4 @@ export function blocoEncerrado(o: { chave: string; fimMs?: number | null; agoraM
 }
 
 /** Tests only. */
-export function _zerar(): void { jaAvisadas.clear(); ctx = null; nativa = null; }
+export function _zerar(): void { jaAvisadas.clear(); ctx = null; nativa = null; somVenda = null; carregandoVenda = null; }
