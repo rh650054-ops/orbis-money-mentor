@@ -4,11 +4,12 @@
   python3 scripts/gerar-sons-vant.py        # rewrites ios/App/App/vant-venda.wav and vant-bloco.wav
 
 They are ORIGINAL sounds, synthesised from the numbers below (plain sine / triangle partials with
-a soft attack and an exponential decay; a very short square click for the register). No sample, no recording, no third-party audio.
+a soft attack and an exponential decay). No sample, no recording, no third-party audio.
 The same partials are played inside the app by src/shared/lib/feedback-venda.ts (Web Audio):
 keep the two lists identical, so a sale sounds the same in the app and on the lock screen.
 
-  vant-venda.wav  sale saved: an original "cha-ching": a register click and two metallic strikes (0.5 s)
+  vant-venda.wav  sale saved: money landing in the account: two coin drops, each a short metallic clink
+                  and a bright ring, the second bigger, with a little rattle (about 0.86 s)
   vant-bloco.wav  block over: three calm falling notes that settle (about 1.1 s)
 
 Used by: the Live Activity alert of a sale confirmed from the lock screen, and the local
@@ -21,9 +22,28 @@ from pathlib import Path
 
 TAXA = 44_100
 # (frequency Hz, start s, length s, peak gain, wave)
-SOM_VENDA = [(1567.98, 0.00, 0.04, 0.06, "triangle"), (2400.00, 0.00, 0.025, 0.03, "square"), (1046.50, 0.05, 0.20, 0.05, "triangle"),
-             (2093.00, 0.05, 0.42, 0.14, "sine"), (3139.50, 0.05, 0.34, 0.07, "sine"), (5023.20, 0.05, 0.25, 0.04, "sine"),
-             (2637.02, 0.12, 0.38, 0.10, "sine"), (6328.85, 0.12, 0.18, 0.025, "sine")]
+SOM_VENDA = [
+    (620.00, 0.000, 0.060, 0.070, "triangle"),
+    (3310.00, 0.000, 0.035, 0.035, "sine"),
+    (4470.00, 0.003, 0.030, 0.030, "sine"),
+    (5870.00, 0.005, 0.030, 0.025, "sine"),
+    (7420.00, 0.002, 0.025, 0.020, "sine"),
+    (8890.00, 0.006, 0.020, 0.015, "sine"),
+    (2349.32, 0.010, 0.380, 0.100, "sine"),
+    (5450.42, 0.010, 0.220, 0.035, "sine"),
+    (8457.55, 0.010, 0.120, 0.015, "sine"),
+    (740.00, 0.300, 0.070, 0.090, "triangle"),
+    (3520.00, 0.300, 0.035, 0.045, "sine"),
+    (4690.00, 0.303, 0.030, 0.040, "sine"),
+    (6130.00, 0.305, 0.030, 0.030, "sine"),
+    (7860.00, 0.302, 0.025, 0.025, "sine"),
+    (9310.00, 0.306, 0.020, 0.018, "sine"),
+    (2793.83, 0.310, 0.550, 0.130, "sine"),
+    (6481.69, 0.310, 0.320, 0.045, "sine"),
+    (10057.79, 0.310, 0.160, 0.018, "sine"),
+    (4186.01, 0.400, 0.050, 0.030, "sine"),
+    (5274.04, 0.430, 0.040, 0.020, "sine"),
+]
 SOM_FIM_DO_BLOCO = [(783.99, 0.00, 0.50, 0.16, "triangle"), (659.25, 0.16, 0.50, 0.15, "triangle"),
                     (523.25, 0.32, 0.80, 0.16, "triangle"), (1046.50, 0.32, 0.60, 0.05, "sine")]
 ATAQUE = 0.012
