@@ -63,6 +63,9 @@ export function useMetaDoDia(userId: string | undefined, dia: string) {
   const aoMudar = {
     onSuccess: (m: MetaDoDia | null) => {
       qc.setQueryData(metaKeys.dia(userId, dia), m);
+      // 10/12 (Rick): the new goal is on the phone at once, for the offline DEFCON (no Dashboard visit needed)
+      const v = metaParaOffline(m, hojeBR());
+      if (userId && v) lembrarMetaDia(userId, v);
       void qc.invalidateQueries({ queryKey: ["meta-do-dia"] });
     },
   };

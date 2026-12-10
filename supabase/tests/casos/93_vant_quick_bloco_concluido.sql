@@ -7,6 +7,7 @@
 create table if not exists public.competitions (id uuid primary key default gen_random_uuid(), starts_at timestamptz, ends_at timestamptz, status text);
 create table if not exists public.competition_participants (id uuid primary key default gen_random_uuid(), competition_id uuid, user_id uuid);
 \ir ../../migrations/20261205130000_vant_quick_venda_guardada.sql
+\ir ../../migrations/20261209140000_vant_quick_guardada_apos_bloco.sql
 create or replace function pg_temp.u(p text) returns uuid language sql immutable as $$ select md5('u-' || p)::uuid $$;
 create or replace function pg_temp.id(p text) returns uuid language sql immutable as $$ select md5('id-' || p)::uuid $$;
 create or replace function pg_temp.esperar() returns void language sql as $$ update public.vant_quick_credenciais set ultimo_uso_em = now() - interval '5 seconds' $$;
@@ -20,6 +21,7 @@ end $$;
 create or replace function pg_temp.vendas() returns int language sql stable as $$ select count(*)::int from public.defcon_sales where user_id = pg_temp.u('fim') $$;
 create or replace function pg_temp.feito(p_hora int) returns numeric language sql stable as $$ select achieved_amount from public.hourly_goal_blocks where user_id = pg_temp.u('fim') and hour_index = p_hora $$;
 
+insert into auth.users (id) values (pg_temp.u('fim')) on conflict do nothing;   -- the review table points to the account
 update public.defcon_persistencia_config set marcar_novas = true, vant_quick = true;
 insert into public.defcon_persistencia_contas (user_id) values (pg_temp.u('fim'));
 do $$
@@ -118,3 +120,32 @@ select t.verdade('E6 syncing kept sales does not spend the live taps'' daily lim
 select public.vant_quick_sincronizar(:'tk', pg_temp.id('e2'), 'widget', now() - interval '1 hour 20 minutes', 20, 'pix', null, 1, :'sessao'::uuid, 0, null) as r \gset
 select t.verdade('E7 a sale kept during a block the app has since CLOSED still lands in that block (R$ 80 -> R$ 100)',
   ((:'r'::jsonb) ->> 'ok')::boolean and pg_temp.feito(0) = 100 and pg_temp.feito(1) = 40);
+
+-- F. Rick, 09/12: the same rule with or without a connection. A sale an OLDER build kept on the phone
+--    after its block's hour was over is never written and never lost: it waits for review.
+--    Block 2 (index 1) started 1 h 03 min ago: its hour ended 3 minutes ago.
+select public.vant_quick_sincronizar(:'tk', pg_temp.id('f0'), 'widget', now() - interval '2 minutes 30 seconds', 20, 'pix', null, 1, :'sessao'::uuid, 1, null) as r \gset
+select t.verdade('F1 tapped 30 s after the end (the phone''s clock can be a little off): still that block''s sale (1 min of tolerance)',
+  ((:'r'::jsonb) ->> 'ok')::boolean and pg_temp.feito(1) = 60);
+select public.vant_quick_sincronizar(:'tk', pg_temp.id('f1'), 'widget', now() - interval '1 minute', 35, 'pix', null, 1, :'sessao'::uuid, 1, null) as r \gset
+select t.verdade('F2 tapped 2 min after the end, kept by an older build: not registered, sent to review',
+  not ((:'r'::jsonb) ->> 'ok')::boolean and (:'r'::jsonb) ->> 'motivo' = 'revisao_bloco_concluido');
+select t.verdade('F3 nothing was written: no sale row, block 2 keeps R$ 60, block 1 its R$ 100, the day R$ 160',
+  not exists (select 1 from public.defcon_sales where id = pg_temp.id('f1'))
+  and pg_temp.feito(1) = 60 and pg_temp.feito(0) = 100 and (public.vant_quick_painel(pg_temp.u('fim')) ->> 'faturamento')::numeric = 160);
+select t.verdade('F4 nothing was lost: the review row keeps the time, price, method, session and block of the tap',
+  (select motivo = 'bloco_concluido' and (dados ->> 'valor')::numeric = 35 and dados ->> 'metodo' = 'pix' and dados ->> 'sessao' = :'sessao'
+          and (dados ->> 'bloco')::int = 1 and abs(extract(epoch from ((dados ->> 'quando')::timestamptz - (now() - interval '1 minute')))) < 2
+     from public.vant_quick_revisao where id = pg_temp.id('f1') and user_id = pg_temp.u('fim')));
+-- the app closes block 2; the phone sends the kept sale again
+select pg_temp.bloco(1, 'finalizado', now() - interval '1 hour 3 minutes');
+select public.vant_quick_sincronizar(:'tk', pg_temp.id('f1'), 'widget', now() - interval '1 minute', 35, 'pix', null, 1, :'sessao'::uuid, 1, null) as r \gset
+select t.verdade('F5 sent again later: the same answer, still one review row, still no sale (never moved to another block)',
+  (:'r'::jsonb) ->> 'motivo' = 'revisao_bloco_concluido' and not exists (select 1 from public.defcon_sales where id = pg_temp.id('f1'))
+  and (select count(*) from public.vant_quick_revisao where id = pg_temp.id('f1')) = 1 and pg_temp.vendas() = 8);
+select public.vant_quick_sincronizar(:'tk', pg_temp.id('f2'), 'atividade', now() - interval '1 minute', 20, 'pix', null, 1, :'sessao'::uuid, null, null) as r \gset
+select t.verdade('F6 the phone sent no block: the session''s current block decides, and its hour is over: review too',
+  (:'r'::jsonb) ->> 'motivo' = 'revisao_bloco_concluido' and not exists (select 1 from public.defcon_sales where id = pg_temp.id('f2')));
+select t.verdade('F7 through all of this the sales written before stay exactly as they were (R$ 100 + R$ 60)',
+  pg_temp.feito(0) = 100 and pg_temp.feito(1) = 60);
+

@@ -86,6 +86,18 @@ describe("Dynamic Island / lock screen wiring", () => {
     expect(intents).toMatch(/if tocar, QuickArmazem\.preferencias\.som \{/);
   });
 
+  // Rick, 09/12: "a mesma regra independentemente da conexão"
+  it("a sale tapped after the block's hour is never kept for later: the phone answers as the server would", () => {
+    const sem = intents.slice(intents.indexOf("case .inconclusiva:"), intents.indexOf("static func retrato("));
+    expect(sem).toMatch(/if guardavel != nil, !QuickEstado\.podeGuardarToque\(atividade: vistaDaAtividade\(conta\), painel: painelDaConta\(conta\),/);
+    // the refusal comes BEFORE the sale could be written on the phone
+    expect(sem.indexOf("podeGuardarToque")).toBeLessThan(sem.indexOf("QuickArmazem.guardarVenda(v)"));
+    expect(sem).toMatch(/estado: "recusada", texto: QuickServidor\.frase\("bloco_concluido"\), ok: false, conta: conta\)/);
+    // and the server sends what an older build did keep to review (never a block)
+    const sql = ler("supabase/migrations/20261209140000_vant_quick_guardada_apos_bloco.sql");
+    expect(sql).toMatch(/p_quando >= v_inicio \+ interval '1 hour' \+ interval '1 minute' then\s+v_motivo := 'bloco_concluido'/);
+  });
+
   it("the app tells the phase to the iPhone with the names QuickFase knows", () => {
     const regras = ler("src/features/vant-quick/lib/regras.ts");
     for (const fase of ["bloco", "relatorio", "intervalo", "pausa", "encerrado"]) {
