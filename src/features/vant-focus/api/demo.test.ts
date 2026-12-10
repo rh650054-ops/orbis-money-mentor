@@ -10,13 +10,20 @@ const RICK = "79312077-3496-44b0-b543-4c9f81425425";
 describe("VANT Focus demonstration (build without the native blocker, Rick 19:38)", () => {
   beforeEach(() => { localStorage.clear(); vantFocus._reiniciar(); plataforma = "ios"; });
 
+  it("01/12: without VITE_FOCUS_DEMO=1 there is no demonstration, so a missing blocker never looks like a working one", async () => {
+    definirContaFoco(RICK);
+    expect(await vantFocus.estado()).toEqual({ disponivel: false });
+  });
+
   it("only Rick's and the homologation account see it; nobody on the web", async () => {
+    vi.stubEnv("VITE_FOCUS_DEMO", "1");
     definirContaFoco("outra-conta");
     expect(await vantFocus.estado()).toEqual({ disponivel: false });
     definirContaFoco(RICK);
     expect(await vantFocus.estado()).toMatchObject({ disponivel: true, demo: true });
     plataforma = "web"; vantFocus._reiniciar(); definirContaFoco(RICK);
     expect(await vantFocus.estado()).toEqual({ disponivel: false });
+    vi.unstubAllEnvs();
   });
 
   it("the whole flow: permission, apps, DEFCON, access, re-block by itself, end", async () => {

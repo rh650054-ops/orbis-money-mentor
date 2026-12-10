@@ -13,6 +13,9 @@ vi.mock("../api/ponte", () => ({
 }));
 
 vi.mock("@/shared/lib/date-utils", () => ({ getBrazilDate: () => "2026-11-28" }));
+vi.mock("../api/credencial", () => ({ quickKeys: { byUser: (c: string) => ["vant-quick", c] } }));
+const invalidadas: unknown[] = [];
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQueries: async (f: { queryKey: unknown }) => { invalidadas.push(f.queryKey); } }) }));
 
 import { useEspelhoQuick, type DefconParaEspelho } from "./use-espelho-quick";
 
@@ -25,7 +28,7 @@ const base: DefconParaEspelho = {
 };
 const so = (nome: string) => chamadas.filter((c) => c.nome === nome);
 
-beforeEach(() => { chamadas.length = 0; vi.useFakeTimers(); });
+beforeEach(() => { chamadas.length = 0; invalidadas.length = 0; vi.useFakeTimers(); });
 afterEach(() => vi.useRealTimers());
 
 describe("VANT Quick mirror of the DEFCON", () => {
@@ -96,5 +99,15 @@ describe("VANT Quick mirror of the DEFCON", () => {
     renderHook(() => useEspelhoQuick(null, base));
     await act(async () => { vi.advanceTimersByTime(2000); });
     expect(chamadas).toEqual([]);
+  });
+
+  it("a DEFCON ended and reset (day back to zero) re-reads the month for the Meta do mês widget at once (02/12)", async () => {
+    const { rerender } = renderHook((d: DefconParaEspelho) => useEspelhoQuick(CONTA, d), { initialProps: base });
+    await act(async () => { vi.advanceTimersByTime(900); });
+    invalidadas.length = 0;
+    rerender({ ...base, phase: "idle", totalSold: 0, totalSalesCount: 0, totalApproaches: 0 });
+    await act(async () => { vi.advanceTimersByTime(900); });
+    expect(so("painel").at(-1)!.arg).toMatchObject({ faturamento: 0, vendas: 0 });
+    expect(invalidadas).toEqual([["vant-quick", CONTA, "mes"]]);
   });
 });

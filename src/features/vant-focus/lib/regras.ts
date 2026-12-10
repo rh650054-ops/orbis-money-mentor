@@ -41,3 +41,27 @@ export function resumoEscolha(e: EstadoFoco | undefined): string {
   n(e?.apps, "app", "apps"); n(e?.categorias, "categoria", "categorias"); n(e?.sites, "site", "sites");
   return partes.join(" · ");
 }
+
+/** 01/12 (VANT Focus 2.0): the state of the compact Focus seal during the DEFCON.
+    10/12 (Rick, homologation of build 48): the seal never disappears during the DEFCON. Focus off
+    ("inativo") offers "Ativar Focus"; switched on but waiting for the next block (the lunch pause
+    frees the apps) says so ("aguardando"); the emergency exit can be undone ("desligado"). */
+export type SeloFoco = "ativo" | "temporario" | "desligado" | "revogado" | "aguardando" | "inativo" | null;
+export function seloFoco(e: EstadoFoco | undefined, o: { ligado: boolean; emergencia: boolean }, agora = Date.now()): SeloFoco {
+  if (!e?.disponivel) return null;
+  if (e.ativo) return liberadoAte(e, agora) ? "temporario" : "ativo";
+  if (o.ligado && (e.autorizacao === "revogado" || e.autorizacao === "negado")) return "revogado";
+  if (o.emergencia) return "desligado";
+  if (o.ligado && pronto(e)) return "aguardando";
+  return "inativo";
+}
+
+/** "3 apps" for the seal; categories and sites only when there are no single apps. */
+export function quantosApps(e: EstadoFoco | undefined): string {
+  const a = e?.apps ?? 0;
+  if (a > 0) return `${a} ${a === 1 ? "app" : "apps"}`;
+  return resumoEscolha(e);
+}
+
+/** The onboarding shows only while the permission was never asked. */
+export const precisaApresentacao = (e: EstadoFoco | undefined) => e?.disponivel === true && e.autorizacao === "pendente";

@@ -66,7 +66,10 @@ describe("Dynamic Island / lock screen wiring", () => {
     expect(plugin).toMatch(/let vista = estado\.vista\n\s+Task \{ await QuickAviso\.acertarEmOrdem\(vista, doApp: true\) \}/); // the app's own writes
     expect(plugin).toMatch(/await QuickAviso\.acertarEmOrdem\(nil, doApp: true\)/);        // DEFCON over, sign-out
     expect(intents).toMatch(/await QuickAviso\.acertarEmOrdem\(e\.vista\)/);                // a tap's answer
-    expect(intents).toMatch(/QuickEstado\.avisoFimDoBloco\(v, agora: Date\(\)\)/);
+    // its money is the most recent the phone has: the server's, the app's own, and the sales kept offline
+    expect(intents).toMatch(/QuickEstado\.faturamentoParaAviso\(\$0, conta: QuickArmazem\.conta, app: QuickArmazem\.blocoDoApp, guardadas: QuickArmazem\.vendasGuardadas\)/);
+    expect(intents).toMatch(/QuickEstado\.avisoFimDoBloco\(v, agora: Date\(\), faturamento: feito\.total, noAparelho: feito\.noAparelho\)/);
+    expect(plugin).toMatch(/QuickArmazem\.blocoDoApp = \.init\(conta: conta, sessao: app\.sessao, bloco: app\.bloco, faturamento: app\.faturamentoBloco\)/);
     const projeto = ler("ios/App/App.xcodeproj/project.pbxproj");
     for (const som of ["vant-venda.wav", "vant-bloco.wav"]) {
       expect(intents).toContain(`"${som}"`);
@@ -81,6 +84,33 @@ describe("Dynamic Island / lock screen wiring", () => {
     // (the late "did my tap land?" confirmation and the app's own writes stay silent)
     expect(intents.match(/tocar: /g)).toHaveLength(4);
     expect(intents).toMatch(/if tocar, QuickArmazem\.preferencias\.som \{/);
+  });
+
+  // 10/12 (homologation of build 48, P0): the offline sale is on disk before any network is tried
+  it("a quick sale is written on the phone BEFORE any network, and nothing slow runs before its own send", () => {
+    const toque = intents.slice(intents.indexOf("static func executar("), intents.indexOf("case .confirmada(let painel):"));
+    expect(toque).toMatch(/QuickArmazem\.guardarEnviando\(v\)/);
+    expect(toque.indexOf("guardarEnviando")).toBeLessThan(toque.indexOf("QuickServidor.enviar("));
+    expect(toque).not.toMatch(/sincronizarFila\(\)|resolverDuvida\(\)/);
+    expect(toque).toMatch(/tentativas: 2, prazo: 6/);
+    const plugin = ler("ios/App/App/VantQuickPlugin.swift");
+    expect(plugin).toMatch(/NWPathMonitor\(\)/);                       // connection back with the app open
+    expect(plugin).toMatch(/for espera in \[3, 8, 20\]/);               // retries while the network comes up
+    expect(intents).toMatch(/QuickFila\.sincronia\.rodar/);             // one sync at a time
+  });
+
+  // Rick, 09/12: "a mesma regra independentemente da conexão"
+  it("a sale tapped after the block's hour is never kept for later: the phone answers as the server would", () => {
+    const sem = intents.slice(intents.indexOf("case .inconclusiva:"), intents.indexOf("static func retrato("));
+    expect(sem).toMatch(/if guardavel != nil, !QuickEstado\.podeGuardarToque\(atividade: vistaDaAtividade\(conta\), painel: painelDaConta\(conta\),/);
+    // the refusal comes BEFORE the tap could join the queue; the copy written at the tap (10/12, so a
+    // tap stopped by iOS is never lost) leaves at once, and anything left behind goes to review on the server
+    expect(sem.indexOf("podeGuardarToque")).toBeLessThan(sem.indexOf("QuickArmazem.toqueSemResposta(id)"));
+    expect(sem.slice(sem.indexOf("podeGuardarToque"), sem.indexOf("frase(\"bloco_concluido\")"))).toMatch(/QuickArmazem\.toqueRespondido\(id\)/);
+    expect(sem).toMatch(/estado: "recusada", texto: QuickServidor\.frase\("bloco_concluido"\), ok: false, conta: conta\)/);
+    // and the server sends what an older build did keep to review (never a block)
+    const sql = ler("supabase/migrations/20261209140000_vant_quick_guardada_apos_bloco.sql");
+    expect(sql).toMatch(/p_quando >= v_inicio \+ interval '1 hour' \+ interval '1 minute' then\s+v_motivo := 'bloco_concluido'/);
   });
 
   it("the app tells the phase to the iPhone with the names QuickFase knows", () => {

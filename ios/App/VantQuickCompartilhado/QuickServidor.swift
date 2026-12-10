@@ -79,17 +79,20 @@ enum QuickServidor {
         return u.appendingPathComponent("functions/v1/vant-quick")
     }
 
-    static func enviar(acao: String, id: String?, origem: String, opcao: String? = nil, valor: Double? = nil) async -> Resultado {
+    /// `tentativas` / `prazo`: a lock screen tap uses 2 tries of 6 s (10/12), so its answer — or the
+    /// "kept on the phone" — always comes well inside the time iOS gives the button.
+    static func enviar(acao: String, id: String?, origem: String, opcao: String? = nil, valor: Double? = nil,
+                       tentativas maximo: Int? = nil, prazo: TimeInterval = 8) async -> Resultado {
         guard let url = endereco(), let token = QuickKeychain.ler() else { return .recusada("credencial_invalida", nil) }
         var corpo: [String: Any] = ["acao": acao, "origem": origem]
         if let id { corpo["id"] = id }
         if acao == "venda", let opcao, !opcao.isEmpty { corpo["opcao"] = opcao }
         if acao == "venda", let valor, valor > 0 { corpo["valor"] = valor }
         guard let dados = try? JSONSerialization.data(withJSONObject: corpo) else { return .inconclusiva }
-        let tentativas = acao == "painel" ? 1 : 3
+        let tentativas = maximo ?? (acao == "painel" ? 1 : 3)
         for n in 0..<tentativas {
             if n > 0 { try? await Task.sleep(nanoseconds: UInt64(n) * 700_000_000) }
-            var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+            var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: prazo)
             req.httpMethod = "POST"
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -102,6 +105,38 @@ enum QuickServidor {
             // 5xx: outcome unknown -> resend the same id
         }
         return .inconclusiva
+    }
+
+    /// 05/12 (build 46): a sale kept on the phone goes up with everything of the moment of the tap.
+    enum Sincronia: Equatable { case sincronizada, revisao(String), inconclusiva }
+    static func sincronizar(_ v: QuickArmazem.VendaGuardada) async -> (Sincronia, Painel?) {
+        guard let url = endereco(), let token = QuickKeychain.ler() else { return (.inconclusiva, nil) }
+        var corpo: [String: Any] = ["acao": "sincronizar", "id": v.id, "origem": v.origem, "quando": v.quando, "valor": v.valor]
+        if let x = v.opcao { corpo["opcao"] = x }
+        if let x = v.metodo { corpo["metodo"] = x }
+        if let x = v.produto { corpo["produto"] = x }
+        if let x = v.qtd { corpo["qtd"] = x }
+        if let x = v.sessao { corpo["sessao"] = x }
+        if let x = v.bloco { corpo["bloco"] = x }
+        guard let dados = try? JSONSerialization.data(withJSONObject: corpo) else { return (.inconclusiva, nil) }
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.httpBody = dados
+        guard let (resp, http) = try? await URLSession.shared.data(for: req), let h = http as? HTTPURLResponse,
+              let r = try? JSONDecoder().decode(Resposta.self, from: resp) else { return (.inconclusiva, nil) }
+        return (situacaoDaSincronia(status: h.statusCode, ok: r.ok, motivo: r.motivo), r.painel)
+    }
+    /// Pure, for the tests: an answer of the server decides; nothing else ever removes a kept sale.
+    /// A credential problem is not the sale's fault: it stays kept and is sent again later.
+    static func situacaoDaSincronia(status: Int, ok: Bool, motivo: String?) -> Sincronia {
+        if status == 200 && ok { return .sincronizada }
+        if status >= 500 || status == 0 { return .inconclusiva }
+        switch motivo ?? "" {
+        case "credencial_invalida", "credencial_expirada", "desativado", "bloqueado": return .inconclusiva
+        default: return .revisao(motivo ?? "recusada")
+        }
     }
 
     /// The seller's words for each refusal: short, about what to do, never a technical code.
@@ -119,6 +154,9 @@ enum QuickServidor {
         case "defcon_nao_habilitado", "desativado", "bloqueado": return "Registro rápido indisponível"
         case "credencial_invalida", "credencial_expirada": return "Abra a VANT para reconectar"
         case "encerrada": return "Não registrada — toque de novo"
+        case "revisao_mais_de_48h", "revisao_horario", "revisao_sessao", "revisao_ranking_encerrado", "revisao_valor", "revisao_produto", "revisao_nao_gravada",
+             "revisao_bloco_concluido":   // 09/12: kept by an older build after its block's hour was over
+            return "Venda guardada precisa de revisão"
         default: return "Não registrada"
         }
     }
@@ -325,15 +363,62 @@ enum QuickEstado {
         momento(v, agora: agora).relogio
     }
 
+    /// A sale tap that got NO answer from the server: may the phone keep it to send later (the
+    /// offline queue of build 46)? Rick, 09/12: the same rule with or without a connection. With a
+    /// connection the server refuses a tap once the block's hour is over (bloco_concluido); without
+    /// one, the phone used to keep the sale and it landed in the ended block. Now it is not kept:
+    /// the seller reads "Bloco concluído — abra a VANT", exactly as online.
+    ///  - `atividade`: the Live Activity's state (the app's own timing: it knows a pause or a resume
+    ///    made on this phone even offline). Concluded, break, break over or DEFCON over: not kept;
+    ///  - `painel`: the last server panel, when there is no Live Activity (turned off in iOS);
+    ///  - nothing known about the block: kept, as before (a sale is never lost for lack of information).
+    /// A pause is not this rule: a tap during a pause is treated as it was before.
+    static func podeGuardarToque(atividade: QuickVista?, painel: QuickServidor.Painel?, toque: Date) -> Bool {
+        if let v = atividade {
+            switch momento(v, agora: toque).tela {
+            case .concluido, .intervalo, .proximo, .encerrado: return false
+            case .ativo, .pausa: return true
+            }
+        }
+        if let p = painel {
+            if p.blocoEstado == "finalizado" { return false }
+            if p.blocoEstado == "running", let fim = QuickOrdem.data(p.blocoFim), toque >= fim { return false }
+        }
+        return true
+    }
+
+    /// The block's money for the notification: the most recent the phone has (verified 09/12 for
+    /// the consolidated version, which also carries the offline queue of build 46).
+    ///  - `v`: what the Live Activity shows. For an account with the buttons it is the SERVER's figure;
+    ///  - `app`: the app's own last figure for the SAME session and block. Larger when a sale was made
+    ///    in the app without a connection (not on the server yet). Smaller when the app has not seen a
+    ///    lock screen sale: the larger of the two is the newer one;
+    ///  - `guardadas`: quick sales tapped without a connection and still kept on the phone, of that
+    ///    session and block. They are in neither figure; once synced they leave the queue and arrive
+    ///    in the server's figure, so they are never counted twice. A sale waiting for review is not counted.
+    static func faturamentoParaAviso(_ v: QuickVista, conta: String?, app: QuickArmazem.BlocoDoApp?,
+                                     guardadas: [QuickArmazem.VendaGuardada]) -> (total: Double, noAparelho: Double) {
+        let mesmaSessao = { (s: String?) in s == nil || v.sessao == nil || s == v.sessao }
+        var base = v.faturamentoBloco
+        if let app, app.conta == conta, app.bloco == v.bloco, mesmaSessao(app.sessao) { base = max(base, app.faturamento) }
+        let noAparelho = guardadas.filter { $0.conta == conta && $0.estado == "guardada" && $0.bloco == v.bloco && mesmaSessao($0.sessao) }
+            .reduce(0) { $0 + $1.valor }
+        return (base + noAparelho, noAparelho)
+    }
+
     /// The local notification of the block's end, scheduled while the block runs: it fires with the
     /// phone locked and without internet. nil = nothing to announce (paused, break, over, or the
-    /// hour already ended). The money is the block's at the last update before the end.
+    /// hour already ended). `faturamento` / `noAparelho` come from faturamentoParaAviso; without
+    /// them the money is the Live Activity's. Every sale reschedules it, so it is the block's money
+    /// at the last update before the end.
     struct Aviso: Equatable { let quando: Date; let titulo: String; let corpo: String }
-    static func avisoFimDoBloco(_ v: QuickVista, agora: Date) -> Aviso? {
+    static func avisoFimDoBloco(_ v: QuickVista, agora: Date, faturamento: Double? = nil, noAparelho: Double = 0) -> Aviso? {
         guard fase(v) == .bloco, v.blocoFim.timeIntervalSince(agora) > 1 else { return nil }
-        var resultado = "\(reais(v.faturamentoBloco)) no bloco"
+        let feito = faturamento ?? v.faturamentoBloco
+        var resultado = "\(reais(feito)) no bloco"
+        if noAparelho > 0.004 { resultado += " (\(reais(noAparelho)) ainda no aparelho)" }
         if v.metaHora > 0 {
-            resultado += v.faturamentoBloco + 0.004 >= v.metaHora ? " — meta de \(reais(v.metaHora)) batida." : " — faltaram \(reais(v.metaHora - v.faturamentoBloco)) pra meta."
+            resultado += feito + 0.004 >= v.metaHora ? " — meta de \(reais(v.metaHora)) batida." : " — faltaram \(reais(v.metaHora - feito)) pra meta."
         } else {
             resultado += "."
         }
@@ -363,6 +448,9 @@ actor QuickFila {
     static let atividade = QuickFila()
     /// the block-end notification (09/12): scheduled, moved and cancelled in the order asked
     static let aviso = QuickFila()
+    /// the kept sales' sync (10/12): the app's start, its return, the network coming back, the app's
+    /// screen and a tap can all ask at once; one sync runs at a time and the next one sees what it left
+    static let sincronia = QuickFila()
     private var cauda: Task<Void, Never>? = nil
     func rodar(_ op: @escaping @Sendable () async -> Void) async {
         let anterior = cauda

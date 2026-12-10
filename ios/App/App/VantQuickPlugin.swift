@@ -1,5 +1,6 @@
 import Capacitor
 import Foundation
+import Network
 import UIKit
 import WidgetKit
 #if canImport(ActivityKit)
@@ -17,13 +18,15 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "definirConta", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "salvarConfig", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "salvarPainel", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "salvarMes", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "guardarCredencial", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "definirInterativo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "atividade", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "preferencias", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "vibrar", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "limpar", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "estado", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "estado", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "filaOffline", returnType: CAPPluginReturnPromise)
     ]
 
     /// Performance widget reloads: at most one per 30 s (WidgetKit budget), but never dropped. A change
@@ -36,9 +39,26 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
 
     override public func load() {
         // coming back to the app: the widgets and the Live Activity re-read the SERVER's totals
+        // 05/12 (build 46): and the quick sales kept on the phone without a connection go up first
+        // (iOS gives no guaranteed background run: this, the app's start and the next tap are the moments)
         observador = NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
-            Task { await VantQuickPlugin.puxarDoServidor() }
+            Task { await VantQuickPlugin.sincronizarComInsistencia(depois: { await VantQuickPlugin.puxarDoServidor() }) }
         }
+        Task { await VantQuickPlugin.sincronizarComInsistencia() }
+        // 10/12 (homologation of build 48): the connection coming back while the VANT is open sends the
+        // kept sales too (before, only the app's start, its return and the next tap did; switching the
+        // airplane mode off from the Control Center is neither). With the app closed or in the
+        // background iOS runs nothing: they go up at the next opening or the next tap.
+        monitor.pathUpdateHandler = { caminho in
+            let voltou = caminho.status == .satisfied && VantQuickPlugin.ultimoCaminho != .satisfied
+            VantQuickPlugin.ultimoCaminho = caminho.status
+            guard voltou else { return }
+            DispatchQueue.main.async {
+                guard UIApplication.shared.applicationState != .background else { return }
+                Task { await VantQuickPlugin.sincronizarComInsistencia(depois: { await VantQuickPlugin.puxarDoServidor() }) }
+            }
+        }
+        monitor.start(queue: DispatchQueue(label: "vant.quick.rede"))
         // leaving the app (home screen, lock): the widgets get the last numbers right away
         observadorFundo = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
@@ -47,7 +67,28 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    private let monitor = NWPathMonitor()
+    private static var ultimoCaminho: NWPath.Status = .satisfied
+
+    /// The kept sales go up; when some are still kept (the network is not up yet right after the
+    /// airplane mode or a tunnel), tried again a few times while the VANT stays open: 3 s, 8 s, 20 s.
+    /// `depois`: runs right after the first try (the panel pull), never held by the retries.
+    static func sincronizarComInsistencia(depois: (@Sendable () async -> Void)? = nil) async {
+        await QuickAcao.sincronizarFila()
+        if let depois { await depois() }
+        for espera in [3, 8, 20] as [UInt64] {
+            let conta = QuickArmazem.conta
+            let restam = QuickArmazem.vendasGuardadas.contains { $0.conta == conta && ($0.estado == "guardada" || $0.estado == "enviando") }
+            guard restam else { return }
+            try? await Task.sleep(nanoseconds: espera * 1_000_000_000)
+            let ativo = await MainActor.run { UIApplication.shared.applicationState == .active }
+            guard ativo else { return }
+            await QuickAcao.sincronizarFila()
+        }
+    }
+
     deinit {
+        monitor.cancel()
         if let observador { NotificationCenter.default.removeObserver(observador) }
         if let observadorFundo { NotificationCenter.default.removeObserver(observadorFundo) }
     }
@@ -55,6 +96,7 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
     private func recarregarPainelAgora() {
         ultimoRecarregarPainel = Date()
         WidgetCenter.shared.reloadTimelines(ofKind: "VantPainel")
+        WidgetCenter.shared.reloadTimelines(ofKind: "VantMes")   // the month adds today's figure
     }
 
     private func recarregarPainel() {
@@ -125,13 +167,30 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func salvarPainel(_ call: CAPPluginCall) {
-        // interactive: the server's panel is the one shown (the screen may not know a widget sale yet)
-        if QuickArmazem.interativo { return call.resolve() }
+        // interactive: the server's panel is the one shown (the screen may not know a widget sale yet), so
+        // the app's numbers are not stored; but a change on the screen (a sale, an ended and reset DEFCON)
+        // asks the server again at once, or the widgets kept the last answer until the next pull (02/12)
+        if QuickArmazem.interativo {
+            call.resolve()
+            Task { await VantQuickPlugin.puxarDoServidor() }
+            return
+        }
         guard let bruto = call.getObject("painel"), let dados = try? JSONSerialization.data(withJSONObject: bruto),
               let painel = try? JSONDecoder().decode(QuickArmazem.Painel.self, from: dados),
               painel.conta == QuickArmazem.conta else { return call.resolve() }
         QuickArmazem.painel = painel
         DispatchQueue.main.async { [weak self] in self?.recarregarPainel() }
+        call.resolve()
+    }
+
+    /// "Meta do mês" widget (02/12): the month as the app knows it. Written for interactive accounts too
+    /// (unlike the day panel): the server has no month figure; the widget adds the server's today.
+    @objc func salvarMes(_ call: CAPPluginCall) {
+        guard let bruto = call.getObject("mes"), let dados = try? JSONSerialization.data(withJSONObject: bruto),
+              let mes = try? JSONDecoder().decode(QuickArmazem.Mes.self, from: dados),
+              mes.conta == QuickArmazem.conta else { return call.resolve() }
+        QuickArmazem.mes = mes
+        DispatchQueue.main.async { WidgetCenter.shared.reloadTimelines(ofKind: "VantMes") }
         call.resolve()
     }
 
@@ -170,6 +229,9 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
         let dados = call.getObject("dados")
         let conta = dados?["conta"] as? String
         let app = conta != nil && conta == QuickArmazem.conta ? dados.flatMap(VantQuickPlugin.vista) : nil
+        // the app's own figure of the running block, for the block-end notification (QuickEstado.faturamentoParaAviso)
+        if encerrar { QuickArmazem.blocoDoApp = nil }
+        else if let conta, let app { QuickArmazem.blocoDoApp = .init(conta: conta, sessao: app.sessao, bloco: app.bloco, faturamento: app.faturamentoBloco) }
         #if canImport(ActivityKit)
         if #available(iOS 16.2, *) {
             if encerrar {
@@ -236,6 +298,25 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
             if let d = l.painelData { r["widgetPainelData"] = d }
         }
         call.resolve(r)
+    }
+
+    /// 05/12 (build 46): the quick sales kept on the phone, for the app to show. Sends them first when
+    /// asked to ("sincronizar"), then answers what is still kept ("guardada") or waits for review.
+    @objc func filaOffline(_ call: CAPPluginCall) {
+        let enviar = call.getBool("sincronizar") ?? false
+        Task {
+            if enviar { await QuickAcao.sincronizarFila() }
+            let conta = QuickArmazem.conta
+            let fila = QuickArmazem.vendasGuardadas
+            let daConta = fila.filter { $0.conta == conta }
+            call.resolve([
+                "guardadas": daConta.filter { $0.estado == "guardada" }.count,
+                "revisao": daConta.filter { $0.estado == "revisao" }.count,
+                "valorGuardado": daConta.filter { $0.estado == "guardada" }.reduce(0) { $0 + $1.valor },
+                "outraConta": fila.count - daConta.count,
+                "itens": daConta.map { ["id": $0.id, "quando": $0.quando, "valor": $0.valor, "estado": $0.estado, "motivo": $0.motivo ?? ""] as [String: Any] },
+            ])
+        }
     }
 
     @objc func limpar(_ call: CAPPluginCall) {

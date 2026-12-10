@@ -7,4 +7,4 @@ export { SobrouHoje } from "./components/sobrou-hoje";
 export { MissaoAcoesSheet } from "./components/missao-acoes-sheet";
 export { AnelProgresso } from "./components/anel-progresso";
 export { useMissaoResumo, type MissaoResumo } from "./api/use-missao-resumo";
-export { ehFolga, mapaDeFolga, mesPelaMissao } from "./lib/missao-dias";
+export { ehFolga, faturamentoDoPlano, mapaDeFolga, mesPelaMissao } from "./lib/missao-dias";

@@ -15,7 +15,7 @@ export interface Banco {
 }
 export interface Deps { db: Banco }
 
-const ACOES = new Set(["venda", "abordagem", "painel", "status"]);
+const ACOES = new Set(["venda", "abordagem", "painel", "status", "sincronizar"]);
 const ORIGENS = new Set(["widget", "atividade"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOKEN = /^vq1_[0-9a-f]{64}$/;
@@ -40,12 +40,16 @@ export async function tratarVantQuick(req: Request, deps: Deps = depsDoServidor(
   if (req.method !== "POST") return json({ ok: false, motivo: "metodo" }, 405);
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
   if (!TOKEN.test(token)) return json({ ok: false, motivo: "credencial_invalida" }, 401);
-  const corpo = (await req.json().catch(() => null)) as { acao?: unknown; id?: unknown; origem?: unknown; opcao?: unknown; valor?: unknown } | null;
+  const corpo = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const acao = typeof corpo?.acao === "string" ? corpo.acao : "";
   const origem = typeof corpo?.origem === "string" ? corpo.origem : "widget";
   const id = typeof corpo?.id === "string" ? corpo.id.toLowerCase() : null;
   if (!ACOES.has(acao) || !ORIGENS.has(origem)) return json({ ok: false, motivo: "acao_invalida" }, 400);
   if (acao !== "painel" && (!id || !UUID.test(id))) return json({ ok: false, motivo: "id_obrigatorio" }, 400);
+  // 05/12 (build 46): a quick sale kept on the phone without a connection, with everything of the
+  // moment of the tap. The SQL validates (48 h, session, closed ranking, price limits) and either
+  // writes it at its original time or keeps it for review; never two copies (the id is the sale's).
+  if (acao === "sincronizar") return sincronizar(token, id as string, origem, corpo ?? {}, deps);
   // the option the button showed and its price: the SQL rebuilds the options and charges its own
   // (build 31 sends neither: the first option, the one its button shows)
   const opcao = acao === "venda" && typeof corpo?.opcao === "string" ? corpo.opcao : null;
@@ -64,6 +68,35 @@ export async function tratarVantQuick(req: Request, deps: Deps = depsDoServidor(
   const r = (data ?? {}) as { ok?: boolean; motivo?: string };
   if (r.ok) return json(r, 200);
   return json(r, STATUS[r.motivo ?? ""] ?? 400);
+}
+
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const texto = (v: unknown, re: RegExp) => (typeof v === "string" && re.test(v) ? v : null);
+
+async function sincronizar(token: string, id: string, origem: string, c: Record<string, unknown>, deps: Deps): Promise<Response> {
+  const quando = num(c.quando);
+  const valor = num(c.valor);
+  if (quando === null || valor === null) return json({ ok: false, motivo: "revisao_horario" }, 409);
+  // 09/12: the phone keeps the block NUMBER the panel showed it ("bloco" = current_block_index + 1,
+  // counted from 1) and sends it back as it is; the SQL takes the block INDEX (from 0). Passed through
+  // unchanged, a sale kept in block 3 was written in block 4, and one of the last block pointed to a
+  // block that does not exist. Converted here, so the builds already installed are fixed too.
+  // Not a whole number from 1 up: no block is sent and the SQL uses the session's current one.
+  const numero = num(c.bloco);
+  const indice = numero !== null && Number.isInteger(numero) && numero >= 1 ? numero - 1 : null;
+  const args: Record<string, unknown> = {
+    p_token: token, p_id: id, p_origem: origem, p_quando: new Date(quando).toISOString(), p_valor: valor,
+    p_metodo: texto(c.metodo, /^(pix|dinheiro|cartao)$/), p_produto: texto(c.produto, UUID),
+    p_qtd: num(c.qtd), p_sessao: texto(c.sessao, UUID), p_bloco: indice, p_opcao: texto(c.opcao, OPCAO),
+  };
+  const { data, error } = await deps.db.rpc("vant_quick_sincronizar", args);
+  if (error) {
+    console.error("vant-quick: database error", "sincronizar");
+    return json({ ok: false, motivo: "inconclusivo" }, 503);   // stays kept on the phone
+  }
+  const r = (data ?? {}) as { ok?: boolean; motivo?: string };
+  if (r.ok) return json(r, 200);
+  return json(r, String(r.motivo).startsWith("revisao_") ? 409 : STATUS[r.motivo ?? ""] ?? 400);
 }
 
 let doServidor: Deps | null = null;

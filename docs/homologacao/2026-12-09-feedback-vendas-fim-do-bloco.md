@@ -5,7 +5,7 @@ haptic and notification when a block ends, and the fix of VANT Quick staying on 
 Nothing here is in production until the PR is merged, the migration applied and a new build sent
 (each one needs Rick's authorization).
 
-## Cause of the 0:00 bug (proved by reading the code and by tests 14b / 14d)
+## Cause of the 0:00 bug (proved by reading the code and by Swift tests 16b / 16d)
 
 The Live Activity (lock screen, Dynamic Island) is only redrawn when someone updates it. Only the app
 moves the DEFCON (block report → break → next block) and iOS suspends the app when the phone locks.
@@ -37,19 +37,52 @@ sound, haptics, lock screen and notifications cannot run in CI.
 | 2 | Sale offline (airplane mode) | same code path: the sale is announced when it is kept in the phone's queue | same chime with no internet |
 | 3 | Sales in a row | "vendas seguidas: cada uma tem o seu aviso" | one chime per sale, none lost |
 | 4 | Sync without repeated feedback | "a MESMA venda avisada de novo fica em silêncio" + "o código de sincronização nunca chama o feedback" | turn the internet back on: no sound while it syncs |
-| 5 | Phone locked | Swift 14b/14d (state flips at 0:00), 16a (notification at the block's end) | lock before 0:00: at 0:00 the notification arrives and the lock screen says "BLOCO N CONCLUÍDO" |
+| 5 | Phone locked | Swift 16b/16d (state flips at 0:00), 18a (notification at the block's end) | lock before 0:00: at 0:00 the notification arrives and the lock screen says "BLOCO N CONCLUÍDO" |
 | 6 | App in the background | same as 5 | same as 5, from the home screen; Dynamic Island shows 0:00 |
 | 7 | Silent mode | — (decided by iOS) | no sound anywhere; haptics still play in the app; the notification arrives silent |
-| 8 | Block ended without internet | 16a (the notification is local, scheduled at the block's start) | airplane mode + locked: notification and "BLOCO N CONCLUÍDO" still arrive |
-| 9 | Pause and resume | Swift 16e/16g, 15c/15d; SQL C1/C2 | pause: no notification at the old time; resume: it arrives at the new end |
-| 10 | DEFCON ended early | Swift 16e, 14k; `use-espelho-quick.test.tsx` | "DEFCON ENCERRADO" on the lock screen, no block notification afterwards |
-| 11 | Transition to the next block | Swift 14g/14h, 15b; SQL D1/D2 | break counts down to the next block; after opening the app the new block shows "DEFCON ATIVO" with a fresh hour |
+| 8 | Block ended without internet | Swift 18a (the notification is local, scheduled at the block's start) | airplane mode + locked: notification and "BLOCO N CONCLUÍDO" still arrive |
+| 9 | Pause and resume | Swift 18e/18g, 17c/17d; SQL C1/C2 | pause: no notification at the old time; resume: it arrives at the new end |
+| 10 | DEFCON ended early | Swift 18e, 16k; `use-espelho-quick.test.tsx` | "DEFCON ENCERRADO" on the lock screen, no block notification afterwards |
+| 11 | Transition to the next block | Swift 16g/16h, 17b; SQL D1/D2 | break counts down to the next block; after opening the app the new block shows "DEFCON ATIVO" with a fresh hour |
 | 12 | Sale tapped on the lock screen after 0:00 | SQL B1–B5 | buttons are replaced by "Abra a VANT pra seguir pro bloco N+1"; an old widget still showing buttons gets "Bloco concluído — abra a VANT" |
 
-Automated totals when this was written (PR #464, all green): preflight 254 files / 1806 tests;
-31 plain-Swift checks added to `ios/VantQuickTestes/main.swift` (69/69 on the Mac runner, which also
-compiled the app and the VANT Quick extension); SQL case `93_vant_quick_bloco_concluido.sql`
-(15 checks; 1856 ok, 0 failures in the whole SQL suite).
+| 13 | Quick sale kept offline (build 46) before the block's end, synced after it | SQL E1–E7 (accepted, in its block, at its original time, once) | airplane mode, tap a sale on the lock screen at ~0:10 left, wait for 0:00, internet back, open the VANT: the sale is in the block where it was tapped |
+| 15 | Quick tap after 0:00 WITHOUT a connection | Swift 21b/21c, SQL F2–F6 | airplane mode, wait for 0:00, tap a sale on the home screen widget: "Bloco concluído — abra a VANT", and nothing appears later in "vendas guardadas" |
+| 14 | Notification money with sales still on the phone | Swift 20a–20l | airplane mode, sell in the app and on the lock screen, lock: the notification's total includes both and says how much is "ainda no aparelho" |
+
+Automated totals of the consolidated version (`release/proxima-versao`, PR #467): see the PR for the
+numbers of the last commit. When this was written: preflight 264 files / 1864+ tests; SQL 1919 ok,
+0 failures (case 93 has 22 checks); iPhone package 305 files with no web-only file and no legacy X1
+money code; plain-Swift checks in `ios/VantQuickTestes/main.swift` sections 16–20 (43 from this work)
+run on the Mac runner together with the compile of the app and the VANT Quick extension.
+
+## Consolidated version: how this lives with the offline queue of build 46
+
+- **Two server doors.** A live tap goes to `vant_quick_executar` (refused once the block's hour is
+  over). A sale the phone kept without a connection goes to `vant_quick_sincronizar`, which the new
+  refusal does not touch: it is written at its original time, in its own block, once. So a
+  legitimate sale tapped before the end and synced later is never rejected (SQL E2–E7).
+- **Fixed here (bug of build 46):** the phone sends back the block NUMBER the panel gave it (from 1)
+  and the SQL writes by block INDEX (from 0), so a kept sale landed in the NEXT block (and a sale of
+  the last block pointed to a block that does not exist). The edge function `vant-quick` now converts
+  it. It needs to be published (Rick); once published it also fixes builds 46/47 already installed.
+  Sales already written in the wrong block are not touched.
+- **Notification money.** The lock screen of an account with the buttons shows the server's figure.
+  The notification now uses the most recent the phone has: the larger of the server's and the app's
+  own figure for that session and block, plus the quick sales still kept on the phone ("R$ 175,00 no
+  bloco (R$ 55,00 ainda no aparelho)"). Every sale, kept sale and sync reschedules it.
+- **Decided by Rick on 09/12: the same rule with or without a connection.** After 0:00 nothing new
+  is registered by the Quick.
+  - New build: a tap that gets no answer from the server after the block's hour is no longer kept on
+    the phone; the seller reads "Bloco concluído — abra a VANT" (also during the break and with the
+    block report open). A tap during a pause is treated as before.
+  - Older builds (46/47) that already kept such a sale: the server never writes it, in the ended
+    block or in the next one. It goes to the existing review table (`vant_quick_revisao`, motive
+    `bloco_concluido`) with all its data and stays on the phone as "precisa de revisão".
+    Migration `20261209140000_vant_quick_guardada_apos_bloco.sql`. 1 minute of tolerance (the time
+    comes from the phone's clock).
+  - A sale tapped INSIDE the hour and synced later is still written in its block (SQL E2–E7).
+  - Tests: Swift 21a–21j, SQL F1–F7.
 
 ## iOS limits (not VANT bugs)
 
@@ -90,11 +123,14 @@ compiled the app and the VANT Quick extension); SQL case `93_vant_quick_bloco_co
 - **Edge function `vant-quick`:** the new refusal goes out as HTTP 400 (the function forwards any motive
   it does not list). The iPhone treats every answer below 500 as a refusal, so nothing needs publishing.
 
-## Rollout order
+## Rollout order (consolidated version)
 
-1. Merge the PR. Only the web app (app.vantapp.com.br) changes at once: sale and block-end sound, and
-   vibration where the browser has it. The store apps carry the web bundle inside the binary, so on
-   Android and iPhone everything arrives with the next build.
-2. Apply migration `20261209120000_vant_quick_bloco_concluido.sql` (Rick). Safe before the new build:
-   builds already installed show the refusal as "Não registrada".
-3. New iOS build with the consolidated version (authorization needed), then the device checks above.
+Nothing below was done. Each step needs Rick.
+
+1. Apply the migrations, in order: `20261205170000` (#453), `20261209120000_vant_quick_bloco_concluido`
+   (#464) and `20261209130000_metas_hierarquia` (#465), then `20261209140000_vant_quick_guardada_apos_bloco`.
+   The Quick ones are safe before the new build: builds already installed show the refusal as
+   "Não registrada" and keep a reviewed sale as "precisa de revisão".
+2. Publish the edge function `vant-quick` from the merged commit (block number → index).
+3. Merges, in the order of PR #467.
+4. Only with authorization: new iOS build, then the device checks above.

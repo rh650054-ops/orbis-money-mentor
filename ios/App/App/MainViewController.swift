@@ -4,6 +4,7 @@ import UIKit
 /// The app's web view controller. Same as Capacitor's, plus:
 /// - VANT Quick's plugin, which lives in the app target because its types are shared with the
 ///   widget extension;
+/// - VANT Focus's plugin (Screen Time: FamilyControls / ManagedSettings / DeviceActivity);
 /// - the iOS edge swipe "back" gesture.
 ///
 /// It is created by SceneDelegate (the window's root), NOT by Main.storyboard: with scenes, the
@@ -13,6 +14,7 @@ import UIKit
 class MainViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(VantQuickPlugin())
+        bridge?.registerPluginInstance(VantFocusPlugin())
     }
 
     override open func viewDidLoad() {

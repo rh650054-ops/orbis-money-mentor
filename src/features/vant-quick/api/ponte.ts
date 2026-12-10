@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { plataforma } from "@/shared/lib/platform";
-import type { Atividade, Painel } from "../types";
+import type { Atividade, Mes, Painel } from "../types";
 
 /* The native side of VANT Quick (ios/App/App/VantQuickPlugin.swift): App Group storage, widget
    reloads and the DEFCON Live Activity. iPhone only; everywhere else every call is a no-op.
@@ -9,6 +9,7 @@ interface PluginQuick {
   definirConta(o: { conta: string | null }): Promise<void>;
   salvarConfig(o: { valor: number; rotulo: string } | { valor: null; rotulo: null }): Promise<void>;
   salvarPainel(o: { painel: Painel }): Promise<void>;
+  salvarMes(o: { mes: Mes }): Promise<void>;
   guardarCredencial(o: { token: string; servidor: string }): Promise<void>;
   definirInterativo(o: { ativo: boolean }): Promise<void>;
   atividade(o: { acao: "atualizar"; dados: Atividade } | { acao: "encerrar"; dados?: Atividade }): Promise<void>;
@@ -18,6 +19,16 @@ interface PluginQuick {
   vibrar(o: { tipo: "venda" | "bloco" }): Promise<void>;
   limpar(): Promise<void>;
   estado(): Promise<EstadoQuick>;
+  filaOffline(o: { sincronizar: boolean }): Promise<FilaOffline>;
+}
+
+/** 05/12 (build 46): quick sales kept on the phone without a connection (this account only). */
+export interface FilaOffline {
+  guardadas: number;
+  revisao: number;
+  valorGuardado: number;
+  /** kept sales of another account (sent only when that account signs in again) */
+  outraConta: number;
 }
 
 /** Diagnosis of the widget channel (Minha Conta). */
@@ -48,6 +59,8 @@ export const quick = {
   salvarConfig: (valor: number | null, rotulo: string | null) =>
     seguro(() => nativo.salvarConfig(valor === null || rotulo === null ? { valor: null, rotulo: null } : { valor, rotulo }), undefined),
   salvarPainel: (painel: Painel) => seguro(() => nativo.salvarPainel({ painel }), undefined),
+  /** month goal widget (an older build without the method just ignores it) */
+  salvarMes: (mes: Mes) => seguro(() => nativo.salvarMes({ mes }), undefined),
   /** the device credential goes straight to the Keychain (never kept on the web side) */
   guardarCredencial: (token: string, servidor: string) => seguro(async () => { await nativo.guardarCredencial({ token, servidor }); return true; }, false),
   definirInterativo: (ativo: boolean) => seguro(() => nativo.definirInterativo({ ativo }), undefined),
@@ -58,4 +71,6 @@ export const quick = {
   vibrar: (tipo: "venda" | "bloco") => seguro(() => nativo.vibrar({ tipo }), undefined),
   limpar: () => seguro(() => nativo.limpar(), undefined),
   estado: () => seguro<EstadoQuick | null>(() => nativo.estado(), null),
+  /** sends the kept sales first when asked, then says what is still kept (an older build: null) */
+  filaOffline: (sincronizar: boolean) => seguro<FilaOffline | null>(() => nativo.filaOffline({ sincronizar }), null),
 };
