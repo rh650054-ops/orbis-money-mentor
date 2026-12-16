@@ -14,7 +14,8 @@ create table if not exists public.crm_equipe (user_id uuid primary key, esteiras
 create table if not exists public.apple_assinaturas (original_transaction_id text primary key, user_id uuid, produto text, direito text, nivel text,
   anual boolean, ambiente text, status text, expira_em timestamptz, tolerancia_ate timestamptz, renova boolean, revogada_em timestamptz,
   assinado_em timestamptz, transaction_id text, conferida_em timestamptz, criado_em timestamptz default now(), atualizado_em timestamptz default now());
-\ir ../../migrations/20261216100000_admin_assinaturas_resumo.sql
+-- the last definition of the function (the month numbers of the same day are in case 96)
+\ir ../../migrations/20261216110000_admin_assinaturas_mes.sql
 
 create temp table f (k text primary key, id uuid);
 create or replace function pg_temp.id(p text) returns uuid language sql as $$ select id from f where k = p $$;

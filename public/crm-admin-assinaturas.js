@@ -4,6 +4,8 @@
    How many subscriptions exist today counting who still has to pay, how many are about to
    be due, how many left in 30 days, and who in "Encerrou e não renovou" was never called.
    RPC: admin_assinaturas_resumo (read only, admin checked in the database).
+   16/12, same day: "faltou incluir lá quantas assinaturas pagaram já" → the month bar: who
+   already paid this month, who is still due this month, who is late, who is only due later.
    The only write here is the "Dividir" button, and it reuses crm_distribuir (the same RPC
    the person panel calls): it sets the owner of cards that have none. No card is created,
    no stage changes, nobody who already has an owner is touched.
@@ -54,6 +56,25 @@
   };
   /** Only a phone WhatsApp can open (DDD + number, with or without 55). */
   const telefoneOk = (tel) => { const d = String(tel || "").replace(/\D/g, ""); return d.length >= 10 && d.length <= 13; };
+  /** "dezembro" of the moment the numbers were read, on the Brasília clock. */
+  const mesDe = (em) => {
+    const d = new Date(em || Date.now());
+    return isNaN(d) ? "este mês" : d.toLocaleDateString("pt-BR", { month: "long", timeZone: "America/Sao_Paulo" });
+  };
+  /** The month in four groups that add up to the total. null while the database has no month numbers. */
+  const gruposDoMes = (d) => {
+    if (!d || d.mes_pagaram == null) return null;
+    const q = (v) => Math.max(0, Number(v) || 0);
+    const mes = mesDe(d.em);
+    const g = [
+      { id: "pagou", n: q(d.mes_pagaram), cor: "#19C99A", texto: "já pagaram" },
+      { id: "a_vencer", n: q(d.mes_a_vencer), cor: "rgba(255,255,255,.42)", texto: "ainda vencem em " + mes },
+      { id: "aguardando", n: q(d.aguardando), cor: "#FF8A6B", texto: "aguardando pagamento" },
+      { id: "depois", n: q(d.mes_depois), cor: "rgba(255,255,255,.16)", texto: "só vencem depois" },
+    ];
+    const soma = g.reduce((t, x) => t + x.n, 0);
+    return { mes, soma, grupos: g.map((x) => ({ ...x, pct: soma ? (x.n / soma) * 100 : 0 })) };
+  };
   // </puras>
 
   const n = (v) => Number(v) || 0;
@@ -62,6 +83,26 @@
   const haDias = (q) => (q === 0 ? "hoje" : q === 1 ? "há 1 dia" : "há " + q + " dias");
   const ICONE = `<svg width="19" height="19" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5 18.5 17h-17L10 2.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8v3.6M10 14v.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
 
+  function mesHTML(d) {
+    const m = gruposDoMes(d);
+    if (!m) return "";   // the page can be newer than the database for a moment: no bar, nothing breaks
+    const pagou = n(d.mes_pagaram), novas = n(d.mes_pagaram_novas);
+    const titulo = m.mes.charAt(0).toUpperCase() + m.mes.slice(1);
+    return `<div style="margin-top:14px;padding-top:13px;border-top:1px solid rgba(255,255,255,.12)" data-ass-mes>
+      <div class="lbl">${esc(titulo)} · quem já pagou</div>
+      <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:3px">
+        <span class="num" style="font-size:24px;font-weight:700;letter-spacing:-.03em">${pagou}</span>
+        <span class="sub num" style="margin:0">de ${m.soma} assinaturas já pagaram em ${esc(m.mes)} · ${pagou - novas} ${pagou - novas === 1 ? "renovação" : "renovações"} e ${novas} ${novas === 1 ? "nova" : "novas"} · ${esc(U.brl(d.mes_recebido))} recebidos no mês</span>
+      </div>
+      <div style="display:flex;height:9px;border-radius:99px;overflow:hidden;margin-top:10px;background:rgba(255,255,255,.08)" role="img" aria-label="${esc(m.grupos.map((x) => x.n + " " + x.texto).join(", "))}">
+        ${m.grupos.filter((x) => x.n > 0).map((x) => `<span style="width:${x.pct.toFixed(2)}%;background:${x.cor}"></span>`).join("")}
+      </div>
+      <div style="display:flex;gap:6px 16px;flex-wrap:wrap;margin-top:9px;font-size:11.5px;color:rgba(255,255,255,.72)">
+        ${m.grupos.map((x) => `<span data-ass-grupo="${x.id}"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${x.cor};margin-right:6px"></i><b class="num" style="color:#fff">${x.n}</b> ${esc(x.texto)}</span>`).join("")}
+      </div>
+    </div>`;
+  }
+
   function numeros(d) {
     const cancel = pct(d.sairam_30d, d.base_30d);
     const apple = n(d.apple_producao) ? ` · + ${n(d.apple_producao)} pela App Store` : "";
@@ -69,6 +110,7 @@
       <div class="lbl">Assinaturas da Vant · hoje</div>
       <div class="big num">${n(d.total)}</div>
       <div class="sub num">${n(d.em_dia)} em dia · ${n(d.aguardando)} aguardando pagamento${apple} · ${esc(U.brl(d.recebido_30d))} recebidos nos últimos 30 dias (${n(d.pagamentos_30d)} pagamentos)</div>
+      ${mesHTML(d)}
       <div class="gline">
         <div class="gcell"><div class="k">Vencem em 7 dias</div><div class="v num">${n(d.vencem_7d)}</div><div class="n num">${n(d.vencem_15d)} em 15 dias</div></div>
         <div class="gcell perda"><div class="k">Saíram em 30 dias</div><div class="v num">${n(d.sairam_30d)}</div><div class="n num">de ${n(d.base_30d)} que estavam ativas</div></div>
