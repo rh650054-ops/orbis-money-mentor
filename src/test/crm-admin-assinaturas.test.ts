@@ -20,9 +20,11 @@ type Puras = {
   porCloser: (passos: { cartao: number; para: string }[], closers: Closer[]) => { nome: string; n: number }[];
   nomes: (closers: Closer[]) => string;
   telefoneOk: (tel: unknown) => boolean;
+  mesDe: (em: unknown) => string;
+  gruposDoMes: (d: Record<string, unknown> | null) => null | { mes: string; soma: number; grupos: { id: string; n: number; pct: number; texto: string }[] };
 };
 const bloco = secao.slice(secao.indexOf("// <puras>"), secao.indexOf("// </puras>"));
-const P = new Function(`${bloco}; return { pct, diaMes, rotulo, repartir, porCloser, nomes, telefoneOk };`)() as Puras;
+const P = new Function(`${bloco}; return { pct, diaMes, rotulo, repartir, porCloser, nomes, telefoneOk, mesDe, gruposDoMes };`)() as Puras;
 
 const YAN: Closer = { user_id: "u-yan", nome: "Yan" };
 const PAULO: Closer = { user_id: "u-paulo", nome: "Paulo" };
@@ -74,9 +76,29 @@ describe("CRM Admin · Assinaturas: rules", () => {
   });
 });
 
+describe("CRM Admin · Assinaturas: the month", () => {
+  it("the four groups add up to the total and to 100% of the bar", () => {
+    const m = P.gruposDoMes({ em: "2026-12-16T10:00:00Z", mes_pagaram: 47, mes_a_vencer: 31, aguardando: 5, mes_depois: 4 });
+    expect(m?.mes).toBe("dezembro");
+    expect(m?.soma).toBe(87);
+    expect(m?.grupos.map((g) => [g.id, g.n])).toEqual([["pagou", 47], ["a_vencer", 31], ["aguardando", 5], ["depois", 4]]);
+    expect(m?.grupos.reduce((t, g) => t + g.pct, 0)).toBeCloseTo(100, 6);
+  });
+  it("no month numbers from the database (older function) means no bar, never NaN", () => {
+    expect(P.gruposDoMes({ total: 87, aguardando: 5 })).toBeNull();
+    expect(P.gruposDoMes(null)).toBeNull();
+    expect(P.gruposDoMes({ mes_pagaram: 0, mes_a_vencer: 0, aguardando: 0, mes_depois: 0 })?.grupos.every((g) => g.pct === 0)).toBe(true);
+  });
+  it("the month is the one on the Brasília clock", () => {
+    expect(P.mesDe("2027-01-01T02:30:00Z")).toBe("dezembro"); // 23:30 of 31/12 in Brasília
+    expect(P.mesDe("2027-01-01T03:00:00Z")).toBe("janeiro");
+  });
+});
+
 const RESUMO = {
   em: "2026-12-16T09:57:00Z", total: 87, em_dia: 82, aguardando: 5, vencem_7d: 16, vencem_15d: 33,
   base_30d: 100, sairam_30d: 38, entraram_30d: 26, entraram_ativas: 25, pagamentos_30d: 95, recebido_30d: 3417.35,
+  mes_pagaram: 47, mes_pagaram_novas: 14, mes_a_vencer: 31, mes_depois: 4, mes_pagamentos: 56, mes_recebido: 1834.54,
   apple_producao: 0, abertos: 100, nunca_chamados: 12, nunca_sairam: 10, nunca_aguardando: 2, nunca_sem_dono: 11,
   ultima_acao: "2026-11-16T15:46:00Z", closers: [YAN, PAULO],
   lista: [
@@ -115,7 +137,7 @@ describe("CRM Admin · Assinaturas: the screen", () => {
     subir(() => ({ data: RESUMO, error: null }));
     const menu = [...document.querySelectorAll("[data-adm-secao]")].map((b) => b.textContent);
     expect(menu).toEqual(["Clientes", "Assinaturas", "Denúncias"]);
-    expect(pagina).toContain('<script src="/crm-admin-assinaturas.js?v=1" defer></script>');
+    expect(pagina).toContain('<script src="/crm-admin-assinaturas.js?v=2" defer></script>');
     for (const outro of ["clientes", "demo", "x1", "competicoes", "cofre", "antitrapaca", "config", "denuncias", "reembolsos"]) {
       expect(pagina).toContain(`/crm-admin-${outro}.js`);
     }
@@ -145,6 +167,37 @@ describe("CRM Admin · Assinaturas: the screen", () => {
     corpo.querySelector<HTMLButtonElement>("[data-ass-tudo]")?.click();
     expect(corpo.querySelectorAll(".tabela tr")).toHaveLength(13);
     expect(rpc).toHaveBeenCalledTimes(1); // showing all rows does not query again
+  });
+
+  it("says who already paid this month, who is still due and who is late (Rick, 16/12)", async () => {
+    subir(() => ({ data: RESUMO, error: null }));
+    const corpo = await abrir();
+    const mes = corpo.querySelector("[data-ass-mes]");
+    expect(mes?.textContent).toContain("Dezembro · quem já pagou");
+    expect(mes?.textContent).toContain("de 87 assinaturas já pagaram em dezembro · 33 renovações e 14 novas");
+    expect(mes?.textContent).toMatch(/R\$\s1\.834,54 recebidos no mês/);
+    const legenda = (id: string) => mes?.querySelector(`[data-ass-grupo="${id}"]`)?.textContent?.trim();
+    expect(legenda("pagou")).toBe("47 já pagaram");
+    expect(legenda("a_vencer")).toBe("31 ainda vencem em dezembro");
+    expect(legenda("aguardando")).toBe("5 aguardando pagamento");
+    expect(legenda("depois")).toBe("4 só vencem depois");
+    const barra = [...(mes?.querySelectorAll<HTMLElement>('[role="img"] span') ?? [])].map((x) => parseFloat(x.style.width));
+    expect(barra).toHaveLength(4);
+    expect(barra.reduce((t, x) => t + x, 0)).toBeCloseTo(100, 1);
+    expect(barra[0]).toBeCloseTo((47 / 87) * 100, 1);
+    // everything that was on the screen before is still there
+    expect(corpo.querySelector(".grana .big")?.textContent).toBe("87");
+    expect(corpo.querySelectorAll(".gline .gcell")).toHaveLength(4);
+    expect(corpo.textContent).toContain("82 em dia · 5 aguardando pagamento");
+  });
+
+  it("with the database still on the first version of the function, the section opens without the month bar", async () => {
+    const { mes_pagaram: _a, mes_pagaram_novas: _b, mes_a_vencer: _c, mes_depois: _d, mes_pagamentos: _e, mes_recebido: _f, ...antigo } = RESUMO;
+    subir(() => ({ data: antigo, error: null }));
+    const corpo = await abrir();
+    expect(corpo.querySelector("[data-ass-mes]")).toBeNull();
+    expect(corpo.querySelector(".grana .big")?.textContent).toBe("87");
+    expect(corpo.textContent).not.toContain("NaN");
   });
 
   it("never runs what comes in a name, and only links a phone WhatsApp can open", async () => {
