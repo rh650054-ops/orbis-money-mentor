@@ -48,6 +48,14 @@ export const SOM_FIM_DO_BLOCO: readonly Parcial[] = [
   { f: 523.25, t: 0.32, d: 0.8, p: 0.16, onda: "triangle" },
   { f: 1046.5, t: 0.32, d: 0.6, p: 0.05 },
 ];
+/** Pix of a sale landed in the bank (TEST, Rick 17/12/2026): "plim-plim", two bright bell strikes,
+ *  higher than the sale sound so the vendor tells them apart, about 0.7 s. */
+export const SOM_VENDA_APROVADA: readonly Parcial[] = [
+  { f: 2093, t: 0, d: 0.28, p: 0.15 },
+  { f: 4186, t: 0, d: 0.12, p: 0.03 },
+  { f: 2637.02, t: 0.22, d: 0.45, p: 0.15 },
+  { f: 5274.04, t: 0.22, d: 0.16, p: 0.03 },
+];
 export const duracao = (som: readonly Parcial[]): number => Math.max(...som.map((x) => x.t + x.d));
 
 let ctx: AudioContext | null = null;
@@ -113,6 +121,14 @@ function primeiraVez(chave: string): boolean {
 export function vendaSalva(id?: string | null): boolean {
   if (id && !primeiraVez(`venda:${id}`)) return false;
   tocar(SOM_VENDA);
+  vibrar("venda");
+  return true;
+}
+
+/** A sale's Pix landed in the bank (TEST). One plim-plim per sale id. */
+export function vendaAprovada(id: string): boolean {
+  if (!primeiraVez(`aprovada:${id}`)) return false;
+  tocar(SOM_VENDA_APROVADA);
   vibrar("venda");
   return true;
 }

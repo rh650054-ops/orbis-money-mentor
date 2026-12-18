@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 const plat = vi.hoisted(() => ({ atual: "web" as "web" | "ios" | "android" }));
 vi.mock("./platform", () => ({ plataforma: () => plat.atual }));
 import {
-  CHAVE_SONS, SOM_FIM_DO_BLOCO, SOM_VENDA, _zerar, blocoEncerrado, definirVibracao, duracao, preparar, usarVibracaoNativa, vendaSalva,
+  CHAVE_SONS, SOM_FIM_DO_BLOCO, SOM_VENDA, SOM_VENDA_APROVADA, _zerar, blocoEncerrado, definirVibracao, duracao, preparar, usarVibracaoNativa, vendaAprovada, vendaSalva,
 } from "./feedback-venda";
 
 /** A fake AudioContext that records every oscillator started. */
@@ -44,6 +44,15 @@ describe("feedback da venda e do fim do bloco", () => {
     const comOnda = (som: typeof SOM_VENDA) => som.map((x) => ({ f: x.f, t: x.t, d: x.d, p: x.p, onda: x.onda ?? "sine" }));
     expect(lista("SOM_VENDA")).toEqual(comOnda(SOM_VENDA));
     expect(lista("SOM_FIM_DO_BLOCO")).toEqual(comOnda(SOM_FIM_DO_BLOCO));
+  });
+
+  it("venda aprovada (teste): plim-plim diferente do som da venda, uma vez por venda", () => {
+    const a = audioFalso();
+    expect(SOM_VENDA_APROVADA.map((x) => x.f)).not.toEqual(SOM_VENDA.map((x) => x.f));
+    expect(vendaAprovada("v1")).toBe(true);
+    expect(a.notas).toEqual(SOM_VENDA_APROVADA.map((x) => x.f));
+    expect(vendaAprovada("v1")).toBe(false);
+    expect(a.notas).toHaveLength(SOM_VENDA_APROVADA.length);
   });
 
   it("venda salva: toca o som e vibra de leve", () => {
