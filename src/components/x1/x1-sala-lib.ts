@@ -159,3 +159,15 @@ export const criarSalaTimes = (o: { nome: string; times: string[]; porTime: numb
   chamar<string>("x1_sala_criar_times", { p_nome: o.nome, p_times: o.times, p_por_time: o.porTime, p_meu_time: o.meuTime + 1, p_convites: o.convites.map((c) => ({ user_id: c.user_id, time: c.time + 1 })) });
 export const entrarSalaTime = (id: string, timeId: string | null) => chamar<null>("x1_sala_entrar_time", { p_id: id, p_time: timeId });
 export const renomearTime = (timeId: string, nome: string) => chamar<null>("x1_sala_time_renomear", { p_time: timeId, p_nome: nome });
+
+const LIGACOES = new Set(["de", "do", "da", "dos", "das", "e"]);
+/** Sigla do time a partir do nome: "São Paulo" → SP, "Rio de Janeiro" → RJ, "Porto Alegre" → PA,
+ *  "Bahia" → BAH, "RJ" → RJ. Até 3 letras, sem acento. */
+export function siglaTime(nome: string): string {
+  const limpo = nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 ]/g, " ").trim();
+  if (!limpo) return "?";
+  if (limpo.length <= 3 && !limpo.includes(" ")) return limpo.toUpperCase();
+  const palavras = limpo.split(/\s+/).filter((p) => !LIGACOES.has(p.toLowerCase()));
+  if (palavras.length >= 2) return palavras.slice(0, 3).map((p) => p[0]).join("").toUpperCase();
+  return (palavras[0] ?? limpo).slice(0, 3).toUpperCase();
+}
