@@ -20,7 +20,8 @@ import { toast } from "@/shared/hooks/use-toast";
 import "@/components/x1/x1.css";
 import { X1Avatar } from "@/components/x1/X1Avatar";
 import { fmt, primeiroNome, horaBR, rodadaAgora, horasAteMeiaNoite, patenteCor } from "@/components/x1/x1-lib";
-import { type Sala, ordenarPlacar, divisaoPote, carregarSala, carregarGolpesSala, entrarSala, sairSala, aindaEntra, aindaSai, linkSala, SALA_HORA_ENTRADA, SALA_HORA_SAIDA } from "@/components/x1/x1-sala-lib";
+import { SalaTimesPlacar } from "@/components/x1/SalaTimesPlacar";
+import { type Sala, type SalaTime, carregarTimesSala, ordenarPlacar, divisaoPote, carregarSala, carregarGolpesSala, entrarSala, sairSala, aindaEntra, aindaSai, linkSala, SALA_HORA_ENTRADA, SALA_HORA_SAIDA } from "@/components/x1/x1-sala-lib";
 
 const GOLD = "#F5B800";
 const RED = "#F2465A";
@@ -35,6 +36,7 @@ export default function X1Sala() {
 
   const [s, setS] = useState<Sala | null>(null);
   const [golpes, setGolpes] = useState<Golpe[]>([]);
+  const [times, setTimes] = useState<SalaTime[]>([]);   // X1 de times (19/12): vazio = sala cada um por si
   const [saldo, setSaldo] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
   const [agindo, setAgindo] = useState(false);
@@ -44,11 +46,11 @@ export default function X1Sala() {
   const carregar = useCallback(async () => {
     if (!id || !uid) return;
     try {
-      const [sala, g] = await Promise.all([carregarSala(id), carregarGolpesSala(id)]);
+      const [sala, g, tm] = await Promise.all([carregarSala(id), carregarGolpesSala(id), carregarTimesSala(id).catch((e) => { avisar.silencioso("X1Sala: times", e); return [] as SalaTime[]; })]);
       if (!sala) { setErro("Essa sala não existe mais."); return; }
       // golpe novo → sacode a linha de quem vendeu
       for (const m of sala.lutadores) { const antes = prev.current[m.user_id]; if (antes != null && m.total > antes) setHit(m.user_id); prev.current[m.user_id] = m.total; }
-      setS(sala); setGolpes(g);
+      setS(sala); setGolpes(g); setTimes(tm);
     } catch (e) { setErro((e as Error).message); }
   }, [id, uid]);
   useEffect(() => { void carregar(); const t = setInterval(carregar, 15000); return () => clearInterval(t); }, [carregar]);
@@ -101,6 +103,8 @@ export default function X1Sala() {
   const souDentro = eu?.status === "dentro";
   const souConvidado = eu?.status === "convidado";
   const lotada = dentro >= s.vagas;
+  const porTimes = times.length > 0;
+  const semTime = porTimes && souConvidado && !times.some((t) => t.convidados.includes(uid));
   const lider = ranking[0] ?? null;
   const segundo = ranking.find((m) => m.pos === 2) ?? null;
   const minhaPos = ranking.find((m) => m.user_id === uid)?.pos ?? null;
@@ -139,7 +143,7 @@ export default function X1Sala() {
 
       <div className="text-center mt-2">
         <p className="text-[10px] font-black tracking-[.16em]" style={{ color: GOLD }}>SALA · {s.nome.toUpperCase()}</p>
-        <p className="text-[22px] font-black italic tracking-[.02em] mt-0.5">{dentro} {dentro === 1 ? "LUTADOR" : "LUTADORES"} <span className="x1-vs x1-vs-glow inline-block text-[28px]" style={{ color: GOLD }}>VS</span> O DIA</p>
+        <p className="text-[22px] font-black italic tracking-[.02em] mt-0.5">{porTimes ? `${times.length} TIMES` : `${dentro} ${dentro === 1 ? "LUTADOR" : "LUTADORES"}`} <span className="x1-vs x1-vs-glow inline-block text-[28px]" style={{ color: GOLD }}>VS</span> O DIA</p>
         <p className="text-[10px] font-black tracking-[.14em] mt-1" style={{ color: "#8a8378" }}>
           {s.stakes_amount > 0 ? `${fmt(s.stakes_amount)} CADA · 1º LEVA ${fmt(divisao.primeiro)}${divisao.segundo > 0 ? ` · 2º ${fmt(divisao.segundo)}` : ""}` : "NA HONRA · VALE XP"} · {aberta ? "FECHA 23:59" : fechada ? "FECHADA" : s.result_notes?.toUpperCase() || ""}
         </p>
@@ -151,14 +155,17 @@ export default function X1Sala() {
           <p className="text-[15px] font-black mt-0.5">{quemChamou} quer você nessa briga{s.stakes_amount > 0 ? ` · ${fmt(s.stakes_amount)}` : ""}</p>
           <p className="text-[11.5px] mt-1" style={{ color: "#b3ab9c" }}>{dentro} dentro · {Math.max(0, s.vagas - dentro)} {s.vagas - dentro === 1 ? "vaga" : "vagas"} · entra até {SALA_HORA_ENTRADA}h{s.stakes_amount > 0 ? ` · trava ${fmt(s.stakes_amount)} da carteira` : ""}</p>
           <div className="flex gap-2 mt-3">
-            <button type="button" disabled={agindo || lotada || !aindaEntra()} onClick={entrar} className="x1-btn vermelho x1-pulse" style={{ height: 50, fontSize: 14 }}>{agindo ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" strokeWidth={3} />} ENTRAR</button>
+            <button type="button" disabled={agindo || lotada || !aindaEntra() || semTime} onClick={entrar} className="x1-btn vermelho x1-pulse" style={{ height: 50, fontSize: 14 }}>{agindo ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" strokeWidth={3} />} ENTRAR</button>
             <button type="button" disabled={agindo} onClick={sair} aria-label="Recusar" className="w-14 h-[50px] rounded-[16px] inline-flex items-center justify-center shrink-0" style={{ background: "#16151a", border: "1px solid #2a2823", color: "#8a8378" }}><X className="w-5 h-5" strokeWidth={3} /></button>
           </div>
+          {semTime && <p className="text-[11px] mt-2" style={{ color: GOLD }}>Escolha o seu time no placar abaixo.</p>}
           {lotada && <p className="text-[11px] mt-2" style={{ color: "#ff7d8c" }}>Lotou antes de você entrar.</p>}
           {!lotada && !aindaEntra() && <p className="text-[11px] mt-2" style={{ color: "#ff7d8c" }}>Entrada fechou às {SALA_HORA_ENTRADA}h.</p>}
           {s.stakes_amount > saldo && s.stakes_amount > 0 && <p className="text-[11px] mt-2" style={{ color: "#ff7d8c" }}>Falta saldo pra {fmt(s.stakes_amount)}. Deposita na carteira.</p>}
         </div>
       )}
+
+      {porTimes && <SalaTimesPlacar sala={s} times={times} uid={uid} onMudou={() => { prev.current = {}; void carregar(); }} />}
 
       {/* RANKING */}
       <div className="mt-3 space-y-2">
@@ -249,6 +256,8 @@ export default function X1Sala() {
             <button type="button" disabled className="x1-btn fantasma">SALA CHEIA · {dentro}/{s.vagas}</button>
           ) : !aindaEntra() ? (
             <button type="button" disabled className="x1-btn fantasma">ENTRADA FECHOU ÀS {SALA_HORA_ENTRADA}H</button>
+          ) : porTimes ? (
+            <button type="button" disabled className="x1-btn fantasma">ESCOLHA UM TIME NO PLACAR</button>
           ) : (
             <button type="button" disabled={agindo} onClick={entrar} className="x1-btn ouro x1-pulse">{agindo ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" strokeWidth={3} />} ENTRAR NA SALA{s.stakes_amount > 0 ? ` · TRAVAR ${fmt(s.stakes_amount)}` : ""}</button>
           )}

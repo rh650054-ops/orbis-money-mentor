@@ -110,3 +110,52 @@ export function ordenarPlacar(lutadores: SalaLutador[]): (SalaLutador & { pos: n
 }
 
 export const linkSala = (id: string) => urlPublica(`/x1/sala/${id}`);
+
+/* ---------------- X1 DE TIMES (Rick, 19/12/2026) ----------------
+   Sala "Por times": ex.: SP x RJ x MG, 2 em cada. O time pontua a SOMA do que
+   os integrantes venderam no DEFCON do dia; o nome do time pode ser editado
+   (pelo dono da sala ou por quem está no time). Só pontos, sem aposta.
+   Mesmas regras do banco: x1_sala_criar_times / x1_sala_entrar_time. */
+export const TIMES_QTD = [2, 3, 4];
+export const TIMES_POR_TIME = [1, 2, 3, 4];
+export const SALA_MAX = 8;
+
+export interface SalaTime {
+  id: string; nome: string; ordem: number; porTime: number; total: number; posicao: number;
+  dentro: string[]; convidados: string[];
+}
+
+/** Dá pra montar `n` times de `porTime`? A sala inteira vai até 8 pessoas. */
+export const combinacaoValida = (n: number, porTime: number) => n >= 2 && n <= 4 && porTime >= 1 && porTime <= 4 && n * porTime <= SALA_MAX;
+/** Nome padrão do time `i` (0-based) quando o campo fica vazio. */
+export const nomePadraoTime = (i: number) => `Time ${i + 1}`;
+/** Configuração dos times na hora de abrir a sala (ativo = pra qual time vai quem você chama agora). */
+export interface TimesCfg { n: number; porTime: number; nomes: string[]; meu: number; ativo: number }
+export const TIMES_CFG_INICIAL: TimesCfg = { n: 2, porTime: 2, nomes: ["", "", "", ""], meu: 0, ativo: 0 };
+export const nomeDoTime = (cfg: TimesCfg, i: number) => cfg.nomes[i]?.trim() || nomePadraoTime(i);
+/** Vagas livres num time. */
+export const vagasNoTime = (t: SalaTime) => Math.max(0, t.porTime - t.dentro.length);
+/** Time em que a pessoa está (dentro) ou foi chamada. */
+export const timeDaPessoa = (times: SalaTime[], userId: string | undefined) =>
+  userId ? times.find((t) => t.dentro.includes(userId) || t.convidados.includes(userId)) ?? null : null;
+/** Ordem do placar: maior soma primeiro; empate fica na ordem de criação. */
+export const ordenarTimes = (times: SalaTime[]) => [...times].sort((a, b) => b.total - a.total || a.ordem - b.ordem);
+/** Quantos a pessoa já chamou pra cada time, contando o dono no time dele. */
+export function ocupacaoTimes(n: number, meuTime: number, timeDe: Record<string, number>): number[] {
+  const usados: number[] = Array.from({ length: n }, (_, i) => (i === meuTime ? 1 : 0));
+  for (const t of Object.values(timeDe)) if (t >= 0 && t < n) usados[t] = (usados[t] ?? 0) + 1;
+  return usados;
+}
+
+export async function carregarTimesSala(id: string): Promise<SalaTime[]> {
+  const { data, error } = await (supabase as any).rpc("x1_sala_times", { p_id: id });
+  if (error) throw new Error(erroBonito(error.message));
+  return ((data as any[]) || []).map((t) => ({
+    id: t.time_id, nome: t.nome, ordem: num(t.ordem), porTime: num(t.por_time) || 1, total: num(t.total), posicao: num(t.posicao) || 1,
+    dentro: Array.isArray(t.dentro) ? t.dentro : [], convidados: Array.isArray(t.convidados) ? t.convidados : [],
+  }));
+}
+export const criarSalaTimes = (o: { nome: string; times: string[]; porTime: number; meuTime: number; convites: { user_id: string; time: number }[] }) =>
+  chamar<string>("x1_sala_criar_times", { p_nome: o.nome, p_times: o.times, p_por_time: o.porTime, p_meu_time: o.meuTime + 1, p_convites: o.convites.map((c) => ({ user_id: c.user_id, time: c.time + 1 })) });
+export const entrarSalaTime = (id: string, timeId: string | null) => chamar<null>("x1_sala_entrar_time", { p_id: id, p_time: timeId });
+export const renomearTime = (timeId: string, nome: string) => chamar<null>("x1_sala_time_renomear", { p_time: timeId, p_nome: nome });
