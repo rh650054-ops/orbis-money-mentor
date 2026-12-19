@@ -22,7 +22,7 @@ import { useTravaBanco } from "@/components/x1/x1-trava-lib";
 import { X1Avatar } from "@/components/x1/X1Avatar";
 import { fmt, primeiroNome, carregarRecorde, type Recorde, RECORDE_VAZIO } from "@/components/x1/x1-lib";
 import { SALA_VAGAS, SALA_APOSTAS, SALA_HORA_ENTRADA, aindaEntra, divisaoPote, criarSala, criarSalaTimes, ocupacaoTimes, TIMES_CFG_INICIAL, nomeDoTime, type TimesCfg, carregarSala, convidarSala, linkSala, type Sala } from "@/components/x1/x1-sala-lib";
-import { SalaTimesConfig, TimesAlvo } from "@/components/x1/SalaTimesConfig";
+import { SalaTimesConfig } from "@/components/x1/SalaTimesConfig";
 
 const GOLD = "#F5B800";
 const RED = "#F2465A";
@@ -70,6 +70,7 @@ export default function X1SalaNova() {
   const [modo, setModo] = useState<"solo" | "times">("solo");
   const [cfg, setCfg] = useState<TimesCfg>(TIMES_CFG_INICIAL);
   const [timeDe, setTimeDe] = useState<Record<string, number>>({});
+  const [eu, setEu] = useState<{ nome: string; avatar: string | null }>({ nome: "Você", avatar: null });
 
   useEffect(() => {
     if (!uid) return;
@@ -77,10 +78,10 @@ export default function X1SalaNova() {
     Promise.all([
       carregarRecorde(uid),
       supabase.from("x1_wallets" as any).select("balance").eq("user_id", uid).maybeSingle(),
-      supabase.from("profiles").select("verificado").eq("user_id", uid).maybeSingle(),
+      supabase.from("profiles").select("verificado, nickname, avatar_url").eq("user_id", uid).maybeSingle(),
     ]).then(([r, w, p]) => {
       if (!vivo) return;
-      setRecorde(r); setSaldo(Number((w.data as any)?.balance) || 0); setVerificado(!!(p.data as any)?.verificado);
+      setRecorde(r); setSaldo(Number((w.data as any)?.balance) || 0); setVerificado(!!(p.data as any)?.verificado); setEu({ nome: (p.data as any)?.nickname || "Você", avatar: (p.data as any)?.avatar_url || null });
     });
     return () => { vivo = false; };
   }, [uid]);
@@ -123,6 +124,25 @@ export default function X1SalaNova() {
   const maxConvites = chamando ? Math.max(0, vagas - dentro) : porTimes ? cfg.n * cfg.porTime - 1 : vagas - 1;
   const ocupacao = useMemo(() => ocupacaoTimes(cfg.n, cfg.meu, timeDe), [cfg.n, cfg.meu, timeDe]);
   const limparChamados = () => { setEscolhidos([]); setTimeDe({}); };
+  const tirarChamado = (userId: string) => { setEscolhidos((p) => p.filter((x) => x.user_id !== userId)); setTimeDe((m) => { const n = { ...m }; delete n[userId]; return n; }); };
+  // tirar um time: quem foi chamado pra ele sai, e os times de baixo sobem uma posição
+  const removerTime = (i: number) => {
+    const fora = Object.entries(timeDe).filter(([, t]) => t === i).map(([u]) => u);
+    setEscolhidos((p) => p.filter((x) => !fora.includes(x.user_id)));
+    setTimeDe((m) => Object.fromEntries(Object.entries(m).filter(([, t]) => t !== i).map(([u, t]) => [u, t > i ? t - 1 : t])));
+    const nomes = cfg.nomes.filter((_, j) => j !== i).concat("");
+    const ajusta = (x: number) => (x === i ? 0 : x > i ? x - 1 : x);
+    setCfg({ ...cfg, n: cfg.n - 1, nomes, meu: ajusta(cfg.meu), ativo: ajusta(cfg.ativo) });
+  };
+  // menos gente por time: quem não cabe mais sai da lista de chamados
+  const mudarPorTime = (porTime: number) => {
+    const cabe = Array.from({ length: cfg.n }, (_, t) => porTime - (t === cfg.meu ? 1 : 0));
+    const fica = new Set<string>();
+    for (const c of escolhidos) { const t = timeDe[c.user_id] ?? 0; if ((cabe[t] ?? 0) > 0) { fica.add(c.user_id); cabe[t] = (cabe[t] ?? 0) - 1; } }
+    setEscolhidos((p) => p.filter((x) => fica.has(x.user_id)));
+    setTimeDe((m) => Object.fromEntries(Object.entries(m).filter(([u]) => fica.has(u))));
+    setCfg({ ...cfg, porTime });
+  };
   const candidatos = useMemo(() => (chamando ? lista.filter((c) => !jaNaSala.has(c.user_id)) : lista), [chamando, lista, jaNaSala]);
   const abertoAgora = aindaEntra();
   const faltaSaldo = aposta > 0 && saldo < aposta;
@@ -130,8 +150,8 @@ export default function X1SalaNova() {
   const alternar = (c: Candidato) => {
     if (porTimes) {
       const ja = escolhidos.some((x) => x.user_id === c.user_id);
-      if (ja) { setEscolhidos((p) => p.filter((x) => x.user_id !== c.user_id)); setTimeDe((m) => { const n = { ...m }; delete n[c.user_id]; return n; }); return; }
-      if ((ocupacao[cfg.ativo] ?? 0) >= cfg.porTime) { toast({ title: `${nomeDoTime(cfg, cfg.ativo)} já tá completo`, description: "Troca o time em \"chamando pro\" pra chamar mais gente." }); return; }
+      if (ja) { tirarChamado(c.user_id); return; }
+      if ((ocupacao[cfg.ativo] ?? 0) >= cfg.porTime) { toast({ title: `${nomeDoTime(cfg, cfg.ativo)} já tá completo`, description: "Toque no + de outro time pra chamar mais gente." }); return; }
       setEscolhidos((p) => [...p, c]); setTimeDe((m) => ({ ...m, [c.user_id]: cfg.ativo }));
       return;
     }
@@ -207,14 +227,20 @@ export default function X1SalaNova() {
       {!chamando && (
       <Card>
         <p className="text-[10px] font-black tracking-[.16em]" style={{ color: "#8a8378" }}>COMO VAI SER</p>
-        <div className="flex gap-1.5 mt-2">
-          <Chip on={modo === "solo"} onClick={() => { setModo("solo"); limparChamados(); }}>Cada um por si</Chip>
-          <Chip on={modo === "times"} onClick={() => { setModo("times"); setAposta(0); limparChamados(); }}>Por times</Chip>
+        <div className="grid grid-cols-2 gap-1.5 mt-2">
+          {([["solo", "Cada um por si", "todos contra todos"], ["times", "Por times", "o time soma as vendas"]] as const).map(([m, titulo, sub]) => (
+            <button key={m} type="button" onClick={() => { setModo(m); if (m === "times") setAposta(0); limparChamados(); }} className="rounded-[12px] px-2.5 py-2 text-left"
+              style={modo === m ? { background: "#1a1305", border: `1.5px solid ${GOLD}` } : { background: "#16151a", border: "1px solid #2a2823" }}>
+              <b className="block text-[12.5px]" style={{ color: modo === m ? GOLD : "#e9e4d8" }}>{titulo}</b>
+              <small className="block text-[10.5px]" style={{ color: "#8a8378" }}>{sub}</small>
+            </button>
+          ))}
         </div>
       </Card>
       )}
 
-      {porTimes && <SalaTimesConfig cfg={cfg} onChange={setCfg} onEstrutura={limparChamados} />}
+      {porTimes && <SalaTimesConfig cfg={cfg} onChange={setCfg} eu={eu} chamados={escolhidos} timeDe={timeDe} onRemover={tirarChamado}
+        onAdicionarTime={() => setCfg({ ...cfg, n: cfg.n + 1 })} onRemoverTime={removerTime} onPorTime={mudarPorTime} />}
 
       {!chamando && !porTimes && (
       <Card>
@@ -263,19 +289,18 @@ export default function X1SalaNova() {
 
       <Card>
         <div className="flex items-center justify-between">
-          <p className="text-[10px] font-black tracking-[.16em]" style={{ color: "#8a8378" }}>CHAMAR PRA SALA</p>
+          <p className="text-[10px] font-black tracking-[.16em]" style={{ color: porTimes ? GOLD : "#8a8378" }}>{porTimes ? `CHAMANDO PRO ${nomeDoTime(cfg, cfg.ativo).toUpperCase()}` : "CHAMAR PRA SALA"}</p>
           <span className="text-[10px] font-black tracking-[.14em]" style={{ color: GOLD }}>{escolhidos.length} DE {maxConvites}</span>
         </div>
-        {porTimes && <TimesAlvo cfg={cfg} ocupacao={ocupacao} onAtivo={(i) => setCfg({ ...cfg, ativo: i })} />}
         <div className="relative mt-2">
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: "#8a8378" }} />
           <input id="sala-busca" aria-label="Buscar vendedor" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar vendedor…" className="w-full h-11 pl-10 pr-3 rounded-[13px] text-[13.5px] text-white outline-none" style={{ background: "#16151a", border: "1px solid #2a2823" }} />
         </div>
-        {escolhidos.length > 0 && (
+        {escolhidos.length > 0 && !porTimes && (
           <div className="flex gap-1.5 flex-wrap mt-2.5">
             {escolhidos.map((c) => (
               <button key={c.user_id} type="button" onClick={() => alternar(c)} className="h-8 pl-1 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[11px] font-black" style={{ background: "#1a1305", border: `1px solid ${GOLD}`, color: GOLD }}>
-                <X1Avatar url={c.avatar_url} nome={c.nome} size={24} cor={GOLD} /> {primeiroNome(c.nome)}{porTimes && timeDe[c.user_id] != null ? ` · ${nomeDoTime(cfg, timeDe[c.user_id] ?? 0)}` : ""} ×
+                <X1Avatar url={c.avatar_url} nome={c.nome} size={24} cor={GOLD} /> {primeiroNome(c.nome)} ×
               </button>
             ))}
           </div>
@@ -322,7 +347,7 @@ export default function X1SalaNova() {
           ) : (
             <button type="button" onClick={abrir} disabled={abrindo || !abertoAgora || (aposta > 0 && (faltaSaldo || !verificado))} className="x1-btn ouro">
               {abrindo ? <Loader2 className="w-5 h-5 animate-spin" /> : <Users className="w-5 h-5" strokeWidth={2.6} />}
-              {porTimes ? `ABRIR X1 DE TIMES · ${cfg.n}×${cfg.porTime}` : aposta > 0 ? `ABRIR SALA · TRAVAR ${fmt(aposta)}` : "ABRIR SALA · NA HONRA"}
+              {porTimes ? `ABRIR DESAFIO · ${cfg.n} TIMES` : aposta > 0 ? `ABRIR SALA · TRAVAR ${fmt(aposta)}` : "ABRIR SALA · NA HONRA"}
             </button>
           )}
         </div>

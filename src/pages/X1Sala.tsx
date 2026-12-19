@@ -21,7 +21,7 @@ import "@/components/x1/x1.css";
 import { X1Avatar } from "@/components/x1/X1Avatar";
 import { fmt, primeiroNome, horaBR, rodadaAgora, horasAteMeiaNoite, patenteCor } from "@/components/x1/x1-lib";
 import { SalaTimesPlacar } from "@/components/x1/SalaTimesPlacar";
-import { type Sala, type SalaTime, carregarTimesSala, ordenarPlacar, divisaoPote, carregarSala, carregarGolpesSala, entrarSala, sairSala, aindaEntra, aindaSai, linkSala, SALA_HORA_ENTRADA, SALA_HORA_SAIDA } from "@/components/x1/x1-sala-lib";
+import { type Sala, type SalaTime, carregarTimesSala, siglaTime, ordenarPlacar, divisaoPote, carregarSala, carregarGolpesSala, entrarSala, sairSala, aindaEntra, aindaSai, linkSala, SALA_HORA_ENTRADA, SALA_HORA_SAIDA } from "@/components/x1/x1-sala-lib";
 
 const GOLD = "#F5B800";
 const RED = "#F2465A";
@@ -105,6 +105,8 @@ export default function X1Sala() {
   const lotada = dentro >= s.vagas;
   const porTimes = times.length > 0;
   const semTime = porTimes && souConvidado && !times.some((t) => t.convidados.includes(uid));
+  const timeDe = (userId: string) => times.find((t) => t.dentro.includes(userId)) ?? null;
+  const meuTimeId = timeDe(uid)?.id ?? null;
   const lider = ranking[0] ?? null;
   const segundo = ranking.find((m) => m.pos === 2) ?? null;
   const minhaPos = ranking.find((m) => m.user_id === uid)?.pos ?? null;
@@ -142,11 +144,15 @@ export default function X1Sala() {
       </div>
 
       <div className="text-center mt-2">
-        <p className="text-[10px] font-black tracking-[.16em]" style={{ color: GOLD }}>SALA · {s.nome.toUpperCase()}</p>
-        <p className="text-[22px] font-black italic tracking-[.02em] mt-0.5">{porTimes ? `${times.length} TIMES` : `${dentro} ${dentro === 1 ? "LUTADOR" : "LUTADORES"}`} <span className="x1-vs x1-vs-glow inline-block text-[28px]" style={{ color: GOLD }}>VS</span> O DIA</p>
+        <p className="text-[10px] font-black tracking-[.16em]" style={{ color: GOLD }}>{porTimes ? s.nome.toUpperCase() : `SALA · ${s.nome.toUpperCase()}`}</p>
+        {porTimes ? (
+          <p className="text-[12px] mt-1" style={{ color: "#b3ab9c" }}>{times.map((t) => siglaTime(t.nome)).join(" vs ")} · quem somar mais vendas no DEFCON hoje vence · {aberta ? "fecha 23:59" : fechada ? "fechado" : s.result_notes || ""}</p>
+        ) : (<>
+        <p className="text-[22px] font-black italic tracking-[.02em] mt-0.5">{`${dentro} ${dentro === 1 ? "LUTADOR" : "LUTADORES"}`} <span className="x1-vs x1-vs-glow inline-block text-[28px]" style={{ color: GOLD }}>VS</span> O DIA</p>
         <p className="text-[10px] font-black tracking-[.14em] mt-1" style={{ color: "#8a8378" }}>
           {s.stakes_amount > 0 ? `${fmt(s.stakes_amount)} CADA · 1º LEVA ${fmt(divisao.primeiro)}${divisao.segundo > 0 ? ` · 2º ${fmt(divisao.segundo)}` : ""}` : "NA HONRA · VALE XP"} · {aberta ? "FECHA 23:59" : fechada ? "FECHADA" : s.result_notes?.toUpperCase() || ""}
         </p>
+        </>)}
       </div>
 
       {souConvidado && aberta && (
@@ -165,9 +171,10 @@ export default function X1Sala() {
         </div>
       )}
 
-      {porTimes && <SalaTimesPlacar sala={s} times={times} uid={uid} onMudou={() => { prev.current = {}; void carregar(); }} />}
+      {porTimes && <SalaTimesPlacar sala={s} times={times} uid={uid} onMudou={() => { prev.current = {}; void carregar(); }} onChamar={() => navigate(`/x1/sala/${s.id}/chamar`)} />}
 
-      {/* RANKING */}
+      {/* RANKING — na sala de times cada pessoa já aparece no cartão do time */}
+      {!porTimes && (<>
       <div className="mt-3 space-y-2">
         {ranking.map((m, i) => {
           const sou = m.user_id === uid;
@@ -203,7 +210,9 @@ export default function X1Sala() {
         <b style={{ color: fechada ? GOLD : "#ff7d8c" }}>{frase.split(". ")[0]}{frase.includes(". ") ? "." : ""}</b>{frase.includes(". ") ? ` ${frase.slice(frase.indexOf(". ") + 2)}` : ""}
       </p>
 
-      {convidados.length > 0 && aberta && (
+      </>)}
+
+      {convidados.length > 0 && aberta && !porTimes && (
         <div className="flex items-center gap-2 mt-3 px-1">
           <span className="text-[10px] font-black tracking-[.14em] shrink-0" style={{ color: "#8a8378" }}>CHAMADOS</span>
           <div className="flex -space-x-2">{convidados.slice(0, 6).map((m) => <X1Avatar key={m.user_id} url={m.avatar} nome={m.nome} size={26} cor="#3a3833" />)}</div>
@@ -218,7 +227,7 @@ export default function X1Sala() {
         {golpes.slice(0, 6).map((g, i) => { const meu = g.user_id === uid; return (
           <div key={`${g.created_at}-${i}`} className="flex items-center gap-2.5 py-2" style={{ borderTop: "1px solid #22201a" }}>
             <span className={`rounded-full px-2.5 py-1 text-[10.5px] font-extrabold tabular-nums ${i === 0 && hit ? "x1-pop" : ""}`} style={meu ? { background: "#1a1305", border: `1px solid ${GOLD}66`, color: GOLD } : { background: "#0d1f16", border: `1px solid ${OK}66`, color: OK }}>+{fmt(g.amount)}</span>
-            <p className="text-[12px]" style={{ color: "#e9e4d8" }}>{nomeDe(g.user_id)} · {horaBR(g.created_at)}</p>
+            <p className="text-[12px]" style={{ color: "#e9e4d8" }}>{nomeDe(g.user_id)}{porTimes && timeDe(g.user_id) ? <b className="text-[10px] font-black tracking-[.1em] ml-1.5" style={{ color: meuTimeId === timeDe(g.user_id)?.id ? GOLD : "#8a8378" }}>{siglaTime(timeDe(g.user_id)?.nome ?? "")}</b> : null} · {horaBR(g.created_at)}</p>
           </div>
         ); })}
       </div>

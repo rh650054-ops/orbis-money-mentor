@@ -34,3 +34,15 @@ describe("X1 de times (19/12, Rick: SP x RJ x MG, 2 em cada)", () => {
     expect(vagasNoTime(ts[0]!)).toBe(1);
   });
 });
+
+import { siglaTime } from "./x1-sala-lib";
+describe("siglaTime", () => {
+  it("builds the badge from the team name", () => {
+    expect(siglaTime("São Paulo")).toBe("SP");
+    expect(siglaTime("Rio de Janeiro")).toBe("RJ");
+    expect(siglaTime("Porto Alegre")).toBe("PA");
+    expect(siglaTime("Bahia")).toBe("BAH");
+    expect(siglaTime("rj")).toBe("RJ");
+    expect(siglaTime("Time 2")).toBe("T2");
+  });
+});
