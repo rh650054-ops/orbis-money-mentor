@@ -144,11 +144,18 @@
     </div>`;
   }
 
+  // 20/12/2026 (Rick): the name opens the lead card, where the seller's results are (months, days, hours)
+  const NOME = "font:inherit;font-weight:700;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px";
+  function abrirFicha(botao) {
+    if (typeof window.abrirFichaDoCartao !== "function") return;
+    window.abrirFichaDoCartao(Number(botao.dataset.assFicha), botao.dataset.assNome || "");
+  }
+
   function linha(r, agora) {
     const [classe, texto] = rotulo(r, agora);
     const zap = telefoneOk(r.whatsapp) ? U.zapLink(r.whatsapp) : null;
     return `<tr>
-      <td><b>${esc(r.nome || "(sem nome)")}</b></td>
+      <td><button data-ass-ficha="${Number(r.cartao) || 0}" data-ass-nome="${esc(r.nome || "")}" title="Abrir a ficha com os resultados dele" style="${NOME}">${esc(r.nome || "(sem nome)")}</button></td>
       <td><span class="pill ${classe}">${esc(texto)}</span></td>
       <td class="num">${esc(diaMes(r.venceu))}</td>
       <td class="num">${r.ultima_venda ? esc(diaMes(r.ultima_venda)) : `<span style="color:var(--faint)">nunca</span>`}</td>
@@ -222,6 +229,7 @@
     const closers = Array.isArray(d.closers) ? d.closers : [];
     el.innerHTML = numeros(d) + aviso(d, lista, closers) + tabela(lista);
     el.querySelectorAll("[data-ass-esteira]").forEach((b) => b.addEventListener("click", abrirEsteira));
+    el.querySelectorAll("[data-ass-ficha]").forEach((b) => b.addEventListener("click", () => abrirFicha(b)));
     const bd = el.querySelector("[data-ass-dividir]");
     if (bd) bd.addEventListener("click", () => { void dividir(bd, lista, closers); });
     const bt = el.querySelector("[data-ass-tudo]");

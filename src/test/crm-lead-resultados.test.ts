@@ -3,7 +3,7 @@
    real brl/esc/dbr helpers of the same file. */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const ler = (arquivo: string) => readFileSync(resolve(__dirname, "../../public", arquivo), "utf8");
 const crm = ler("crm.js");
@@ -161,5 +161,39 @@ describe("CRM · lead results: the drawer section", () => {
     expect(crm).toContain("void carregarResultados(f);");
     expect(pagina).toContain(".res td{");
     expect(pagina).toContain(".res-sem{");
+  });
+});
+
+describe("CRM · lead results: opened from another screen by the card id (Rick, 20/12)", () => {
+  const fonte = crm.slice(crm.indexOf("// <ficha-do-cartao>"), crm.indexOf("// </ficha-do-cartao>"));
+  type Ficha = { id: number; cartaoId: number };
+  const montar = (fichas: Ficha[]) => {
+    document.body.innerHTML = '<div id="veu"></div><aside id="drawer"></aside>';
+    const abrir = vi.fn();
+    const carregarResultados = vi.fn(async () => undefined);
+    const fechar = vi.fn();
+    const abrirFichaDoCartao = new Function("FICHAS", "abrir", "carregarResultados", "fechar", "esc",
+      `${fonte}; return abrirFichaDoCartao;`)(fichas, abrir, carregarResultados, fechar,
+      (v: unknown) => String(v).replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m] ?? m))) as (c: unknown, n?: string) => string;
+    return { abrirFichaDoCartao, abrir, carregarResultados };
+  };
+
+  it("a card that is loaded opens its full drawer", () => {
+    const t = montar([{ id: 0, cartaoId: 900 }, { id: 7, cartaoId: 4321 }]);
+    expect(t.abrirFichaDoCartao(4321, "Fulano")).toBe("ficha");
+    expect(t.abrir).toHaveBeenCalledWith(7);
+    expect(t.carregarResultados).not.toHaveBeenCalled();   // the full drawer asks for them itself
+  });
+
+  it("a card outside the loaded ones still shows the results, and only them", () => {
+    const t = montar([{ id: 0, cartaoId: 900 }]);
+    expect(t.abrirFichaDoCartao("4321", "Ex <b>assinante</b>")).toBe("resultados");
+    expect(t.abrir).not.toHaveBeenCalled();
+    expect(t.carregarResultados).toHaveBeenCalledWith({ cartaoId: 4321 });
+    const dr = document.getElementById("drawer") as HTMLElement;
+    expect(dr.dataset.on).toBe("1");
+    expect(dr.querySelector("h3")?.textContent).toBe("Ex <b>assinante</b>");   // as text, not markup
+    expect(dr.querySelector("#dr-res")?.getAttribute("data-cartao")).toBe("4321");
+    expect(crm).toContain("window.abrirFichaDoCartao=abrirFichaDoCartao;");
   });
 });
