@@ -1519,6 +1519,26 @@ function abrir(id,foco){
   else toast("Essa ficha já foi fechada hoje");};
 }
 function fechar(){document.getElementById("drawer").dataset.on="0";document.getElementById("veu").dataset.on="0";}
+/* Abre a ficha a partir de outra tela (Admin · Assinaturas) pelo id do cartão no banco (20/12/2026, Rick:
+   quem cancelou ou parou de pagar também precisa mostrar o resultado). Se a ficha não está entre as
+   carregadas (fora da visão de quem está logado, ou já arquivada), abre só os resultados dela. */
+// <ficha-do-cartao>
+function abrirFichaDoCartao(cartao,nome){
+ const f=FICHAS.find(x=>x.cartaoId===+cartao);
+ if(f){ abrir(f.id); return "ficha"; }
+ const dr=document.getElementById("drawer"),veu=document.getElementById("veu");
+ dr.innerHTML=`<div class="dr-head"><div style="min-width:0"><h3>${esc(nome||"Ficha")}</h3>
+   <p style="margin:3px 0 0;font-size:12px;color:var(--dim)">Esta ficha não está nas suas esteiras agora. Aqui vão só os resultados.</p></div>
+   <button class="fechar" id="dr-x" aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+  <div class="dr-body"><div class="dr-sec"><h4>Resultados dele na VANT</h4>
+   <div id="dr-res" data-cartao="${+cartao}"><p class="nota" style="margin:0">Carregando…</p></div></div></div>`;
+ dr.dataset.on="1";veu.dataset.on="1";
+ document.getElementById("dr-x").onclick=fechar;veu.onclick=fechar;
+ void carregarResultados({cartaoId:+cartao});
+ return "resultados";
+}
+// </ficha-do-cartao>
+window.abrirFichaDoCartao=abrirFichaDoCartao;
 document.addEventListener("keydown",e=>{if(e.key==="Escape")fechar();});
 
 /* ===== LISTA (drill-down das métricas) ===== */

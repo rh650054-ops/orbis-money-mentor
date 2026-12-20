@@ -137,7 +137,7 @@ describe("CRM Admin · Assinaturas: the screen", () => {
     subir(() => ({ data: RESUMO, error: null }));
     const menu = [...document.querySelectorAll("[data-adm-secao]")].map((b) => b.textContent);
     expect(menu).toEqual(["Clientes", "Assinaturas", "Denúncias"]);
-    expect(pagina).toContain('<script src="/crm-admin-assinaturas.js?v=2" defer></script>');
+    expect(pagina).toContain('<script src="/crm-admin-assinaturas.js?v=3" defer></script>');
     for (const outro of ["clientes", "demo", "x1", "competicoes", "cofre", "antitrapaca", "config", "denuncias", "reembolsos"]) {
       expect(pagina).toContain(`/crm-admin-${outro}.js`);
     }
@@ -167,6 +167,26 @@ describe("CRM Admin · Assinaturas: the screen", () => {
     corpo.querySelector<HTMLButtonElement>("[data-ass-tudo]")?.click();
     expect(corpo.querySelectorAll(".tabela tr")).toHaveLength(13);
     expect(rpc).toHaveBeenCalledTimes(1); // showing all rows does not query again
+  });
+
+  it("the name of who left or stopped paying opens his card, where the results are (Rick, 20/12)", async () => {
+    subir(() => ({ data: RESUMO, error: null }));
+    const abrirFichaDoCartao = vi.fn();
+    (window as unknown as { abrirFichaDoCartao?: unknown }).abrirFichaDoCartao = abrirFichaDoCartao;
+    const corpo = await abrir();
+    const nomes = corpo.querySelectorAll<HTMLButtonElement>("[data-ass-ficha]");
+    expect(nomes).toHaveLength(10);                       // every row shown, including the one without a name
+    expect(nomes[1]?.textContent).toBe("(sem nome)");
+    nomes[2]?.click();
+    expect(abrirFichaDoCartao).toHaveBeenCalledWith(3, "Com Dono");
+    nomes[0]?.click();                                     // a hostile name travels as text, never as markup
+    expect(abrirFichaDoCartao).toHaveBeenLastCalledWith(1, "Vendedora <img src=x onerror=alert(1)>");
+    expect(corpo.querySelector("img")).toBeNull();
+    // the WhatsApp button of the row is still there, untouched
+    expect(corpo.querySelectorAll(".tabela a.btn.win").length).toBeGreaterThan(0);
+    // without the CRM script on the page the click does nothing instead of breaking
+    delete (window as unknown as { abrirFichaDoCartao?: unknown }).abrirFichaDoCartao;
+    expect(() => nomes[2]?.click()).not.toThrow();
   });
 
   it("says who already paid this month, who is still due and who is late (Rick, 16/12)", async () => {
