@@ -35,7 +35,7 @@ struct PainelProvedor: TimelineProvider {
     private func agora() -> PainelEntrada {
         let conta = QuickArmazem.conta
         // interactive: the SERVER's numbers (source of the totals); otherwise what the app wrote
-        let p = QuickArmazem.interativo ? (QuickArmazem.painelServidor.flatMap { $0.conta == conta ? daServidor($0) : nil } ?? QuickArmazem.painel) : QuickArmazem.painel
+        let p = painelDeHoje(conta: conta)
         let painel = p?.conta == conta ? p : nil
         // what the widget saw, for the check in Minha Conta (no sensitive data: account id and a date)
         QuickArmazem.leitura = .init(quando: Date().timeIntervalSince1970 * 1000, viuConta: conta, painelData: painel?.data)
@@ -43,8 +43,19 @@ struct PainelProvedor: TimelineProvider {
     }
 }
 
+/// Today's panel for the widgets (Hoje and Meta do mês). Interactive account: the SERVER's numbers; when the
+/// server's last answer is from today and says there is no DEFCON (ended and reset, 02/12 Rick), today is
+/// empty: never the older copy kept on the device, which may still hold the reset day.
+/// Otherwise (or before the first server answer) what the app wrote.
+func painelDeHoje(conta: String?) -> QuickArmazem.Painel? {
+    guard QuickArmazem.interativo, let ps = QuickArmazem.painelServidor, ps.conta == conta else { return QuickArmazem.painel }
+    if let p = daServidor(ps) { return p }
+    let deHoje = Estilo.hojeNoBrasil(Date(timeIntervalSince1970: ps.quando / 1000)) == Estilo.hojeNoBrasil()
+    return deHoje ? nil : QuickArmazem.painel
+}
+
 /// The server's panel in the widget's own shape (no DEFCON today = nil).
-private func daServidor(_ ps: QuickArmazem.PainelDoServidor) -> QuickArmazem.Painel? {
+func daServidor(_ ps: QuickArmazem.PainelDoServidor) -> QuickArmazem.Painel? {
     let p = ps.painel
     guard p.sessao != nil, let fat = p.faturamento, let meta = p.meta else { return nil }
     return .init(conta: ps.conta, data: Estilo.hojeNoBrasil(Date(timeIntervalSince1970: ps.quando / 1000)), faturamento: fat, meta: meta,

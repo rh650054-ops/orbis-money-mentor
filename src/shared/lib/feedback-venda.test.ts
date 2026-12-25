@@ -32,7 +32,7 @@ describe("feedback da venda e do fim do bloco", () => {
 
   it("som da venda é curto (0,3 a 0,5 s) e diferente do som de fim de bloco", () => {
     expect(duracao(SOM_VENDA)).toBeGreaterThanOrEqual(0.3);
-    expect(duracao(SOM_VENDA)).toBeLessThanOrEqual(0.5);
+    expect(duracao(SOM_VENDA)).toBeLessThanOrEqual(1);   // 10/12: "dinheiro caindo na conta", still under a second
     expect(SOM_FIM_DO_BLOCO.map((x) => x.f)).not.toEqual(SOM_VENDA.map((x) => x.f));
     expect(duracao(SOM_FIM_DO_BLOCO)).toBeGreaterThan(duracao(SOM_VENDA));
   });

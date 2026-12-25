@@ -11,6 +11,8 @@ vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: usuario, session: us
 const revogados: string[] = [];
 vi.mock("../api/credencial", () => ({ revogarComToken: async (t: string) => { revogados.push(t); } }));
 vi.mock("../hooks/use-credencial-quick", () => ({ useCredencialQuick: () => undefined }));
+vi.mock("../hooks/use-espelho-mes", () => ({ useEspelhoMes: () => undefined }));
+vi.mock("../hooks/use-fila-offline", () => ({ useFilaOffline: () => undefined }));
 vi.mock("../api/ponte", () => ({
   temQuick: () => true,
   quick: {

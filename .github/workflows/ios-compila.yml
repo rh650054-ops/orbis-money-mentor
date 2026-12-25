@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   compila:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 40
     defaults:
       run:
@@ -60,3 +60,10 @@ jobs:
           grep -q "\*\* BUILD SUCCEEDED \*\*" "$RUNNER_TEMP/build.log"
           test -d "$(find ~/Library/Developer/Xcode/DerivedData -path '*Release-iphonesimulator/App.app/PlugIns/VantQuick.appex' -maxdepth 8 | head -1)" \
             && echo "VANT Quick extension compiled and embedded."
+          # VANT Focus: the three Screen Time extensions are compiled and embedded too
+          APP=$(find ~/Library/Developer/Xcode/DerivedData -path '*Release-iphonesimulator/App.app' -maxdepth 8 | head -1)
+          for EXT in VantFocusMonitor VantFocusEscudo VantFocusAcao; do
+            test -d "$APP/PlugIns/$EXT.appex" || { echo "::error::$EXT.appex is not embedded"; exit 1; }
+            /usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPrincipalClass" "$APP/PlugIns/$EXT.appex/Info.plist"
+          done
+          echo "VANT Focus extensions compiled and embedded."

@@ -1,0 +1,150 @@
+# Read-only check of the Apple signing setup (Rick, 01/12/2026), before an iOS build.
+# Asks App Store Connect, with the same API key as ios-build.yml, for the Bundle IDs, their
+# capabilities and the five App Store profiles, and compares them with the code of this branch:
+# bundle ids in project.pbxproj, the extension-id rule of the App Store export (build 37 failure),
+# Family Controls and App Group in each profile and entitlements file, expiry, profile type, and that
+# every profile carries the Apple Distribution certificate the build signs with.
+# Linux runner: no macOS queue. Builds nothing, uploads nothing, changes nothing at Apple.
+name: iOS verificar Apple
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/vant-focus-base]
+    paths: [".github/workflows/ios-verificar-apple.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Bundle IDs, profiles, entitlements and certificate
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          DIST_CERT_P12_BASE64: ${{ secrets.DIST_CERT_P12_BASE64 }}
+          DIST_CERT_PASSWORD: ${{ secrets.DIST_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEY="$RUNNER_TEMP/AuthKey.p8"
+          echo "$ASC_KEY_P8_BASE64" | tr -d ' \r\n' | base64 --decode > "$KEY"
+          P12="$RUNNER_TEMP/dist.p12"
+          echo "$DIST_CERT_P12_BASE64" | tr -d ' \r\n' | base64 --decode > "$P12"
+          # the certificate only (no private key leaves the p12)
+          openssl pkcs12 -in "$P12" -nokeys -clcerts -passin env:DIST_CERT_PASSWORD -out "$RUNNER_TEMP/cert.pem" 2>/dev/null \
+            || openssl pkcs12 -legacy -in "$P12" -nokeys -clcerts -passin env:DIST_CERT_PASSWORD -out "$RUNNER_TEMP/cert.pem"
+          rm -f "$P12"
+          export CERT_SHA1=$(openssl x509 -in "$RUNNER_TEMP/cert.pem" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d ':')
+          export CERT_CN=$(openssl x509 -in "$RUNNER_TEMP/cert.pem" -noout -subject -nameopt multiline | sed -n 's/ *commonName *= *//p')
+          export JWT=$(KEY="$KEY" node -e '
+            const c = require("crypto"), fs = require("fs");
+            const b = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+            const now = Math.floor(Date.now() / 1000);
+            const data = b({ alg: "ES256", kid: process.env.ASC_KEY_ID.trim(), typ: "JWT" }) + "." +
+              b({ iss: process.env.ASC_ISSUER_ID.trim(), iat: now, exp: now + 900, aud: "appstoreconnect-v1" });
+            const sig = c.sign("sha256", Buffer.from(data), { key: fs.readFileSync(process.env.KEY), dsaEncoding: "ieee-p1363" });
+            process.stdout.write(data + "." + sig.toString("base64url"));')
+          rm -f "$KEY"
+          python3 - <<'PY'
+          import base64, datetime, hashlib, json, os, plistlib, re, subprocess, sys, urllib.parse, urllib.request
+
+          JWT, TEAM = os.environ["JWT"], os.environ["APPLE_TEAM_ID"].strip()
+          CERT, CN = os.environ["CERT_SHA1"].upper(), os.environ["CERT_CN"]
+          falhas = []
+          def ok(m): print(f"::notice::OK {m}")
+          def erro(m): falhas.append(m); print(f"::error::{m}")
+          def api(caminho, **q):
+              url = "https://api.appstoreconnect.apple.com" + caminho + ("?" + urllib.parse.urlencode(q) if q else "")
+              req = urllib.request.Request(url, headers={"Authorization": "Bearer " + JWT})
+              with urllib.request.urlopen(req, timeout=30) as r: return json.load(r)
+
+          APP = "app.vant.vendas"
+          # what the code of this branch builds: bundle id -> (target, entitlements file, needs Family Controls)
+          esperado = {
+            APP: ("App", "ios/App/App/App.entitlements", True, "VANT App Store"),
+            APP + ".quick": ("VantQuick", None, False, "VANT Quick App Store"),
+            APP + ".focusmonitor": ("VantFocusMonitor", "ios/App/VantFocusMonitor/VantFocusMonitor.entitlements", True, "VANT Focus Monitor App Store"),
+            APP + ".focusescudo": ("VantFocusEscudo", "ios/App/VantFocusEscudo/VantFocusEscudo.entitlements", True, "VANT Focus Escudo App Store"),
+            APP + ".focusacao": ("VantFocusAcao", "ios/App/VantFocusAcao/VantFocusAcao.entitlements", True, "VANT Focus Acao App Store"),
+          }
+
+          # 1) the code: bundle ids in the Xcode project, the export rule, entitlements files
+          pbx = open("ios/App/App.xcodeproj/project.pbxproj").read()
+          ids = set(re.findall(r"PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);", pbx))
+          for b in esperado:
+              (ok if b in ids else erro)(f"code: bundle id {b} {'is' if b in ids else 'is NOT'} in project.pbxproj")
+          for b in sorted(ids - set(esperado)):
+              erro(f"code: unexpected bundle id {b} in project.pbxproj")
+          for b in esperado:
+              if b == APP: continue
+              resto = b[len(APP) + 1:] if b.startswith(APP + ".") else None
+              if resto and "." not in resto: ok(f"export rule: {b} = app id + one component (build 37 error fixed)")
+              else: erro(f"export rule: {b} must be {APP}.<one component> (the App Store export refuses it, as in build 37)")
+          for b, (_, ent, fc, _) in esperado.items():
+              if not ent: continue
+              e = plistlib.load(open(ent, "rb"))
+              (ok if e.get("com.apple.developer.family-controls") is True else erro)(f"code: {ent} Family Controls = {e.get('com.apple.developer.family-controls')}")
+              grupos = e.get("com.apple.security.application-groups", [])
+              (ok if "group.app.vant.vendas" in grupos else erro)(f"code: {ent} App Groups = {grupos}")
+
+          # 2) Apple: Bundle IDs and their capabilities
+          for b in esperado:
+              r = api("/v1/bundleIds", **{"filter[identifier]": b, "include": "bundleIdCapabilities", "limit": "200"})
+              achados = [d for d in r.get("data", []) if d["attributes"]["identifier"] == b]
+              if not achados: erro(f"Apple: Bundle ID {b} not registered"); continue
+              d = achados[0]
+              ligados = {x["id"] for x in d.get("relationships", {}).get("bundleIdCapabilities", {}).get("data", [])}
+              caps = {i["attributes"]["capabilityType"] for i in r.get("included", []) if i["type"] == "bundleIdCapabilities" and (not ligados or i["id"] in ligados)}
+              ok(f"Apple: Bundle ID {b} registered ({d['attributes']['platform']}), capabilities: {', '.join(sorted(caps)) or 'none'}")
+              (ok if "APP_GROUPS" in caps else erro)(f"Apple: {b} App Groups capability {'on' if 'APP_GROUPS' in caps else 'OFF'}")
+              if esperado[b][2]:
+                  fc = any("FAMILY_CONTROLS" in c for c in caps)
+                  (ok if fc else erro)(f"Apple: {b} Family Controls capability {'on' if fc else 'OFF'}")
+
+          # 3a) every active App Store profile, to find one made under another name
+          todos = api("/v1/profiles", **{"filter[profileState]": "ACTIVE", "filter[profileType]": "IOS_APP_STORE", "limit": "200"})
+          for p in todos.get("data", []):
+              x = p["attributes"]
+              pl0 = plistlib.loads(subprocess.run(["openssl", "smime", "-inform", "der", "-verify", "-noverify"], input=base64.b64decode(x["profileContent"]), capture_output=True).stdout)
+              print(f"::notice::active App Store profile \"{x['name']}\" -> {pl0.get('Entitlements', {}).get('application-identifier')}")
+
+          # 3) Apple: the five App Store profiles
+          agora = datetime.datetime.now(datetime.timezone.utc)
+          for b, (_, _, fc, nome) in esperado.items():
+              r = api("/v1/profiles", **{"filter[name]": nome, "filter[profileState]": "ACTIVE", "limit": "5"})
+              d = [p for p in r.get("data", []) if p["attributes"]["name"] == nome]
+              if not d: erro(f"Apple: active profile \"{nome}\" not found"); continue
+              if len(d) > 1: erro(f"Apple: {len(d)} active profiles named \"{nome}\": keep only one (the build takes the first)")
+              a = d[0]["attributes"]
+              raw = base64.b64decode(a["profileContent"])
+              xml = subprocess.run(["openssl", "smime", "-inform", "der", "-verify", "-noverify"], input=raw, capture_output=True).stdout
+              pl = plistlib.loads(xml)
+              ent = pl.get("Entitlements", {})
+              appid = ent.get("application-identifier", "")
+              alvo = f"{TEAM}.{b}"
+              (ok if appid == alvo else erro)(f"profile \"{nome}\": App ID {appid} (expected {alvo})")
+              (ok if a.get("profileType") == "IOS_APP_STORE" else erro)(f"profile \"{nome}\": type {a.get('profileType')}")
+              grupos = ent.get("com.apple.security.application-groups", [])
+              (ok if "group.app.vant.vendas" in grupos else erro)(f"profile \"{nome}\": App Groups {grupos}")
+              if fc:
+                  v = ent.get("com.apple.developer.family-controls")
+                  (ok if v is True else erro)(f"profile \"{nome}\": Family Controls = {v}")
+              exp = pl.get("ExpirationDate")
+              if exp is not None and exp.tzinfo is None: exp = exp.replace(tzinfo=datetime.timezone.utc)
+              (ok if exp and exp > agora + datetime.timedelta(days=30) else erro)(f"profile \"{nome}\": valid until {exp:%d/%m/%Y}" if exp else f"profile \"{nome}\": no expiry date")
+              certs = {hashlib.sha1(c).hexdigest().upper() for c in pl.get("DeveloperCertificates", [])}
+              (ok if CERT in certs else erro)(f"profile \"{nome}\": {'has' if CERT in certs else 'does NOT have'} the signing certificate ({CN})")
+
+          print()
+          if falhas:
+              print(f"::error::{len(falhas)} problem(s): fix them before the build.")
+              sys.exit(1)
+          print("::notice::Everything matches: the build can run.")
+          PY
+          rm -f "$RUNNER_TEMP/cert.pem"

@@ -19,7 +19,8 @@ export function useEstadoFoco() {
 
 type Acao =
   | { tipo: "autorizar" } | { tipo: "escolherApps" } | { tipo: "definirApps"; pacotes: string[] }
-  | { tipo: "iniciar" } | { tipo: "liberar"; minutos: number } | { tipo: "rebloquear" } | { tipo: "encerrar"; motivo: "fim" | "emergencia" };
+  | { tipo: "iniciar" } | { tipo: "liberar"; minutos: number; soApp?: boolean } | { tipo: "rebloquear" } | { tipo: "encerrar"; motivo: "fim" | "emergencia" }
+  | { tipo: "configurar"; ligado: boolean } | { tipo: "escolherUm" };
 
 export function useAcaoFoco() {
   const qc = useQueryClient();
@@ -30,7 +31,9 @@ export function useAcaoFoco() {
         case "escolherApps": return vantFocus.escolherApps();
         case "definirApps": return vantFocus.definirApps(a.pacotes);
         case "iniciar": return vantFocus.iniciar();
-        case "liberar": return vantFocus.liberar(a.minutos);
+        case "liberar": return vantFocus.liberar(a.minutos, a.soApp ?? true);
+        case "configurar": return vantFocus.configurar(a.ligado);
+        case "escolherUm": return vantFocus.escolherUm();
         case "rebloquear": return vantFocus.rebloquear();
         case "encerrar": return vantFocus.encerrar(a.motivo);
       }
