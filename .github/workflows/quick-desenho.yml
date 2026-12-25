@@ -1,0 +1,21 @@
+# Test branch only (25/12/2026): draws the extra large widget with its real views and made-up numbers,
+# and prints the pictures in the log. No secret, no signing, no upload.
+name: Quick maior (desenho)
+on:
+  push:
+    branches: [teste/quick-maior-pix-da-confianca]
+    paths: ["ios/App/VantQuick/VendaRapidaWidget.swift", "ios/VantQuickTestes/desenho.sh", ".github/workflows/quick-desenho.yml"]
+permissions:
+  contents: read
+jobs:
+  desenho:
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          D="$RUNNER_TEMP/desenho"; ios/VantQuickTestes/desenho.sh "$D"
+          for f in "$D"/*.png; do
+            sips -s format jpeg -s formatOptions 70 "$f" --out "$f.jpg" >/dev/null
+            echo "IMG-INICIO $(basename "$f" .png)"; base64 -i "$f.jpg" -b 4000; echo; echo "IMG-FIM"
+          done
