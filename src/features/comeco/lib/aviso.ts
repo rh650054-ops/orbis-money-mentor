@@ -33,8 +33,10 @@ export async function pedirAviso(): Promise<RespostaAviso> {
   if (!temSuporte()) return "sem-suporte";
   const resposta = await Notification.requestPermission();
   if (resposta !== "granted") return "negado";
-  inscricao = await inscrever();
-  return "liberado";
+  // never leaves the person stuck on a disabled button if the phone does not answer
+  const demorou = new Promise<null>((r) => setTimeout(() => r(null), 8000));
+  inscricao = await Promise.race([inscrever(), demorou]);
+  return inscricao ? "liberado" : "sem-suporte";
 }
 
 async function assinar(i: Inscricao): Promise<string> {

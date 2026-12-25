@@ -39,7 +39,8 @@ export function useCountUp(value: number, duration = 600): number {
     const start = performance.now();
     let raf = 0;
     const tick = (t: number) => {
-      const p = Math.min(1, (t - start) / duration);
+      // the first frame can be stamped before `start`: without the floor the counter flashed a negative value
+      const p = Math.min(1, Math.max(0, (t - start) / duration));
       const eased = 1 - Math.pow(1 - p, 3); // easeOutCubic ~ curva da Vant
       setShown(from + (value - from) * eased);
       if (p < 1) raf = requestAnimationFrame(tick);
