@@ -13,6 +13,8 @@ import { vendaAprovada as tocarAprovada } from "@/shared/lib/feedback-venda";
 import { formatCurrency } from "@/shared/lib/utils";
 import { usePixCaidosQuery } from "../api/use-pix-caidos-query";
 import { novasAprovadas, parear, vendasPixDaSessao, type PixCaiu } from "../lib/parear";
+import { iconeVant } from "../components/icone-vant";
+import { notificar } from "../lib/notificar";
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 const PREFIXO_SIMULADO = "simulado-";
@@ -23,14 +25,6 @@ const podePedirNotificacao = () => {
 /** Inside the tap: the phone only asks for notification permission from a gesture. */
 function pedirNotificacao() {
   try { if (podePedirNotificacao()) void Notification.requestPermission(); } catch { /* not available */ }
-}
-
-function notificar(titulo: string, corpo: string) {
-  try {
-    if (typeof document === "undefined" || !document.hidden) return;
-    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-    new Notification(titulo, { body: corpo, tag: "venda-aprovada" });
-  } catch { /* notifications not available here */ }
 }
 
 interface Opcoes { simularAposMs?: number }
@@ -54,6 +48,7 @@ export function useVendaAprovada(userId: string | undefined, sessionSales: reado
     for (const v of vendas) if (!vistas.current.has(v.id)) {
       vistas.current.add(v.id);
       toast("Venda anotada", {
+        icon: iconeVant,
         description: `${formatCurrency(v.valor)} no Pix. Te aviso quando cair no banco.`,
         ...(podePedirNotificacao() ? { action: { label: "Avisar no celular", onClick: pedirNotificacao } } : {}),
       });
@@ -73,7 +68,7 @@ export function useVendaAprovada(userId: string | undefined, sessionSales: reado
       tocarAprovada(id);
       const simulado = pares.get(id)?.startsWith(PREFIXO_SIMULADO);
       const corpo = `${formatCurrency(v.valor)} da venda das ${hora(v.em)} caiu no banco.${simulado ? " (Pix simulado no teste)" : ""}`;
-      toast.success("Venda aprovada!", { description: corpo });
+      toast.success("Venda aprovada!", { icon: iconeVant, description: corpo });
       notificar("Venda aprovada!", corpo);
     }
   }, [pares, vendas, ativo, q.isSuccess]);
