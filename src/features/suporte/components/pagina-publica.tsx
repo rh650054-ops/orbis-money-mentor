@@ -5,7 +5,9 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft, type LucideIcon } from "lucide-react";
 
 export const SUPORTE_EMAIL = "suporte@vantapp.com.br";
-export const SUPORTE_WHATSAPP = "https://wa.me/5511915054830?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20com%20a%20Vant";
+/** VANT's WhatsApp with a message ready to send. */
+export const linkDoSuporte = (mensagem: string) => `https://wa.me/5511915054830?text=${encodeURIComponent(mensagem)}`;
+export const SUPORTE_WHATSAPP = linkDoSuporte("Olá, preciso de ajuda com a Vant");
 
 export function Secao({ t, children }: { t: string; children: ReactNode }) {
   return (

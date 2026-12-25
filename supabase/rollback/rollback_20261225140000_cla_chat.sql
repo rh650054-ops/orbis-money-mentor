@@ -6,8 +6,9 @@ do $$ begin
   end if;
 end $$;
 drop function if exists public.cla_chat(), public.cla_chat_novas(), public.cla_chat_visto(bigint), public.cla_chat_enviar(text), public.cla_chat_denunciar(bigint, text), public.cla_denunciar_nome(uuid, text),
-  public.cla_chat_bloquear(uuid, boolean), public.cla_chat_limpar(), public.cla_estadia(uuid), public.admin_cla_denuncias(), public.admin_cla_denuncia_resolver(bigint, uuid, boolean);
+  public.cla_chat_bloquear(uuid, boolean), public.cla_chat_limpar(), public.cla_estadia(uuid), public.cla_chat_aberto(), public.admin_cla_denuncias(), public.admin_cla_denuncia_resolver(bigint, uuid, boolean);
 drop table if exists public.cla_denuncias, public.cla_chat_vistos, public.cla_mensagens;
+delete from public.app_settings where key = 'cla_chat';
 -- the name check as it was in step 1
 create or replace function public.cla_nome_ok(p_nome text, p_menos uuid default null) returns text language plpgsql stable security definer set search_path to 'public' as $$
 declare v text := regexp_replace(trim(coalesce(p_nome, '')), '\s+', ' ', 'g');

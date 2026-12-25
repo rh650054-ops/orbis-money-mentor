@@ -13,10 +13,13 @@ vi.mock("@/integrations/supabase/client", () => ({
     return Promise.resolve(r instanceof Error ? { data: null, error: r } : { data: r ?? null, error: null });
   } },
 }));
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "eu" }, loading: false }) }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "eu", email: "eu@exemplo.com" }, loading: false }) }));
 vi.mock("@/shared/lib/date-utils", async (o) => ({ ...(await o<object>()), getBrazilDate: () => "2027-01-13" })); // a Wednesday
+vi.mock("@/shared/lib/link-externo", async (o) => ({ ...(await o<object>()), abrirLinkExterno: vi.fn() }));
 vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
 
+import { linkDoSuporte } from "@/features/suporte";
+import { abrirLinkExterno } from "@/shared/lib/link-externo";
 import { ClaAvisoHome, ClaFaixaFoco, ClaLinhaHome, ClaSelo, ClaSelosProvider } from "./index";
 import { fraseDoErro } from "./api/use-cla-mutations";
 import { frase, lugares } from "./lib/ao-vivo";
@@ -169,7 +172,7 @@ describe("escolher os dias (bug achado pelo Rick na versão 53, 25/12)", () => {
 
 describe("Home, Foco e nome no ranking", () => {
   const hoje = <p>Competição de hoje</p>;
-  it("desligado, sem função no banco ou sem convite: a linha da Home fica como é hoje", async () => {
+  it("clãs desligados ou sem função no banco: a linha da Home fica como sempre foi", async () => {
     abrir(<ClaLinhaHome userId="eu" padrao={hoje} />);
     await waitFor(() => expect(banco.chamadas).toHaveLength(1));
     expect(screen.getByText("Competição de hoje")).toBeInTheDocument();
@@ -177,11 +180,32 @@ describe("Home, Foco e nome no ranking", () => {
     banco.respostas.cla_estado = Object.assign(new Error("not found"), { code: "PGRST202" });
     abrir(<ClaLinhaHome userId="eu" padrao={hoje} />);
     expect(await screen.findByText("Competição de hoje")).toBeInTheDocument();
-    cleanup();
+  });
+  it("ligado, quem ainda não pode criar vê a mesma chamada com cadeado, e o toque abre a página", async () => {
     banco.respostas.cla_estado = estado();
     abrir(<ClaLinhaHome userId="eu" padrao={hoje} />);
-    await waitFor(() => expect(banco.chamadas).toHaveLength(3));
-    expect(screen.getByText("Competição de hoje")).toBeInTheDocument();
+    const linhaClas = await screen.findByRole("button", { name: /Crie seu clã e chame seu time/ });
+    expect(screen.queryByText("Competição de hoje")).toBeNull();
+    expect(linhaClas.querySelector(".lucide-lock")).not.toBeNull();
+    fireEvent.click(linhaClas);
+    expect(screen.getByTestId("onde")).toHaveTextContent("/cla");
+  });
+  it("trancado: não abre a criação, só o WhatsApp da VANT com a mensagem pronta", async () => {
+    banco.respostas.cla_estado = estado();
+    abrir(<ClaPage />, "/cla", "/cla");
+    fireEvent.click(await screen.findByRole("button", { name: "CRIAR MEU CLÃ" }));
+    expect(screen.getByTestId("onde")).toHaveTextContent("/cla");
+    expect(screen.getByText("Quer ser capitão?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Chamar no WhatsApp" }));
+    const url = vi.mocked(abrirLinkExterno).mock.calls[0]![0];
+    expect(url).toBe(linkDoSuporte("Quero ser capitão de um clã, meu e-mail na VANT é eu@exemplo.com"));
+    expect(banco.chamadas.some(([fn]) => fn === "cla_criar")).toBe(false);
+  });
+  it("liberado: o mesmo botão abre a criação", async () => {
+    banco.respostas.cla_estado = estado({ pode_criar: true });
+    abrir(<ClaPage />, "/cla", "/cla");
+    fireEvent.click(await screen.findByRole("button", { name: "CRIAR MEU CLÃ" }));
+    expect(screen.getByTestId("onde")).toHaveTextContent("/cla/novo");
   });
   it("com clã: brasão e nome no lugar, e o toque abre o clã", async () => {
     banco.respostas.cla_estado = estado({ cla: MEU });

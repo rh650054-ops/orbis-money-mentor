@@ -1,11 +1,12 @@
 /* /cla — my clan this week. Without a clan: what it is, and the way in. */
 import { useState } from "react";
-import { CalendarCheck, Flame, Shield, Swords, Trophy, UserPlus } from "lucide-react";
+import { CalendarCheck, Flame, Lock, Shield, Swords, Trophy, UserPlus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useClaAoVivo, useClaEstado, useClaPainel, useClaRanking } from "../api/use-cla";
 import { Brasao } from "../components/brasao";
 import { BotaoChat } from "../components/botao-chat";
+import { QueroSerCapitao } from "../components/quero-ser-capitao";
 import { ConviteCard } from "../components/convite-card";
 import { DisputasCard, disputaDoMes } from "../components/disputas-card";
 import { GerirCla } from "../components/gerir-cla";
@@ -27,6 +28,7 @@ const PONTOS = [
 ];
 function SemCla({ estado }: { estado: EstadoCla | null }) {
   const navigate = useNavigate();
+  const [pedir, setPedir] = useState(false);
   return (
     <Tela titulo="Clã" voltar="/">
       {estado?.convites.map((c) => <ConviteCard key={c.id} convite={c} />)}
@@ -42,8 +44,12 @@ function SemCla({ estado }: { estado: EstadoCla | null }) {
       </Cartao>
       {estado?.pode_criar
         ? <button type="button" className="x1-btn ouro" onClick={() => navigate("/cla/novo")}><Shield className="w-5 h-5" />CRIAR MEU CLÃ</button>
-        : <p className="text-center text-[13.5px]" style={{ color: SUAVE }}>Os primeiros clãs estão em teste. Por enquanto, entra quem recebe convite.</p>}
+        : <>
+            <button type="button" className="x1-btn fantasma" onClick={() => setPedir(true)}><Lock className="w-5 h-5" />CRIAR MEU CLÃ</button>
+            <p className="text-center text-[13.5px]" style={{ color: SUAVE }}>Por enquanto, só os capitães escolhidos criam. Pra entrar em um clã, espere o convite de um capitão.</p>
+          </>}
       <div className="mt-2"><Competicoes /></div>
+      <QueroSerCapitao aberta={pedir} onFechar={() => setPedir(false)} />
     </Tela>
   );
 }

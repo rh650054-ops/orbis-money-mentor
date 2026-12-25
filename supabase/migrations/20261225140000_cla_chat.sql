@@ -4,6 +4,8 @@
 -- Store rules (Apple 1.2, Google UGC): the community's word filter, report, block and team queue now also
 -- cover clan messages and clan NAMES. Messages are deleted after 30 days (kept while a report is open).
 -- Changes one existing function: cla_nome_ok also refuses offensive names.
+-- Gate: app_settings.cla_chat = 'on' opens the chat; anything else keeps it closed. The report of a clan NAME and
+-- the team queue work with the chat closed.
 -- Rollback: supabase/rollback/rollback_20261225140000_cla_chat.sql
 
 create table if not exists public.cla_mensagens (
@@ -44,10 +46,13 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
--- when my stay in the clan started: what was said before I joined is not mine to read
+create or replace function public.cla_chat_aberto() returns boolean language sql stable security definer set search_path to 'public' as $$
+  select public.cla_modo() <> 'off' and exists (select 1 from public.app_settings where key = 'cla_chat' and value = 'on') $$;
+
+-- when my stay in the clan started (nothing while the chat is closed): what was said before I joined is not mine to read
 create or replace function public.cla_estadia(p_user uuid) returns table(cla_id uuid, desde timestamptz)
 language sql stable security definer set search_path to 'public' as $$
-  select m.cla_id, m.criado_em from public.cla_membros m where m.user_id = p_user and m.saiu_em is null and public.cla_modo() <> 'off' $$;
+  select m.cla_id, m.criado_em from public.cla_membros m where m.user_id = p_user and m.saiu_em is null and public.cla_chat_aberto() $$;
 
 create or replace function public.cla_chat() returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
 declare me uuid := auth.uid(); v_cla uuid; v_desde timestamptz; hoje date := public.cla_hoje(); r jsonb;
@@ -77,9 +82,9 @@ begin
   return r;
 end $$;
 
--- the number on the balloon: messages of others that I have not opened yet
+-- the number on the balloon: messages of others that I have not opened yet. -1 = the chat is closed.
 create or replace function public.cla_chat_novas() returns integer language sql stable security definer set search_path to 'public' as $$
-  select count(*)::int from public.cla_estadia(auth.uid()) e join public.cla_mensagens g on g.cla_id = e.cla_id and g.criado_em >= e.desde
+  select case when public.cla_chat_aberto() then count(*)::int else -1 end from public.cla_estadia(auth.uid()) e join public.cla_mensagens g on g.cla_id = e.cla_id and g.criado_em >= e.desde
    where not g.escondida and g.user_id <> auth.uid()
      and g.id > coalesce((select v.ate from public.cla_chat_vistos v where v.cla_id = e.cla_id and v.user_id = auth.uid()), 0)
      and not exists (select 1 from public.community_bloqueios b where b.quem = auth.uid() and b.bloqueado = g.user_id) $$;
@@ -172,7 +177,7 @@ begin
 end $$;
 
 do $$ declare f text; begin
-  foreach f in array array['cla_estadia(uuid)', 'cla_chat_limpar()', 'cla_nome_ok(text,uuid)'] loop
+  foreach f in array array['cla_chat_aberto()', 'cla_estadia(uuid)', 'cla_chat_limpar()', 'cla_nome_ok(text,uuid)'] loop
     execute 'revoke all on function public.' || f || ' from public, anon, authenticated';
   end loop;
   foreach f in array array['cla_chat()', 'cla_chat_novas()', 'cla_chat_visto(bigint)', 'cla_chat_enviar(text)', 'cla_chat_denunciar(bigint,text)', 'cla_denunciar_nome(uuid,text)', 'cla_chat_bloquear(uuid,boolean)',
