@@ -24,7 +24,7 @@ import { BRAND_COLORS } from "@/shared/lib/theme-colors";
 import { ehAppDaLoja } from "@/shared/lib/platform";
 import { abrirLinkExterno } from "@/shared/lib/link-externo";
 import { DesfazerUltimaVenda } from "./desfazer-ultima-venda";
-import { VendasNoPix, testeVendaAprovadaLigado } from "@/features/venda-aprovada";
+import { AvisosVendaAprovada, testeVendaAprovadaLigado } from "@/features/venda-aprovada";
 
 /* Travas de lançamento — ver comentário no estado do componente. */
 const CONFIRMA_ACIMA = 300;   // acima disso: pergunta antes
@@ -744,7 +744,7 @@ export function DefconRunning({
         )}
 
         {vendaAprovadaTeste && userId && (
-          <VendasNoPix userId={userId} sessionSales={sessionSales || []} temBanco={pixBanco.temBanco} />
+          <AvisosVendaAprovada userId={userId} sessionSales={sessionSales || []} />
         )}
 
         {/* Quick sale buttons */}

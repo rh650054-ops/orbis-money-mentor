@@ -1,3 +1,3 @@
-// "Venda anotada" → "venda aprovada" with the plim-plim (Rick, 17/12/2026). TEST ONLY.
-export { VendasNoPix } from "./components/vendas-no-pix";
+// "Venda anotada" → "venda aprovada" with the "venda caiu" sound (Rick, 17/12/2026). TEST ONLY.
+export { AvisosVendaAprovada } from "./components/avisos-venda-aprovada";
 export { testeVendaAprovadaLigado } from "./lib/flag";

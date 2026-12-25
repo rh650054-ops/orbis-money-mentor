@@ -46,7 +46,7 @@ describe("feedback da venda e do fim do bloco", () => {
     expect(lista("SOM_FIM_DO_BLOCO")).toEqual(comOnda(SOM_FIM_DO_BLOCO));
   });
 
-  it("venda aprovada (teste): plim-plim diferente do som da venda, uma vez por venda", () => {
+  it("venda aprovada (teste): som de venda caída diferente do som da venda, uma vez por venda", () => {
     const a = audioFalso();
     expect(SOM_VENDA_APROVADA.map((x) => x.f)).not.toEqual(SOM_VENDA.map((x) => x.f));
     expect(vendaAprovada("v1")).toBe(true);
