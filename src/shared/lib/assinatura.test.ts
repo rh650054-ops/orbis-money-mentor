@@ -22,3 +22,22 @@ describe("one 'active' rule for the gate and the 'Já paguei' check", () => {
     expect(temAcessoPago(null, { status: "active", grace_until: null }, agora)).toBe(false);
   });
 });
+
+import { planoLiberado } from "./assinatura";
+describe("paywall: an expired subscription is not unlocked by a stale plan_status (25/12)", () => {
+  const vencida = { status: "expired", grace_until: "2026-10-01T00:00:00Z" };
+  it("manual 'active' left behind + expired subscription = blocked", () => {
+    expect(planoLiberado({ plan_status: "active", billing_exempt: false }, vencida, agora)).toBe(false);
+  });
+  it("billing-exempt partner keeps access even with an old subscription row", () => {
+    expect(planoLiberado({ plan_status: "active", billing_exempt: true }, vencida, agora)).toBe(true);
+  });
+  it("paying subscriber passes; past_due inside the 3-day grace passes", () => {
+    expect(planoLiberado({ plan_status: "active", billing_exempt: false }, { status: "active", grace_until: "2026-10-20T00:00:00Z" }, agora)).toBe(true);
+    expect(planoLiberado({ plan_status: "expired", billing_exempt: false }, { status: "past_due", grace_until: "2026-10-14T00:00:00Z" }, agora)).toBe(true);
+  });
+  it("manual activation with no subscription keeps working", () => {
+    expect(planoLiberado({ plan_status: "active", billing_exempt: false }, null, agora)).toBe(true);
+    expect(planoLiberado({ plan_status: "expired", billing_exempt: false }, null, agora)).toBe(false);
+  });
+});

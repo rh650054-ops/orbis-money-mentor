@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { avisar } from "@/shared/lib/avisar";
+import { planoLiberado } from "@/shared/lib/assinatura";
 import { getBrazilDate } from "@/shared/lib/date-utils";
 
 interface TrialStatus {
@@ -96,7 +97,15 @@ export function useTrialStatus(userId: string | undefined) {
       // ter sido setado se o trial_end ficou nulo). Considera o acesso REAL — conta demo,
       // plano ativo, ou teste ainda dentro da data. Qualquer outro caso = expirado.
       const isDemoAccess = !!(profile.is_demo && profile.billing_exempt);
-      const hasActivePlan = profile.plan_status === 'active';
+      // 25/12/2026: the subscription row decides (planoLiberado). plan_status alone let an
+      // expired subscriber with a forgotten manual "active" keep using the app for free.
+      const { data: sub, error: subErr } = await supabase
+        .from('subscriptions')
+        .select('status, grace_until')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (subErr) avisar.erro("useTrialStatus: assinatura", subErr);
+      const hasActivePlan = planoLiberado(profile, sub ?? null);
       const trialStillValid = effectiveTrialEnd ? Date.now() <= effectiveTrialEnd.getTime() : false;
       const isExpired = !isDemoAccess && !hasActivePlan && (profile.plan_status === 'expired' || !trialStillValid);
 
