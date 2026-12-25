@@ -13,6 +13,7 @@ import { useDefconOnboarding } from "@/hooks/useDefconOnboarding";
 import { useDefconPresence } from "@/hooks/useDefconPresence";
 import { useX1DefconAlert } from "@/app/so-web";
 import DefconTour, { TreinoConcluido } from "@/components/defcon/DefconTour";
+import { DicaPrimeiraVenda } from "@/features/comeco";
 import FirstTimeCard from "@/components/FirstTimeCard";
 import { DefconStartScreen } from "@/components/defcon/DefconStartScreen";
 import { DefconRunning } from "@/components/defcon/DefconRunning";
@@ -441,6 +442,7 @@ export default function DefconChallenge() {
         </div>
       )}
       {screen}
+      {primeiroDia && !treino && defcon.phase === "running" && defcon.totalSalesCount === 0 && <DicaPrimeiraVenda />}
       {treino && user && !treinoConcluido && !["finished", "abandoned"].includes(defcon.phase) && (
         <DefconTour
           phase={defcon.phase}

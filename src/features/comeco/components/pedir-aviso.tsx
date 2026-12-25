@@ -6,12 +6,12 @@ import { pedirAviso, type RespostaAviso } from "../lib/aviso";
 import type { Aviso } from "../lib/dias";
 import { Casca, Fantasma, Previa, Titulo } from "./casca";
 
-export function PedirAviso({ quando, aviso, onResposta }: { quando: string; aviso: Aviso; onResposta: (r: RespostaAviso) => void }) {
+export function PedirAviso({ quando, aviso, pedir: pedirNoCelular = pedirAviso, onResposta }: { quando: string; aviso: Aviso; pedir?: () => Promise<RespostaAviso>; onResposta: (r: RespostaAviso) => void }) {
   const [pedindo, setPedindo] = useState(false);
   const pedir = async () => {
     setPedindo(true);
-    try { onResposta(await pedirAviso()); }
-    catch (e) { avisar.silencioso("teste do começo: pedir aviso", e); onResposta("sem-suporte"); }
+    try { onResposta(await pedirNoCelular()); }
+    catch (e) { avisar.silencioso("começo: pedir aviso", e); onResposta("sem-suporte"); }
   };
   return (
     <Casca rodape={

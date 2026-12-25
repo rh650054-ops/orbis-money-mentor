@@ -17,9 +17,14 @@ interface Props {
   hora: number | null;
   onMarcar: (data: string, hora: number) => void;
   onAgora: () => void;
+  /** changing an already marked day: the end of the test stays where it was */
+  fimMarcado?: string;
+  salvando?: boolean;
+  onDepois?: () => void;
+  textoDepois?: string;
 }
 
-export function DiaEHora({ dias, cadastro, diaria, data: dataInicial, hora: horaInicial, onMarcar, onAgora }: Props) {
+export function DiaEHora({ dias, cadastro, diaria, data: dataInicial, hora: horaInicial, onMarcar, onAgora, fimMarcado, salvando = false, onDepois, textoDepois = "marcar depois" }: Props) {
   const [data, setData] = useState(dataInicial ?? dias[0]?.data ?? "");
   const [hora, setHora] = useState(horaInicial);
   const [todas, setTodas] = useState(false);
@@ -31,11 +36,12 @@ export function DiaEHora({ dias, cadastro, diaria, data: dataInicial, hora: hora
   return (
     <Casca rodape={
       <>
-        <button type="button" className="orbis-cta w-full disabled:opacity-40" disabled={hora == null || !dia}
+        <button type="button" className="orbis-cta w-full disabled:opacity-40" disabled={hora == null || !dia || salvando}
           onClick={() => { if (dia && hora != null) onMarcar(dia.data, hora); }}>
           {hora == null ? "ESCOLHE A HORA" : "MARCAR MEU DIA"}
         </button>
         <Fantasma claro onClick={onAgora}>Vou vender agora</Fantasma>
+        {onDepois && <Fantasma onClick={onDepois}>{textoDepois}</Fantasma>}
       </>
     }>
       <p className="text-[10.5px] font-extrabold uppercase tracking-[.18em] mb-2" style={{ color: "#7E7869" }}>Seu primeiro dia</p>
@@ -73,7 +79,8 @@ export function DiaEHora({ dias, cadastro, diaria, data: dataInicial, hora: hora
         </div>
         {dia && (
           <p className="mt-2 pt-2 text-[13.5px] leading-snug" style={{ color: "#D4CDBD", borderTop: "1px solid rgba(245,184,0,.2)" }}>
-            {sobram >= 3 ? <>Seus 3 dias grátis: de <b>{dia.curto}</b> até <b>{curto(fim)}</b>, às 23:59.</>
+            {fimMarcado ? <>Seu teste grátis continua até <b>{curto(fimMarcado)}</b>, às 23:59.</>
+              : sobram >= 3 ? <>Seus 3 dias grátis: de <b>{dia.curto}</b> até <b>{curto(fim)}</b>, às 23:59.</>
               : <>Marcando aqui, {sobram === 1 ? "sobra só 1 dia grátis" : `sobram só ${sobram} dias grátis`}. O teste acaba <b>{curto(fim)}</b>, 7 dias depois do cadastro.</>}
           </p>
         )}

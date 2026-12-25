@@ -25,25 +25,15 @@ import { avisar } from "@/shared/lib/avisar";
 import { ehAppDaLoja } from "@/shared/lib/platform";
 import { useCountUp, useReducedMotion } from "@/shared/motion";
 import { calcularPlano, salvarPlano, marcarPlanoRevelado, type PlanoDoCorre } from "@/shared/onboarding/plano";
+import { Rochas } from "@/shared/onboarding/rochas";
+import { PassosDoComeco, useComeco, type SaidaDoComeco } from "@/features/comeco";
 import { EditPlanningModal } from "@/components/EditPlanningModal";
 
-type Etapa = "ato1" | "ato2" | "ato3" | "fixar" | "meta";
+type Etapa = "ato1" | "ato2" | "ato3" | "comeco" | "fixar" | "meta";
 
 /* Sem centavos: "R$ 120.000" cabe na tela, "R$ 120.000,00" estoura (visto no ar). */
 const fmt0 = (n: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(Math.round(n));
-
-/* ---------- fundo de "rochas" (mesmo dos mocks aprovados) ---------- */
-export function Rochas() {
-  return (
-    <>
-      <div aria-hidden className="pointer-events-none absolute -top-16 -left-10 w-[260px] h-[180px] rounded-full blur-[2px]"
-        style={{ background: "radial-gradient(ellipse at 30% 20%, #1a1a1a, #000 70%)" }} />
-      <div aria-hidden className="pointer-events-none absolute -bottom-20 -right-14 w-[300px] h-[200px] rounded-full blur-[2px]"
-        style={{ background: "radial-gradient(ellipse at 70% 80%, #151515, #000 70%)" }} />
-    </>
-  );
-}
 
 /* ---------- logo da Vant em PRETO E BRANCO (decisão do Rick) ---------- */
 function LogoPB({ size = 64 }: { size?: number }) {
@@ -80,6 +70,8 @@ export default function OnboardingNovo() {
   const { user } = useAuth();
   const reduced = useReducedMotion();
   const [etapa, setEtapa] = useState<Etapa>("ato1");
+  // 25/12 (Rick): day 1 plans, day 2 sells. Without the server side (or switched off) nothing changes here.
+  const { data: comeco } = useComeco(user?.id);
   const [saindo, setSaindo] = useState(false); // fade entre etapas (200ms)
 
   // ---- estado do plano (Ato 2) — valores do mock como ponto de partida
@@ -119,7 +111,7 @@ export default function OnboardingNovo() {
      profiles.onboarding_step até onde cada conta chegou. Hoje as 621 contas
      estão todas em 0 — sem isso, não dá pra saber onde as pessoas desistem
      nem se o onboarding novo é melhor que o velho. 1 update por etapa. */
-  const ETAPA_NUM: Record<Etapa, number> = { ato1: 1, ato2: 2, ato3: 3, fixar: 4, meta: 5 };
+  const ETAPA_NUM: Record<Etapa, number> = { ato1: 1, ato2: 2, ato3: 3, comeco: 4, fixar: 4, meta: 5 };
   const gravarPasso = (n: number) => {
     if (!user?.id) return;
     supabase.from("profiles").update({ onboarding_step: n }).eq("user_id", user.id)
@@ -152,7 +144,7 @@ export default function OnboardingNovo() {
     irPara("ato3");
   };
 
-  const concluir = async () => {
+  const concluir = async (rota = "/defcon?treino=1&primeiro=1") => {
     if (user?.id) {
       try {
         const { error } = await supabase.from("profiles")
@@ -162,12 +154,30 @@ export default function OnboardingNovo() {
       } catch (e) { avisar.erro("OnboardingNovo: marcar onboarding concluído (o Layout revalida depois)", e); }
     }
     // Direto pro início do DEFCON: a ativação é o primeiro dia rodando, não o dashboard.
-    navigate("/defcon?treino=1&primeiro=1", { replace: true });
+    navigate(rota, { replace: true });
+  };
+  const sairDoComeco = (saida: SaidaDoComeco) => {
+    if (user?.id) marcarPlanoRevelado(user.id);
+    void concluir({ combinado: "/", pulou: "/", agora: "/defcon?primeiro=1", treino: "/defcon?treino=1&primeiro=1" }[saida]);
   };
 
   /* Pular = concluir sem cerimônia: nunca prendemos ninguém.
      (Se pulou antes do Ato 3, o plano não existe e o Foco pede a meta normal.) */
   const pular = () => { void concluir(); };
+
+  const telaFixar = (aoConcluir: () => void) => (
+    <Fixar
+      ehIOS={ehIOS}
+      temPromptNativo={temPromptNativo}
+      onInstalarNativo={async () => {
+        const ev = promptRef.current;
+        if (!ev) return;
+        try { await ev.prompt(); await ev.userChoice; } catch (e) { avisar.silencioso("OnboardingNovo: instalar PWA (usuário fechou)", e); }
+        promptRef.current = null; setTemPromptNativo(false);
+      }}
+      onConcluir={aoConcluir}
+    />
+  );
 
   const conteudo: Record<Etapa, JSX.Element> = {
     ato1: <Ato1 onAvancar={() => irPara("ato2")} />,
@@ -180,20 +190,11 @@ export default function OnboardingNovo() {
         onCalcular={calcular}
       />
     ),
-    ato3: <Ato3 plano={plano} onAvancar={() => irPara("fixar")} />,
-    fixar: (
-      <Fixar
-        ehIOS={ehIOS}
-        temPromptNativo={temPromptNativo}
-        onInstalarNativo={async () => {
-          const ev = promptRef.current;
-          if (!ev) return;
-          try { await ev.prompt(); await ev.userChoice; } catch (e) { avisar.silencioso("OnboardingNovo: instalar PWA (usuário fechou)", e); }
-          promptRef.current = null; setTemPromptNativo(false);
-        }}
-        onConcluir={() => irPara("meta")}
-      />
-    ),
+    ato3: <Ato3 plano={plano} onAvancar={() => irPara(comeco?.pode_marcar || comeco?.combinado ? "comeco" : "fixar")} />,
+    comeco: comeco && user?.id ? (
+      <PassosDoComeco userId={user.id} estado={comeco} plano={plano} fixar={jaInstalado ? null : telaFixar} onFim={sairDoComeco} />
+    ) : <></>,
+    fixar: telaFixar(() => irPara("meta")),
     meta: (
       <UltimoPasso
         userId={user?.id}

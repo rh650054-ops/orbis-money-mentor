@@ -22,14 +22,16 @@ const distancia = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:0
 const semanaDe = (dia: string) => SEMANA[new Date(`${dia}T12:00:00Z`).getUTCDay()] ?? "";
 export const curto = (dia: string) => `${semanaDe(dia).slice(0, 3)} ${Number(dia.slice(8))}`;
 
-/** From tomorrow to the sign-up limit. */
-export function diasPraVender(hoje: string, cadastro: string = hoje): DiaDeVenda[] {
-  const total = Math.max(0, distancia(hoje, somarDias(cadastro, LIMITE_DO_CADASTRO)));
-  return Array.from({ length: total }, (_, i) => {
-    const data = somarDias(hoje, i + 1);
-    return { data, curto: curto(data), semana: semanaDe(data), quando: i === 0 ? "amanhã" : i === 1 ? "depois" : `em ${i + 1} dias` };
-  });
+export function diaDeVenda(hoje: string, data: string): DiaDeVenda {
+  const n = distancia(hoje, data);
+  return { data, curto: curto(data), semana: semanaDe(data), quando: n === 0 ? "hoje" : n === 1 ? "amanhã" : n === 2 ? "depois" : `em ${n} dias` };
 }
+/** From tomorrow to a given last day. */
+export const diasAte = (hoje: string, ultimo: string): DiaDeVenda[] =>
+  Array.from({ length: Math.max(0, distancia(hoje, ultimo)) }, (_, i) => diaDeVenda(hoje, somarDias(hoje, i + 1)));
+
+/** From tomorrow to the sign-up limit. */
+export const diasPraVender = (hoje: string, cadastro: string = hoje): DiaDeVenda[] => diasAte(hoje, somarDias(cadastro, LIMITE_DO_CADASTRO));
 
 /** Last free day (until 23:59 in Brasília). */
 export function fimDoTeste(cadastro: string, marcado: string): string {

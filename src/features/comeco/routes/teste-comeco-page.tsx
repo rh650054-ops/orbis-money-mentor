@@ -2,9 +2,10 @@
    Reachable only on preview links. No account, no database: everything stays on the phone. */
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
-import { Ato1, Ato2, Ato3, Fixar, Rochas } from "@/pages/onboarding/OnboardingNovo";
+import { Ato1, Ato2, Ato3, Fixar } from "@/pages/onboarding/OnboardingNovo";
 import { getBrazilDate } from "@/shared/lib/date-utils";
 import { calcularPlano } from "@/shared/onboarding/plano";
+import { Rochas } from "@/shared/onboarding/rochas";
 import { Combinado } from "../components/combinado";
 import { DiaEHora } from "../components/dia-e-hora";
 import { FocoTeste } from "../components/foco-teste";

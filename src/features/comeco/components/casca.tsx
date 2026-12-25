@@ -1,6 +1,6 @@
 /* Same black screen, title and button position as the current onboarding acts. */
 import type { ReactNode } from "react";
-import { Rochas } from "@/pages/onboarding/OnboardingNovo";
+import { Rochas } from "@/shared/onboarding/rochas";
 
 export function Casca({ children, rodape }: { children: ReactNode; rodape?: ReactNode }) {
   return (

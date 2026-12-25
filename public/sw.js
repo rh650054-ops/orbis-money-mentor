@@ -237,12 +237,15 @@ self.addEventListener("message", (event) => {
   }
 });
 
-// TESTE do começo (25/12): aviso que chega com o app FECHADO. O push vem vazio; o texto
-// está guardado neste aparelho. Só o link de teste se inscreve, então ninguém mais recebe.
+// Aviso do dia marcado (25/12): chega com o app FECHADO. O push vem vazio; o texto está
+// guardado neste aparelho. Só recebe quem marcou o dia e aceitou o aviso (ou o link de teste).
 self.addEventListener("push", (event) => {
   event.waitUntil((async () => {
-    const guardado = await caches.match("/__teste-aviso.json");
-    const aviso = guardado ? await guardado.json() : { titulo: "VANT", corpo: "Hoje é o dia que você marcou.", url: "/teste-comeco?passo=foco" };
+    const doApp = await caches.match("/__vant-comeco.json");
+    const doTeste = doApp ? null : await caches.match("/__teste-aviso.json");
+    const t = doApp ? await doApp.json() : null;
+    const aviso = t ? (Date.now() >= t.lembreteDesde ? t.lembrete : t.primeiro)
+      : doTeste ? await doTeste.json() : { titulo: "VANT", corpo: "Hoje é o dia que você marcou.", url: "/" };
     await closeTag("vant-comeco");
     await self.registration.showNotification(aviso.titulo, {
       body: aviso.corpo, icon: ICON, badge: ICON, tag: "vant-comeco", renotify: true,
