@@ -12,10 +12,25 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window?.rootViewController = MainViewController()
         window?.makeKeyAndVisible()
 
+        // Pix da confiança (test build, 25/12): the app was closed and a tap on the Quick opened it
+        if connectionOptions.urlContexts.contains(where: { QuickConfianca.ehDela($0.url) }) { ConfiancaTela.abrir(em: windowScene) }
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("-confianca") { ConfiancaTela.abrir(em: windowScene) }   // CI's picture
+        // CI: the app opens its own address, the same delivery a tap on the Quick makes with the app open
+        if ProcessInfo.processInfo.arguments.contains("-endereco") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { UIApplication.shared.open(QuickConfianca.endereco) }
+        }
+        #endif
+
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        // Pix da confiança: the keypad is native; the web app is not told about this address
+        if URLContexts.contains(where: { QuickConfianca.ehDela($0.url) }) {
+            if let cena = scene as? UIWindowScene { ConfiancaTela.abrir(em: cena) }
+            return
+        }
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
     }
 

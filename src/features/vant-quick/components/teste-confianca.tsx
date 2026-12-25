@@ -9,7 +9,7 @@ import { formatarZap, resumoTeste, segundos } from "../lib/confianca";
 const CHAVE = ["vant-quick", "confianca"] as const;
 const quando = (ms: number) => new Date(ms).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
-/** Minha Conta (iPhone, test build 25/12/2026): the contacts typed on the widget and how fast it went. */
+/** Minha Conta (iPhone, test build 25/12/2026): the contacts written down and how fast it went. */
 export function TesteConfianca() {
   const qc = useQueryClient();
   // native state, on this iPhone only: re-read while the card is on screen
@@ -22,14 +22,13 @@ export function TesteConfianca() {
       <p className="text-[13px] font-black" style={{ color: COR.ouro }}>Teste do Pix da confiança</p>
       {r.anotados === 0 ? (
         <p className="text-[12.5px] leading-snug" style={{ color: COR.suave }}>
-          Segure o dedo no Quick da tela de início e puxe o canto até o tamanho maior. Digite o zap no teclado e dê OK. Ele aparece aqui.
+          Toque em Pix da confiança no Quick da tela bloqueada ou no tamanho maior da tela de início. Digite o zap e dê OK. Ele aparece aqui.
         </p>
       ) : (
         <>
           <p role="status" className="text-[12.5px] leading-snug" style={{ color: COR.suave }}>
             {r.anotados} {r.anotados === 1 ? "anotado" : "anotados"}
-            {r.media !== null && ` · média de ${segundos(r.media)} · ${r.ateSeis} de ${r.medidos} em até 6 s`}
-            {` · a VANT abriu no meio ${r.escapes} ${r.escapes === 1 ? "vez" : "vezes"}`}
+            {r.media !== null && ` · média de ${segundos(r.media)} · ${r.ateSeis} de ${r.anotados} em até 6 s`}
           </p>
           <ul className="flex flex-col gap-1.5">
             {data.itens.slice(0, 30).map((c) => (
@@ -37,7 +36,7 @@ export function TesteConfianca() {
                 <div className="flex-1 min-w-0">
                   <p className="text-[14px] font-bold tabular-nums" style={{ color: COR.texto }}>{formatarZap(c.numero)}</p>
                   <p className="text-[11px] truncate" style={{ color: COR.apagado }}>
-                    {[quando(c.quando), c.valor !== undefined && formatCurrency(c.valor), c.duracaoMs !== undefined ? segundos(c.duracaoMs) : "terminado no app"].filter(Boolean).join(" · ")}
+                    {[quando(c.quando), c.valor !== undefined && formatCurrency(c.valor), c.duracaoMs !== undefined && segundos(c.duracaoMs), c.chamou && "chamado na hora"].filter(Boolean).join(" · ")}
                   </p>
                 </div>
                 <button type="button" aria-label={`Abrir WhatsApp de ${formatarZap(c.numero)}`} onClick={() => void abrirLinkExterno(`https://wa.me/55${c.numero}`)}

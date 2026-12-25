@@ -389,54 +389,43 @@ QuickArmazem.limpar()
 checar("19b sign-out wipes the account's data but keeps the phone owner's choice (sound off)",
        QuickArmazem.conta == nil && QuickArmazem.preferencias == .init(som: false, vibracao: true))
 
-// 18. Pix da confiança (test build, 25/12): the widget's keypad
-func digitar(_ t: inout QuickTeclado, _ s: String, _ de: Double, passo: Double = 400) -> Double {
-    var a = de
-    for c in s { _ = t.tocar(String(c), agora: a); a += passo }
-    return a
-}
-var k = QuickTeclado(), fimK = digitar(&k, "00001234", 1_000_000)
-checar("18a eight digits after (11) 9, drawn as typed", k.fixo + k.escrito == "(11) 9 0000 1234" && k.faltam == 0)
-_ = k.tocar("7", agora: fimK)
-checar("18b a ninth digit is ignored", k.digitos == "00001234")
-checar("18c OK writes the whole number down and measures first digit → OK",
-       k.tocar("ok", agora: fimK) == .anotar(numero: "11900001234", duracaoMs: 3_200) && k.digitos.isEmpty && k.aviso == "Anotado, final 1234")
-checar("18d a second OK right after is the same OK", k.tocar("ok", agora: fimK + 300) == .nada && k.avisoOk)
-k = QuickTeclado(); fimK = digitar(&k, "000012", 2_000_000)
-checar("18e OK too soon writes nothing, says what is missing and keeps the digits",
-       k.tocar("ok", agora: fimK) == .nada && k.aviso == "Faltam 2 números" && k.digitos == "000012")
-_ = k.tocar("apagar", agora: fimK + 100)
-checar("18f erase takes one digit", k.digitos == "00001")
-_ = k.tocar("3", agora: fimK + 100 + QuickTeclado.abandono + 1)
-checar("18g a number left alone is forgotten: the next customer starts clean", k.digitos == "3")
-k = QuickTeclado(); _ = k.tocar("ddd", agora: 3_000_000); fimK = digitar(&k, "51900001234", 3_000_100)
-checar("18h another area code: all 11 digits typed", k.fixo + k.escrito == "(51) 90000 1234" && k.tocar("ok", agora: fimK) == .anotar(numero: "51900001234", duracaoMs: 4_400))
-k = QuickTeclado(); _ = k.tocar("ddd", agora: 4_000_000); fimK = digitar(&k, "20900001234", 4_000_100)
-checar("18i an area code that does not exist is not written down", k.tocar("ok", agora: fimK) == .nada && k.aviso == "Confira o número")
-k = QuickTeclado(); fimK = digitar(&k, "0000", 5_000_000)
-checar("18j the app opened in the middle of the typing is noticed; an old draft is not", k.interrompido(fimK) && !k.interrompido(fimK + 20_000) && !QuickTeclado().interrompido(fimK))
-checar("18k the notice and the draft leave the widget by themselves",
-       k.visto(fimK + QuickTeclado.abandono).digitos.isEmpty && k.visto(fimK).digitos == "0000")
+// 18. Pix da confiança (test build, 25/12): the app's keypad
+func digitado(_ s: String) -> QuickTeclado { var t = QuickTeclado(); s.forEach { t.digitar($0) }; return t }
+checar("18a the field starts empty and an empty number is not written down", QuickTeclado().digitos.isEmpty && QuickTeclado().completo == nil)
+checar("18b 9 digits: the area code is filled in", digitado("900001234").completo == "11900001234")
+checar("18c 8 digits: the 9 and the area code are filled in", digitado("83001234").completo == "11983001234")
+checar("18d 8 digits starting with 9 may be a number with a digit missing: never guessed", digitado("90000123").completo == nil)
+checar("18e all 11 digits, any area code that exists", digitado("51900001234").completo == "51900001234" && digitado("20900001234").completo == nil)
+checar("18f 1 to 7 digits, 10 digits, a landline: not a mobile", digitado("9000012").completo == nil && digitado("1190000123").completo == nil && digitado("11300001234").completo == nil)
+checar("18g a twelfth digit is ignored", digitado("119000012345").digitos == "11900001234")
+var ap = digitado("9000"); ap.apagar(); ap.apagar(); ap.limpar(); ap.apagar()
+checar("18h erase one, clear all, erase on an empty field", ap.digitos.isEmpty)
+checar("18i spaced to be read back", digitado("900001234").escrito == "90000 1234" && digitado("83001234").escrito == "8300 1234"
+       && digitado("11900001234").escrito == "(11) 90000 1234" && digitado("90").escrito == "90" && QuickTeclado.bonito("11900001234") == "(11) 90000 1234")
+checar("18j the Quick's address is recognised, others are not", QuickConfianca.ehDela(QuickConfianca.endereco) && !QuickConfianca.ehDela(URL(string: "vant://outra")!)
+       && !QuickConfianca.ehDela(URL(string: "https://confianca")!))
 
 // 19. the contacts on the phone
 QuickArmazem.conta = "A"
 QuickArmazem.ultimaVenda = .init(conta: "A", valor: 15, quando: 6_000_000)
-var tk = 6_001_000.0
-for c in "00001234" { QuickConfianca.tocar(String(c), agora: tk); tk += 300 }
-QuickConfianca.tocar("ok", agora: tk)
-checar("19a the contact is kept with the sale just made", QuickArmazem.contatos.map(\.numero) == ["11900001234"] && QuickArmazem.contatos.first?.valor == 15)
+QuickConfianca.anotar("11900001234", conta: "A", duracaoMs: 3_000, agora: 6_010_000)
+QuickConfianca.anotar("11900001234", conta: "A", duracaoMs: 3_100, agora: 6_010_500)
+checar("19a kept once, with the sale just made", QuickArmazem.contatos.map(\.numero) == ["11900001234"] && QuickArmazem.contatos.first?.valor == 15)
 checar("19b a sale of long ago, or of another account, is not tied to it",
        QuickConfianca.valorDaVenda(QuickArmazem.ultimaVenda, conta: "A", agora: 6_000_000 + QuickConfianca.vendaVale) == nil
        && QuickConfianca.valorDaVenda(QuickArmazem.ultimaVenda, conta: "B", agora: 6_001_000) == nil)
-let lote = DispatchGroup()
-QuickArmazem.mudarTeclado { $0 = QuickTeclado() }
-for _ in 0..<8 { lote.enter(); DispatchQueue.global().async { QuickConfianca.tocar("5", agora: 7_000_000); lote.leave() } }
-lote.wait()
-checar("19c eight taps at the same time: none is lost", QuickArmazem.teclado.digitos == "55555555")
+QuickConfianca.anotar("123", conta: "A", duracaoMs: nil, agora: 6_020_000)
+checar("19c an invalid number is never kept", QuickArmazem.contatos.count == 1)
+let zaps = QuickConfianca.zap("11900001234", valor: 15).map(\.absoluteString)
+checar("19f WhatsApp opens on the customer's number with the text ready, the app first",
+       zaps.count == 2 && zaps[0].hasPrefix("whatsapp://send?phone=5511900001234&text=Oi!") && zaps[1].hasPrefix("https://wa.me/5511900001234?text=Oi!")
+       && zaps[0].contains("15,00") && !QuickConfianca.mensagem(valor: nil).contains("R$") && QuickConfianca.zap("123", valor: nil).isEmpty)
+QuickConfianca.anotar("11900005678", conta: "A", duracaoMs: 3_000, chamou: true, agora: 6_030_000)
+checar("19g who was called right away is marked", QuickArmazem.contatos.map(\.chamou) == [true, nil])
 QuickArmazem.conta = "B"
 checar("19d another account never sees them", QuickArmazem.contatos.isEmpty)
 QuickArmazem.conta = "A"; QuickArmazem.limpar(); QuickArmazem.conta = "A"
-checar("19e sign-out wipes them", QuickArmazem.contatos.isEmpty && QuickArmazem.teclado == QuickTeclado() && QuickArmazem.ultimaVenda == nil)
+checar("19e sign-out wipes them", QuickArmazem.contatos.isEmpty && QuickArmazem.ultimaVenda == nil)
 
 if let pasta = QuickArmazem.pastaDeTeste { try? FileManager.default.removeItem(at: pasta) }
 

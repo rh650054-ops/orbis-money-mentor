@@ -28,9 +28,9 @@ enum QuickArmazem {
         static let pendentes = "pendentes", ultima = "ultima", leitura = "leitura"
         static let servidor = "servidor", interativo = "interativo", painelServidor = "painel-servidor", duvida = "duvida"
         static let mes = "mes", blocoDoApp = "bloco-do-app"
-        /// Pix da confiança (test build, 25/12): the keypad, the contacts, the last confirmed sale
-        static let teclado = "teclado", contatos = "contatos", ultimaVenda = "ultima-venda", escapes = "escapes"
-        static let todas = [conta, painel, config, pendentes, ultima, leitura, servidor, interativo, painelServidor, duvida, mes, blocoDoApp, teclado, contatos, ultimaVenda, escapes]
+        /// Pix da confiança (test build, 25/12): the contacts, the last sale of a Quick tap
+        static let contatos = "contatos", ultimaVenda = "ultima-venda"
+        static let todas = [conta, painel, config, pendentes, ultima, leitura, servidor, interativo, painelServidor, duvida, mes, blocoDoApp, contatos, ultimaVenda]
         /// not in `todas`: the phone owner's taste, not account data (sign-out keeps it)
         static let preferencias = "preferencias"
     }
@@ -245,20 +245,13 @@ enum QuickArmazem {
     struct UltimaVenda: Codable, Equatable { let conta: String; let valor: Double; let quando: Double }
     static var ultimaVenda: UltimaVenda? { get { ler(UltimaVenda.self, Chave.ultimaVenda) } set { gravar(newValue, Chave.ultimaVenda) } }
 
-    static var teclado: QuickTeclado { ler(QuickTeclado.self, Chave.teclado) ?? QuickTeclado() }
-    static func mudarTeclado(_ f: (inout QuickTeclado) -> Void) { alterar(Chave.teclado, QuickTeclado(), f) }
-
     /// Newest first. Contacts older than 30 days are dropped, 200 at most.
     static var contatos: [QuickContato] { (ler([QuickContato].self, Chave.contatos) ?? []).filter { $0.conta == conta } }
     static func adicionarContato(_ c: QuickContato) {
         let limite = c.quando - 30 * 86_400_000
         alterar(Chave.contatos, [QuickContato]()) { l in l = Array(([c] + l.filter { $0.quando > limite && $0.conta == c.conta }).prefix(200)) }
     }
-    static func apagarContatos() { gravar(Optional<Texto>.none, Chave.contatos); gravar(Optional<Texto>.none, Chave.escapes) }
-
-    /// How many times the VANT came to the front in the middle of the typing (the test counts it).
-    static var escapes: Int { ler([Int].self, Chave.escapes)?.first ?? 0 }
-    static func contarEscape() { alterar(Chave.escapes, [0]) { $0 = [($0.first ?? 0) + 1] } }
+    static func apagarContatos() { gravar(Optional<Texto>.none, Chave.contatos) }
 
     /// A new tap. Each tap has its own id (two real sales in a row are two taps). Taps older than
     /// a day are dropped and the queue is capped, so a forgotten widget never piles up actions.

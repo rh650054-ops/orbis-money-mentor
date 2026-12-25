@@ -34,6 +34,7 @@
 		A7C0DE00000000000000001A /* DefconAtividade.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE00000000000000000A /* DefconAtividade.swift */; };
 		A7C0DE00000000000000001B /* Estilo.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE00000000000000000B /* Estilo.swift */; };
 		A7C0DE00000000000000001C /* VantQuick.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A7C0DE00000000000000000E /* VantQuick.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A7C0DE000000000000000205 /* ConfiancaTela.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000204 /* ConfiancaTela.swift */; };
 		A7C0DE000000000000000202 /* QuickContato.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000201 /* QuickContato.swift */; };
 		A7C0DE000000000000000203 /* QuickContato.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000201 /* QuickContato.swift */; };
 		A7C0DE000000000000000102 /* QuickKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000101 /* QuickKeychain.swift */; };
@@ -75,6 +76,7 @@
 		A7C0DE000000000000000003 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		A7C0DE000000000000000004 /* QuickArmazem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickArmazem.swift; sourceTree = "<group>"; };
 		A7C0DE000000000000000005 /* QuickAtributos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickAtributos.swift; sourceTree = "<group>"; };
+		A7C0DE000000000000000204 /* ConfiancaTela.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfiancaTela.swift; sourceTree = "<group>"; };
 		A7C0DE000000000000000201 /* QuickContato.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickContato.swift; sourceTree = "<group>"; };
 		A7C0DE000000000000000006 /* QuickIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickIntents.swift; sourceTree = "<group>"; };
 		A7C0DE000000000000000007 /* VantQuickBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VantQuickBundle.swift; sourceTree = "<group>"; };
@@ -180,6 +182,7 @@
 				A7C0DE000000000000000003 /* App.entitlements */,
 				A7C0DE000000000000000002 /* MainViewController.swift */,
 				A7C0DE000000000000000001 /* VantQuickPlugin.swift */,
+				A7C0DE000000000000000204 /* ConfiancaTela.swift */,
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				4A1C0DE02E9A000100A1B2C3 /* PrivacyInfo.xcprivacy */,
@@ -480,6 +483,7 @@
 				A7C0DE000000000000000105 /* QuickServidor.swift in Sources */,
 				A7C0DE000000000000000102 /* QuickKeychain.swift in Sources */,
 				A7C0DE000000000000000202 /* QuickContato.swift in Sources */,
+				A7C0DE000000000000000205 /* ConfiancaTela.swift in Sources */,
 				A7C0DE000000000000000010 /* MainViewController.swift in Sources */,
 				A7C0DE00000000000000000F /* VantQuickPlugin.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
