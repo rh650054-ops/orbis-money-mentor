@@ -12,6 +12,7 @@ import { GerirCla } from "../components/gerir-cla";
 import { MembrosCard } from "../components/membros-card";
 import { MesCard } from "../components/mes-card";
 import { MolduraCard } from "../components/moldura-card";
+import { PactoCard } from "../components/pacto-card";
 import { Carregando, Cartao, Falhou, OURO, SUAVE, Tela } from "../components/pecas";
 import { SemanaCard } from "../components/semana-card";
 import { BRASAO_INICIAL } from "../lib/brasao";
@@ -68,20 +69,15 @@ export default function ClaPage() {
   const p = painel.data;
   const eu = p.membros.find((m) => m.eu);
   const minhasFaltas = eu ? faltasDe(eu, p) : 0;
-  const semVoto = p.membros.filter((m) => !m.votou).length;
   return (
     <Tela titulo="Meu clã" voltar="/" direita={<button type="button" onClick={() => setGerir(true)} className="h-11 px-2 text-[13px] font-extrabold" style={{ color: OURO }}>Gerir</button>}
       rodape={<button type="button" className="x1-btn vermelho" onClick={() => navigate("/daily-goals")}><Flame className="w-5 h-5" />VENDER E SOMAR PRO CLÃ</button>}>
       <SemanaCard painel={p} />
-      {p.membros.length < 2 ? (
+      {p.membros.length < 2 && (
         <Cartao tom="coral"><p className="text-[15px] font-extrabold">Falta 1 pessoa pro clã valer</p><p className="text-[13px] mt-1 mb-3" style={{ color: SUAVE }}>Com 2, vocês entram no ranking do mês.</p>
           <button type="button" className="x1-btn ouro" onClick={() => navigate("/cla/chamar")}><UserPlus className="w-5 h-5" />CHAMAR MEU TIME</button></Cartao>
-      ) : (
-        <button type="button" onClick={() => navigate("/cla/pacto")} className="rounded-[20px] border p-3.5 text-left flex items-center gap-3 active:scale-[.98] transition-transform" style={{ borderColor: semVoto ? "rgba(245,184,0,.45)" : "#22201a", background: "#0e0e10" }}>
-          <CalendarCheck className="w-6 h-6 shrink-0" style={{ color: OURO }} />
-          <span className="flex-1"><b className="block text-[15px] font-extrabold">Pacto da semana</b><span className="block text-[13px]" style={{ color: SUAVE }}>{eu && !eu.votou ? "Você ainda não escolheu seus dias" : semVoto ? `${semVoto === 1 ? "Falta 1 pessoa" : `Faltam ${semVoto} pessoas`} escolher` : "Todo mundo já escolheu"}</span></span>
-        </button>
       )}
+      <PactoCard painel={p} />
       {minhasFaltas > 0 && eu && aindaRepoe(eu, p) && (
         <Cartao tom="coral"><p className="text-[15px] font-extrabold">Ainda dá pra repor</p><p className="text-[13px] mt-1" style={{ color: SUAVE }}>{minhasFaltas === 1 ? "Um dia do pacto ficou sem venda." : `${minhasFaltas} dias do pacto ficaram sem venda.`} Saia num dia de folga até sexta e o pacto fica cumprido.</p></Cartao>
       )}

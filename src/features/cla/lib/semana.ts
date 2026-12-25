@@ -19,21 +19,28 @@ export const semanaTexto = (seg: string) => {
   return `${f(seg)} a ${f(somaDias(seg, 4))}`;
 };
 
-export type Bola = { rotulo: string; tipo: "feito" | "faltou" | "hoje" | "folga" | "futuro"; texto?: string };
+export type Bola = { rotulo: string; tipo: "feito" | "faltou" | "hoje" | "folga" | "futuro" | "vazio" | "meu" | "sabado"; texto?: string };
 
-/** One circle per weekday. A missed day shows how many went out, never a name. */
+/** One circle per weekday, plus Saturday (outside the pact, still counts for the month). A missed day shows
+ *  how many went out, never a name. "Folga" only exists in a week that has a pact: before that, a past day is empty. */
 export function bolasDaSemana(p: Painel): Bola[] {
-  return p.dias.map((d, i) => {
+  const temPacto = p.dias.some((d) => d.no_pacto), meus = p.membros.find((m) => m.eu)?.votou ?? [];
+  const sab = somaDias(p.semana, 5), foram = p.membros.filter((m) => m.vendeu.includes(sab)).length;
+  const semana = p.dias.map((d, i): Bola => {
     const rotulo = DIAS[i] ?? "";
     const ali = p.membros.filter((m) => m.entrou_em <= d.dia);
     const saiu = ali.filter((m) => m.vendeu.includes(d.dia)).length;
     const texto = `${saiu}/${ali.length}`;
     if (d.dia === p.hoje && (d.no_pacto || saiu > 0)) return { rotulo, tipo: "hoje", texto };
-    if (!d.no_pacto) return { rotulo, tipo: d.dia < p.hoje || p.dias.some((x) => x.no_pacto) ? "folga" : "futuro" };
+    if (!d.no_pacto) return { rotulo, tipo: d.dia >= p.hoje && meus.includes(i + 1) ? "meu" : temPacto ? "folga" : d.dia < p.hoje ? "vazio" : "futuro" };
     if (d.dia > p.hoje) return { rotulo, tipo: "futuro" };
     return saiu >= ali.length ? { rotulo, tipo: "feito" } : { rotulo, tipo: "faltou", texto };
   });
+  return [...semana, { rotulo: "Sáb", tipo: "sabado", texto: foram ? `${foram}/${p.membros.length}` : undefined }];
 }
+
+/** "Seg · Qua · Sex" */
+export const diasTexto = (dias: number[]) => [...dias].sort().map((n) => DIAS[n - 1]).join(" · ");
 
 /** How many pact days this person still owes (an extra weekday makes up for a missed one). */
 export function faltasDe(m: Membro, p: Painel): number {

@@ -1,6 +1,7 @@
 /* Top of the clan page: crest, how much the clan sold this week, and the pact day by day. */
-import { Check, Crown, Moon } from "lucide-react";
-import { bolasDaSemana, type Bola } from "../lib/semana";
+import { Check, ChevronRight, Crown, Minus, Moon, Plus } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { bolasDaSemana, segundaDe, semanaDoPacto, type Bola } from "../lib/semana";
 import type { Painel } from "../types";
 import { Brasao } from "./brasao";
 import { Cartao, Etiqueta, OURO, reais, Rotulo, SUAVE } from "./pecas";
@@ -11,11 +12,17 @@ const ESTILO: Record<Bola["tipo"], React.CSSProperties> = {
   hoje: { border: `2px solid ${OURO}`, color: OURO },
   folga: { border: "1.6px solid #3a3833", color: "#8f887c" },
   futuro: { border: "1.6px solid #3a3833" },
+  vazio: { border: "1.6px dashed #2f2d29", color: "#5a564e" },
+  meu: { border: `1.8px dashed ${OURO}`, color: OURO },
+  sabado: { border: "1.6px solid #3a3833", color: "#8f887c" },
 };
-const FALA: Record<Bola["tipo"], string> = { feito: "todos saíram", faltou: "faltou gente", hoje: "hoje", folga: "folga", futuro: "combinado" };
+const FALA: Record<Bola["tipo"], string> = { feito: "todos saíram", faltou: "faltou gente", hoje: "hoje", folga: "folga", futuro: "ainda vem", vazio: "sem pacto", meu: "você escolheu", sabado: "soma no mês, fora do pacto" };
+const ICONE: Partial<Record<Bola["tipo"], typeof Check>> = { feito: Check, folga: Moon, vazio: Minus, meu: Check };
 
 export function SemanaCard({ painel }: { painel: Painel }) {
   const { cla, membros } = painel;
+  const navigate = useNavigate();
+  const proxima = semanaDoPacto(painel.hoje) !== segundaDe(painel.hoje);
   const capitao = membros.find((m) => m.capitao);
   return (
     <Cartao tom="ouro" style={{ padding: 16 }}>
@@ -31,15 +38,19 @@ export function SemanaCard({ painel }: { painel: Painel }) {
       </div>
       <Rotulo className="mt-4">O clã faturou esta semana</Rotulo>
       <p key={painel.total} className="x1-pop text-[32px] leading-tight font-black tabular-nums tracking-tight" style={{ color: OURO }}>{reais(painel.total)}</p>
-      <ul className="flex justify-between mt-3">
-        {bolasDaSemana(painel).map((b) => (
-          <li key={b.rotulo} className="text-center text-[11.5px] font-bold" style={{ color: SUAVE }} aria-label={`${b.rotulo}: ${FALA[b.tipo]}${b.texto ? `, ${b.texto}` : ""}`}>
-            <span className="w-[42px] h-[42px] rounded-full grid place-items-center mb-1 text-[12px] font-black" style={ESTILO[b.tipo]}>
-              {b.tipo === "feito" ? <Check className="w-[18px] h-[18px]" strokeWidth={3.2} /> : b.tipo === "folga" ? <Moon className="w-[15px] h-[15px]" /> : b.texto}
-            </span>{b.rotulo}
-          </li>
-        ))}
-      </ul>
+      <button type="button" onClick={() => navigate("/cla/pacto")} className="block w-full text-left active:scale-[.98] transition-transform">
+        <span className="flex justify-between mt-3">
+          {bolasDaSemana(painel).map((b) => {
+            const Icone = b.texto ? undefined : b.tipo === "sabado" ? Plus : ICONE[b.tipo];
+            return (
+              <span key={b.rotulo} className="text-center text-[11.5px] font-bold" style={{ color: SUAVE }} role="img" aria-label={`${b.rotulo}: ${FALA[b.tipo]}${b.texto ? `, ${b.texto}` : ""}`}>
+                <span className="w-[42px] h-[42px] rounded-full grid place-items-center mb-1 text-[12px] font-black" style={ESTILO[b.tipo]}>{Icone ? <Icone className="w-4 h-4" strokeWidth={2.8} /> : b.texto}</span>{b.rotulo}
+              </span>
+            );
+          })}
+        </span>
+        <span className="flex items-center justify-between min-h-11 mt-2 pt-1 border-t text-[13.5px] font-extrabold" style={{ borderColor: "rgba(245,184,0,.18)", color: OURO }}>{proxima ? "Escolher os dias da semana que vem" : "Escolher meus dias"}<ChevronRight className="w-[18px] h-[18px]" /></span>
+      </button>
     </Cartao>
   );
 }

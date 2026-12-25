@@ -40,8 +40,10 @@ create or replace function public.objetivo_lucro_meta_dia(p_user uuid, p_dia dat
 begin;
 select t.vendedor('Meta H') as a \gset
 select t.vendedor('Outro H') as b \gset
--- Rick's case: R$ 10.000 a month, Mon–Sat, 8 h; no sales yet → pace = base goal 750, ceiling 980
-update public.profiles set monthly_goal = 10000, base_daily_goal = 750, goal_hours = 8, meta_adaptativa = false,
+-- Rick's case: up to R$ 10.000 a month, 8 h; no sales yet → pace = base goal 750, ceiling 980.
+-- In the last days of the month 10.000 alone asks more than the ceiling a day, so the goal follows the days left.
+select least(10000, 700 * (extract(day from date_trunc('month', t.dia(0)::timestamp) + interval '1 month - 1 day') - extract(day from t.dia(0)) + 1))::int as mensal \gset
+update public.profiles set monthly_goal = :mensal, base_daily_goal = 750, goal_hours = 8, meta_adaptativa = false,
   working_days = '{monday,tuesday,wednesday,thursday,friday,saturday,sunday}' where user_id in (:'a', :'b');
 insert into pg_temp.missao values (null, null);
 select (public.vant_meta_calcular(:'a', t.dia(0))).meta as plano \gset
@@ -68,7 +70,7 @@ select t.igual('H6c ... in 4 blocks (Quick and widgets read this plan)', (select
 select t.igual('H6d ... of R$ 150 an hour', (select max(target_amount) from public.hourly_goal_blocks where plan_id = :'plano_id'), 150::numeric);
 select t.verdade('H7 origin = personalizada, with its 4 hours', ((select origem || ':' || horas from public.metas_dia where user_id = :'a' and dia = t.dia(0))) = 'personalizada:4');
 select t.verdade('H8 the custom goal is today only', ((public.vant_meta_calcular(:'a', t.dia(-1))).origem) = 'missao');
-select t.igual('H9 the monthly goal is untouched', (select monthly_goal from public.profiles where user_id = :'a'), 10000::numeric);
+select t.igual('H9 the monthly goal is untouched', (select monthly_goal from public.profiles where user_id = :'a'), :mensal::numeric);
 select t.igual('H10 restoring brings back the original (mission, chosen)', (public.meta_hoje_restaurar()).meta, 980::numeric);
 select t.igual('H11 back to planning', (public.meta_referencia_definir('planejamento')).meta, :'plano'::numeric);
 select t.igual('H11b the plan is back to 8 blocks', (select count(*) from public.hourly_goal_blocks where plan_id = :'plano_id'), 8::numeric);
