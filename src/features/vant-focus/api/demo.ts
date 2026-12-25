@@ -50,6 +50,10 @@ export function criarDemo(conta: string, agora: () => number = Date.now) {
     },
     rebloquear: () => com((d) => { d.liberadoAte = 0; }),
     encerrar: (o: { motivo: "fim" | "emergencia" }) => com((d) => { d.ativo = false; d.liberadoAte = 0; registrar(d, o.motivo === "emergencia" ? "saida_emergencia" : "fim"); }),
+    // the native setup and the one-app picker exist only with the real blocker: the demo keeps the web screens
+    abrirAjustes: async () => {},
+    configurar: async (): Promise<EstadoFoco & { ligado?: boolean }> => { throw new Error("so_nativo"); },
+    escolherUm: async (): Promise<EstadoFoco & { escolhido?: boolean }> => { throw new Error("so_nativo"); },
     eventos: async (o: { limpar: boolean }) => { const d = ler(); const ev = d.eventos; if (o.limpar) { d.eventos = []; gravar(d); } return { eventos: ev }; },
   };
 }

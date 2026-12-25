@@ -4,13 +4,15 @@ import { Check } from "lucide-react";
 import { Folha } from "@/shared/components/vant-ui";
 import { Cartao, COR, haptic } from "@/components/financas/planejar/ui";
 import { vantFocus, type AppAndroid } from "../api/ponte";
-import { useAcaoFoco } from "../api/use-foco";
+import { useAcaoFoco, useEstadoFoco } from "../api/use-foco";
 
 export function FocoAppsAndroid({ aberta, onFechar }: { aberta: boolean; onFechar: () => void }) {
   const [apps, setApps] = useState<AppAndroid[] | null>(null);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [busca, setBusca] = useState("");
   const acao = useAcaoFoco();
+  // 10/12: with the Focus on, an empty list cannot be saved (it would drop every block silently)
+  const vazioProibido = useEstadoFoco().data?.ativo === true && marcados.size === 0;
   useEffect(() => {
     if (!aberta) return;
     void vantFocus.listarApps().then((l) => {
@@ -38,7 +40,8 @@ export function FocoAppsAndroid({ aberta, onFechar }: { aberta: boolean; onFecha
           </button>
         ))}
       </Cartao>
-      <button type="button" disabled={acao.isPending} onClick={() => acao.mutate({ tipo: "definirApps", pacotes: [...marcados] }, { onSuccess: onFechar })}
+      {vazioProibido && <p className="text-[13px]" style={{ color: COR.sub }}>Com o Focus ligado, escolha pelo menos um app. Para parar o bloqueio, use a saída de emergência.</p>}
+      <button type="button" disabled={acao.isPending || vazioProibido} onClick={() => acao.mutate({ tipo: "definirApps", pacotes: [...marcados] }, { onSuccess: onFechar })}
         className="h-12 rounded-[14px] text-[15px] font-black disabled:opacity-60" style={{ background: COR.ouro, color: "#141005" }}>
         Salvar
       </button>
