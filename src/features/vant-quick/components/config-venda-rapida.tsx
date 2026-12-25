@@ -9,6 +9,7 @@ import { quickKeys, salvarConfigServidor } from "../api/credencial";
 import { lerConfig, salvarConfig } from "../lib/memoria";
 import type { ConfigQuick } from "../types";
 import { DiagnosticoWidget } from "./diagnostico-widget";
+import { TesteConfianca } from "./teste-confianca";
 
 const METODOS: { id: ConfigQuick["metodo"]; rotulo: string }[] = [{ id: "dinheiro", rotulo: "Dinheiro" }, { id: "pix", rotulo: "Pix" }, { id: "cartao", rotulo: "Cartão" }];
 
@@ -64,6 +65,7 @@ function FormularioVendaRapida({ conta }: { conta: string }) {
         </div>
         <Botao tipo="ouro" disabled={!valido || servidor.isPending} onClick={salvar}>{servidor.isPending ? "Salvando…" : "Salvar venda rápida"}</Botao>
         <DiagnosticoWidget />
+        <TesteConfianca />
       </div>
     </Secao>
   );

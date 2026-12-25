@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   compila:
-    runs-on: macos-15
+    runs-on: xcode-27   # iOS 27 SDK: the extra large widget (test branch, 25/12)
     timeout-minutes: 40
     defaults:
       run:
@@ -46,6 +46,7 @@ jobs:
             ios/App/VantQuickCompartilhado/QuickServidor.swift \
             ios/App/VantQuickCompartilhado/QuickArmazem.swift \
             ios/App/VantQuickCompartilhado/QuickKeychain.swift \
+            ios/App/VantQuickCompartilhado/QuickContato.swift \
             ios/VantQuickTestes/main.swift
           "$RUNNER_TEMP/ordem"
       - name: Install dependencies

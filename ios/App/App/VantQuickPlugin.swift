@@ -22,6 +22,10 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "atividade", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "preferencias", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "vibrar", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "confianca", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "retomarContato", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "anotarContato", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "zerarContatos", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "limpar", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "estado", returnType: CAPPluginReturnPromise)
     ]
@@ -237,6 +241,43 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         call.resolve(r)
     }
+
+    // MARK: Pix da confiança (test build, 25/12/2026): read from and written to this iPhone only
+
+    /// The contacts typed on the widget and how many times the app opened in the middle of the typing.
+    @objc func confianca(_ call: CAPPluginCall) {
+        let itens: [[String: Any]] = QuickArmazem.contatos.map { c in
+            var o: [String: Any] = ["id": c.id, "numero": c.numero, "quando": c.quando]
+            if let v = c.valor { o["valor"] = v }
+            if let d = c.duracaoMs { o["duracaoMs"] = d }
+            return o
+        }
+        call.resolve(["itens": itens, "escapes": QuickArmazem.escapes])
+    }
+
+    /// The app came to the front: were digits being typed on the widget? They move to the app's
+    /// keypad (and leave the widget), counted once.
+    @objc func retomarContato(_ call: CAPPluginCall) {
+        let agora = Date().timeIntervalSince1970 * 1000
+        var achado: QuickTeclado?
+        QuickArmazem.mudarTeclado { t in
+            guard t.interrompido(agora) else { return }
+            achado = t
+            t = QuickTeclado()
+        }
+        guard let achado else { return call.resolve([:]) }
+        QuickArmazem.contarEscape()
+        WidgetCenter.shared.reloadTimelines(ofKind: "VantVendaRapida")
+        call.resolve(["numero": achado.numero])
+    }
+
+    @objc func anotarContato(_ call: CAPPluginCall) {
+        guard let numero = call.getString("numero"), QuickTeclado.valido(numero), let conta = QuickArmazem.conta else { return call.reject("dados") }
+        QuickConfianca.anotar(numero, conta: conta, duracaoMs: nil)
+        call.resolve()
+    }
+
+    @objc func zerarContatos(_ call: CAPPluginCall) { QuickArmazem.apagarContatos(); call.resolve() }
 
     @objc func limpar(_ call: CAPPluginCall) {
         QuickArmazem.limpar()

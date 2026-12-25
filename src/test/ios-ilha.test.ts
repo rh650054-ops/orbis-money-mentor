@@ -92,6 +92,17 @@ describe("Dynamic Island / lock screen wiring", () => {
     expect(plugin).toMatch(/fase: d\["fase"\] as\? String/);
   });
 
+  it("Pix da confiança (test build): the file is in both targets and in the Swift tests; a digit never waits for the server", () => {
+    const projeto = ler("ios/App/App.xcodeproj/project.pbxproj");
+    expect(projeto.match(/QuickContato\.swift in Sources \*\/,/g)).toHaveLength(2);
+    expect(ci).toMatch(/VantQuickCompartilhado\/QuickContato\.swift/);
+    const widget = ler("ios/App/VantQuick/VendaRapidaWidget.swift");
+    const linhaDoTempo = widget.slice(widget.indexOf("func getTimeline"), widget.indexOf("private func linha"));
+    expect(linhaDoTempo.indexOf("teclado.ultimoToque")).toBeGreaterThan(0);
+    expect(linhaDoTempo.indexOf("teclado.ultimoToque")).toBeLessThan(linhaDoTempo.indexOf("QuickServidor.enviar"));
+    expect(ler("ios/App/VantQuickCompartilhado/QuickContato.swift")).not.toMatch(/URLSession|QuickServidor/);
+  });
+
   it("the CI check compiles and runs the Swift behaviour tests from the app's own files", () => {
     expect(ci).toMatch(/ios\/App\/VantQuickCompartilhado\/QuickServidor\.swift/);
     expect(ci).toMatch(/ios\/VantQuickTestes\/main\.swift/);

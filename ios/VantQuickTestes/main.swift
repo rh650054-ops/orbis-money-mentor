@@ -290,6 +290,56 @@ QuickArmazem.conta = "A"
 QuickArmazem.limpar()
 checar("17b sign-out wipes the account's data but keeps the phone owner's choice (sound off)",
        QuickArmazem.conta == nil && QuickArmazem.preferencias == .init(som: false, vibracao: true))
+
+// 18. Pix da confiança (test build, 25/12): the widget's keypad
+func digitar(_ t: inout QuickTeclado, _ s: String, _ de: Double, passo: Double = 400) -> Double {
+    var a = de
+    for c in s { _ = t.tocar(String(c), agora: a); a += passo }
+    return a
+}
+var k = QuickTeclado(), fimK = digitar(&k, "00001234", 1_000_000)
+checar("18a eight digits after (11) 9, drawn as typed", k.fixo + k.escrito == "(11) 9 0000 1234" && k.faltam == 0)
+_ = k.tocar("7", agora: fimK)
+checar("18b a ninth digit is ignored", k.digitos == "00001234")
+checar("18c OK writes the whole number down and measures first digit → OK",
+       k.tocar("ok", agora: fimK) == .anotar(numero: "11900001234", duracaoMs: 3_200) && k.digitos.isEmpty && k.aviso == "Anotado, final 1234")
+checar("18d a second OK right after is the same OK", k.tocar("ok", agora: fimK + 300) == .nada && k.avisoOk)
+k = QuickTeclado(); fimK = digitar(&k, "000012", 2_000_000)
+checar("18e OK too soon writes nothing, says what is missing and keeps the digits",
+       k.tocar("ok", agora: fimK) == .nada && k.aviso == "Faltam 2 números" && k.digitos == "000012")
+_ = k.tocar("apagar", agora: fimK + 100)
+checar("18f erase takes one digit", k.digitos == "00001")
+_ = k.tocar("3", agora: fimK + 100 + QuickTeclado.abandono + 1)
+checar("18g a number left alone is forgotten: the next customer starts clean", k.digitos == "3")
+k = QuickTeclado(); _ = k.tocar("ddd", agora: 3_000_000); fimK = digitar(&k, "51900001234", 3_000_100)
+checar("18h another area code: all 11 digits typed", k.fixo + k.escrito == "(51) 90000 1234" && k.tocar("ok", agora: fimK) == .anotar(numero: "51900001234", duracaoMs: 4_400))
+k = QuickTeclado(); _ = k.tocar("ddd", agora: 4_000_000); fimK = digitar(&k, "20900001234", 4_000_100)
+checar("18i an area code that does not exist is not written down", k.tocar("ok", agora: fimK) == .nada && k.aviso == "Confira o número")
+k = QuickTeclado(); fimK = digitar(&k, "0000", 5_000_000)
+checar("18j the app opened in the middle of the typing is noticed; an old draft is not", k.interrompido(fimK) && !k.interrompido(fimK + 20_000) && !QuickTeclado().interrompido(fimK))
+checar("18k the notice and the draft leave the widget by themselves",
+       k.visto(fimK + QuickTeclado.abandono).digitos.isEmpty && k.visto(fimK).digitos == "0000")
+
+// 19. the contacts on the phone
+QuickArmazem.conta = "A"
+QuickArmazem.ultimaVenda = .init(conta: "A", valor: 15, quando: 6_000_000)
+var tk = 6_001_000.0
+for c in "00001234" { QuickConfianca.tocar(String(c), agora: tk); tk += 300 }
+QuickConfianca.tocar("ok", agora: tk)
+checar("19a the contact is kept with the sale just made", QuickArmazem.contatos.map(\.numero) == ["11900001234"] && QuickArmazem.contatos.first?.valor == 15)
+checar("19b a sale of long ago, or of another account, is not tied to it",
+       QuickConfianca.valorDaVenda(QuickArmazem.ultimaVenda, conta: "A", agora: 6_000_000 + QuickConfianca.vendaVale) == nil
+       && QuickConfianca.valorDaVenda(QuickArmazem.ultimaVenda, conta: "B", agora: 6_001_000) == nil)
+let lote = DispatchGroup()
+QuickArmazem.mudarTeclado { $0 = QuickTeclado() }
+for _ in 0..<8 { lote.enter(); DispatchQueue.global().async { QuickConfianca.tocar("5", agora: 7_000_000); lote.leave() } }
+lote.wait()
+checar("19c eight taps at the same time: none is lost", QuickArmazem.teclado.digitos == "55555555")
+QuickArmazem.conta = "B"
+checar("19d another account never sees them", QuickArmazem.contatos.isEmpty)
+QuickArmazem.conta = "A"; QuickArmazem.limpar(); QuickArmazem.conta = "A"
+checar("19e sign-out wipes them", QuickArmazem.contatos.isEmpty && QuickArmazem.teclado == QuickTeclado() && QuickArmazem.ultimaVenda == nil)
+
 if let pasta = QuickArmazem.pastaDeTeste { try? FileManager.default.removeItem(at: pasta) }
 
 print("\n\(total - falhas)/\(total) ok")

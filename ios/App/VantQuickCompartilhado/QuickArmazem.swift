@@ -27,7 +27,9 @@ enum QuickArmazem {
         static let conta = "conta", painel = "painel", config = "config"
         static let pendentes = "pendentes", ultima = "ultima", leitura = "leitura"
         static let servidor = "servidor", interativo = "interativo", painelServidor = "painel-servidor", duvida = "duvida"
-        static let todas = [conta, painel, config, pendentes, ultima, leitura, servidor, interativo, painelServidor, duvida]
+        /// Pix da confiança (test build, 25/12): the keypad, the contacts, the last confirmed sale
+        static let teclado = "teclado", contatos = "contatos", ultimaVenda = "ultima-venda", escapes = "escapes"
+        static let todas = [conta, painel, config, pendentes, ultima, leitura, servidor, interativo, painelServidor, duvida, teclado, contatos, ultimaVenda, escapes]
         /// not in `todas`: the phone owner's taste, not account data (sign-out keeps it)
         static let preferencias = "preferencias"
     }
@@ -96,6 +98,16 @@ enum QuickArmazem {
         trava.lock(); defer { trava.unlock() }
         try? FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
         escrever(valor, url)
+    }
+
+    /// Read, change and write one file as a single step of this process.
+    private static func alterar<T: Codable>(_ chave: String, _ padrao: T, _ f: (inout T) -> Void) {
+        guard let url = arquivo(chave), let pasta else { return }
+        trava.lock(); defer { trava.unlock() }
+        try? FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
+        var v = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(T.self, from: $0) } ?? padrao
+        f(&v)
+        escrever(v, url)
     }
 
     private static func alterarPendentes(_ f: ([Acao]) -> [Acao]) {
@@ -204,6 +216,27 @@ enum QuickArmazem {
     /// The last tap whose answer never arrived: asked about later (QuickAcao.resolverDuvida).
     struct Duvida: Codable { let id: String; let tipo: String; let conta: String; let quando: Double }
     static var duvida: Duvida? { get { ler(Duvida.self, Chave.duvida) } set { gravar(newValue, Chave.duvida) } }
+
+    // MARK: Pix da confiança (test build, 25/12/2026): on this iPhone only, wiped with the account
+
+    /// The last sale the server confirmed for a Quick tap: the one a contact typed now belongs to.
+    struct UltimaVenda: Codable, Equatable { let conta: String; let valor: Double; let quando: Double }
+    static var ultimaVenda: UltimaVenda? { get { ler(UltimaVenda.self, Chave.ultimaVenda) } set { gravar(newValue, Chave.ultimaVenda) } }
+
+    static var teclado: QuickTeclado { ler(QuickTeclado.self, Chave.teclado) ?? QuickTeclado() }
+    static func mudarTeclado(_ f: (inout QuickTeclado) -> Void) { alterar(Chave.teclado, QuickTeclado(), f) }
+
+    /// Newest first. Contacts older than 30 days are dropped, 200 at most.
+    static var contatos: [QuickContato] { (ler([QuickContato].self, Chave.contatos) ?? []).filter { $0.conta == conta } }
+    static func adicionarContato(_ c: QuickContato) {
+        let limite = c.quando - 30 * 86_400_000
+        alterar(Chave.contatos, [QuickContato]()) { l in l = Array(([c] + l.filter { $0.quando > limite && $0.conta == c.conta }).prefix(200)) }
+    }
+    static func apagarContatos() { gravar(Optional<Texto>.none, Chave.contatos); gravar(Optional<Texto>.none, Chave.escapes) }
+
+    /// How many times the VANT came to the front in the middle of the typing (the test counts it).
+    static var escapes: Int { ler([Int].self, Chave.escapes)?.first ?? 0 }
+    static func contarEscape() { alterar(Chave.escapes, [0]) { $0 = [($0.first ?? 0) + 1] } }
 
     /// A new tap. Each tap has its own id (two real sales in a row are two taps). Taps older than
     /// a day are dropped and the queue is capped, so a forgotten widget never piles up actions.

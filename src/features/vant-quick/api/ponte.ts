@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { plataforma } from "@/shared/lib/platform";
-import type { Atividade, Painel } from "../types";
+import { ConfiancaSchema, type Atividade, type Confianca, type Painel } from "../types";
 
 /* The native side of VANT Quick (ios/App/App/VantQuickPlugin.swift): App Group storage, widget
    reloads and the DEFCON Live Activity. iPhone only; everywhere else every call is a no-op.
@@ -16,6 +16,12 @@ interface PluginQuick {
   preferencias(o: { som: boolean; vibracao: boolean }): Promise<void>;
   /** the iPhone's haptic engine (the web view has no navigator.vibrate) */
   vibrar(o: { tipo: "venda" | "bloco" }): Promise<void>;
+  /** Pix da confiança (test build, 25/12): contacts typed on the widget's keypad, on this iPhone only */
+  confianca(): Promise<unknown>;
+  /** digits that were being typed on the widget when the app opened (moved to the app, counted once) */
+  retomarContato(): Promise<{ numero?: string }>;
+  anotarContato(o: { numero: string }): Promise<void>;
+  zerarContatos(): Promise<void>;
   limpar(): Promise<void>;
   estado(): Promise<EstadoQuick>;
 }
@@ -56,6 +62,10 @@ export const quick = {
   encerrarAtividade: (final?: Atividade | null) => seguro(() => nativo.atividade(final ? { acao: "encerrar", dados: final } : { acao: "encerrar" }), undefined),
   preferencias: (som: boolean, vibracao: boolean) => seguro(() => nativo.preferencias({ som, vibracao }), undefined),
   vibrar: (tipo: "venda" | "bloco") => seguro(() => nativo.vibrar({ tipo }), undefined),
+  confianca: () => seguro<Confianca | null>(async () => ConfiancaSchema.parse(await nativo.confianca()), null),
+  retomarContato: () => seguro<string | null>(async () => (await nativo.retomarContato()).numero ?? null, null),
+  anotarContato: (numero: string) => seguro(async () => { await nativo.anotarContato({ numero }); return true; }, false),
+  zerarContatos: () => seguro(() => nativo.zerarContatos(), undefined),
   limpar: () => seguro(() => nativo.limpar(), undefined),
   estado: () => seguro<EstadoQuick | null>(() => nativo.estado(), null),
 };

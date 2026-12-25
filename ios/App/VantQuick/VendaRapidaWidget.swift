@@ -14,6 +14,9 @@ struct VendaEntrada: TimelineEntry {
     let ultima: QuickArmazem.Ultima?
     var interativo: Bool = false
     var dia: DiaQuick? = nil
+    /// Pix da confiança (test build, 25/12): what the keypad shows, and the sale it belongs to
+    var teclado = QuickTeclado()
+    var valorDaVenda: Double? = nil
 }
 
 /// The day as the widget draws it, from the server's panel (interactive) or the app's copy.
@@ -63,6 +66,9 @@ struct VendaProvedor: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<VendaEntrada>) -> Void) {
         // interactive: the server's numbers first (display only, never counted), like "Meu dia"
         guard QuickArmazem.interativo, let conta = QuickArmazem.conta else { return completion(linha()) }
+        // a key of the Pix da confiança has just been tapped: draw it now. Waiting for the server here
+        // would hold every digit for a whole request; the numbers are asked again when the typing stops.
+        if Date().timeIntervalSince1970 * 1000 - QuickArmazem.teclado.ultimoToque < 5_000 { return completion(linha(digitando: true)) }
         Task {
             if #available(iOS 17.0, *) { await QuickAcao.resolverDuvida() }
             if case .confirmada(let p) = await QuickServidor.enviar(acao: "painel", id: nil, origem: "widget"), let p, QuickArmazem.conta == conta {
@@ -73,21 +79,25 @@ struct VendaProvedor: TimelineProvider {
     }
     /// Now, the moment the "last operation" line should fade (3 min, never a fixed message), and the
     /// moment the block's hour ends (09/12: the widget kept "EM OPERAÇÃO" at 0:00 until its next reload).
-    private func linha() -> Timeline<VendaEntrada> {
+    private func linha(digitando: Bool = false) -> Timeline<VendaEntrada> {
         let e = agora()
         // when the "last operation" line fades, and when the block's hour ends
         let apaga = e.ultima.map { Date(timeIntervalSince1970: $0.quando / 1000).addingTimeInterval(180) }
         var fimDoBloco: Date? = nil
         if let d = e.dia, d.emOperacao, !d.pausado, let fim = d.fim, fim > e.date { fimDoBloco = fim }
         var entradas = [e]
-        for quando in [apaga, fimDoBloco].compactMap({ $0 }).filter({ $0 > e.date }).sorted() {
+        // when an unfinished number is forgotten and when "Anotado" leaves
+        let toque = Date(timeIntervalSince1970: QuickArmazem.teclado.ultimoToque / 1000)
+        let somem = [QuickTeclado.avisoDura, QuickTeclado.abandono].map { Optional(toque.addingTimeInterval($0 / 1000)) }
+        for quando in ([apaga, fimDoBloco] + somem).compactMap({ $0 }).filter({ $0 > e.date }).sorted() {
             var dia = e.dia
             if let fim = fimDoBloco, quando >= fim { dia?.concluido = true }
             var ultima = e.ultima
             if let apaga, quando >= apaga { ultima = nil }
-            entradas.append(VendaEntrada(date: quando, conta: e.conta, ultima: ultima, interativo: e.interativo, dia: dia))
+            entradas.append(VendaEntrada(date: quando, conta: e.conta, ultima: ultima, interativo: e.interativo, dia: dia,
+                                         teclado: QuickArmazem.teclado.visto(quando.timeIntervalSince1970 * 1000), valorDaVenda: e.valorDaVenda))
         }
-        return Timeline(entries: entradas, policy: .after(Date().addingTimeInterval(15 * 60)))
+        return Timeline(entries: entradas, policy: .after(Date().addingTimeInterval(digitando ? 20 : 15 * 60)))
     }
     private func agora() -> VendaEntrada {
         let conta = QuickArmazem.conta, hoje = Estilo.hojeNoBrasil()
@@ -99,7 +109,10 @@ struct VendaProvedor: TimelineProvider {
             dia = .doApp(p)
         }
         if let fim = dia?.fim, dia?.pausado == false, fim <= Date() { dia?.concluido = true }
-        return VendaEntrada(date: Date(), conta: conta, ultima: ultima, interativo: QuickArmazem.interativo, dia: dia)
+        let ms = Date().timeIntervalSince1970 * 1000
+        return VendaEntrada(date: Date(), conta: conta, ultima: ultima, interativo: QuickArmazem.interativo, dia: dia,
+                            teclado: QuickArmazem.teclado.visto(ms),
+                            valorDaVenda: conta.flatMap { QuickConfianca.valorDaVenda(QuickArmazem.ultimaVenda, conta: $0, agora: ms) })
     }
 }
 
@@ -113,6 +126,8 @@ struct VendaVista: View {
                 Aviso(titulo: "DEFCON Quick", texto: "Widget sem acesso aos dados da VANT. Reinstale o app.")
             } else if e.conta == nil {
                 Aviso(titulo: "DEFCON Quick", texto: "Entre na VANT para acompanhar o DEFCON aqui.")
+            } else if ehMaior(familia) {
+                Maior(e: e)
             } else if let d = e.dia, d.emOperacao {
                 switch familia {
                 case .systemLarge: Grande(d: d, e: e)
@@ -313,6 +328,90 @@ private struct Grande: View {
     }
 }
 
+// MARK: - extra large (iOS 27, test build 25/12/2026): the large one, whole, and the Pix da confiança below
+
+private func ehMaior(_ f: WidgetFamily) -> Bool {
+    if #available(iOS 27.0, *) { return f == .systemExtraLargePortrait }
+    return false
+}
+
+private struct Maior: View {
+    let e: VendaEntrada
+    var body: some View {
+        VStack(spacing: 6) {
+            Group {
+                if let d = e.dia, d.emOperacao { Grande(d: d, e: e) } else { SemDefcon(d: e.dia).frame(height: 120) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Divider().overlay(Color.white.opacity(0.08))
+            Confianca(t: e.teclado, valor: e.valorDaVenda)
+        }
+    }
+}
+
+/// The keypad. A widget has no text field (only buttons and toggles), so every key is a button.
+/// The keys share the height that is left, whatever the iPhone.
+private struct Confianca: View {
+    let t: QuickTeclado
+    let valor: Double?
+    private static let linhas = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["apagar", "0", "ok"]]
+    var body: some View {
+        VStack(spacing: 5) {
+            HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Pix da confiança").font(.system(size: 13, weight: .heavy)).foregroundStyle(Estilo.ouro)
+                    Text(valor.map { "da venda de \(Estilo.reaisBotao($0))" } ?? "zap do cliente").font(.system(size: 10, weight: .semibold)).foregroundStyle(Estilo.apagado)
+                }
+                .fixedSize()
+                Spacer(minLength: 4)
+                visor
+            }
+            .frame(height: 28)
+            ForEach(Self.linhas, id: \.self) { l in
+                HStack(spacing: 5) { ForEach(l, id: \.self) { Tecla(t: $0, pronto: t.faltam == 0) } }
+            }
+        }
+        // no animation between digits: what was typed must show at once
+        .transaction { $0.animation = nil }
+    }
+    @ViewBuilder private var visor: some View {
+        if let a = t.aviso, t.digitos.isEmpty || !t.avisoOk {
+            Text(t.avisoOk ? "\(a) ✓" : a).font(.system(size: 14, weight: .heavy)).foregroundStyle(t.avisoOk ? Estilo.verde : Estilo.coral)
+                .lineLimit(1).minimumScaleFactor(0.7).contentTransition(.identity)
+        } else {
+            // a tap on the number switches between "(11) 9" already filled in and another area code
+            Button(intent: TeclaContatoIntent("ddd")) {
+                (Text(t.fixo).foregroundColor(Estilo.apagado) + Text(t.escrito).foregroundColor(Estilo.texto) + Text("|").foregroundColor(Estilo.ouro))
+                    .font(.system(size: 21, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                    .contentTransition(.identity)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Número digitado. Toque para trocar o DDD")
+        }
+    }
+}
+
+private struct Tecla: View {
+    let t: String
+    let pronto: Bool
+    var body: some View {
+        Button(intent: TeclaContatoIntent(t)) {
+            Group {
+                switch t {
+                case "apagar": Image(systemName: "delete.left").font(.system(size: 17, weight: .semibold)).foregroundStyle(Estilo.texto)
+                case "ok": Text("OK").font(.system(size: 18, weight: .black)).foregroundStyle(tintaBotao)
+                default: Text(t).font(.system(size: 20, weight: .bold, design: .rounded)).foregroundStyle(Estilo.texto)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 28, maxHeight: .infinity)
+            .background(t == "ok" ? Estilo.ouro.opacity(pronto ? 1 : 0.45) : t == "apagar" ? Color.white.opacity(0.08) : grafite, in: RoundedRectangle(cornerRadius: 12))
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(t == "apagar" ? "Apagar" : t == "ok" ? "Anotar contato" : t)
+    }
+}
+
 // MARK: - medium: the numbers on the left, the buttons on the right
 
 private struct Medio: View {
@@ -392,10 +491,15 @@ private struct SemDefcon: View {
 }
 
 struct VendaRapidaWidget: Widget {
+    private static var tamanhos: [WidgetFamily] {
+        var t: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
+        if #available(iOS 27.0, *) { t.append(.systemExtraLargePortrait) }
+        return t
+    }
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "VantVendaRapida", provider: VendaProvedor()) { VendaVista(e: $0) }
             .configurationDisplayName("VANT — DEFCON Quick")
             .description("Seu DEFCON de bolso: cronômetro, faturamento, meta e venda rápida sem abrir o app.")
-            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+            .supportedFamilies(Self.tamanhos)
     }
 }

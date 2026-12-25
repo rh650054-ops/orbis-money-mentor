@@ -52,7 +52,7 @@ permissions:
 
 jobs:
   ios:
-    runs-on: macos-15
+    runs-on: xcode-27   # iOS 27 SDK: the extra large widget (test branch, 25/12)
     timeout-minutes: 60
     defaults:
       run:

@@ -5,6 +5,7 @@ import { EVENTO_PREFERENCIAS, sonsLigados, usarVibracaoNativa, vibracaoLigada } 
 import { quick, temQuick } from "../api/ponte";
 import { revogarComToken } from "../api/credencial";
 import { useCredencialQuick } from "../hooks/use-credencial-quick";
+import { RetomarContato } from "./retomar-contato";
 import { esquecerConta, idDoAparelho, lerConfig } from "../lib/memoria";
 
 /** VANT Quick's guard, for the whole app (iPhone only):
@@ -49,5 +50,5 @@ export function VigiaQuick() {
     return () => { window.removeEventListener(EVENTO_PREFERENCIAS, enviar); usarVibracaoNativa(null); };
   }, []);
 
-  return null;
+  return temQuick() && conta ? <RetomarContato /> : null;
 }

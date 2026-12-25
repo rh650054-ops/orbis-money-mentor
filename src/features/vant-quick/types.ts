@@ -53,3 +53,21 @@ export interface Atividade {
 }
 export type FaseQuick = "bloco" | "relatorio" | "intervalo" | "pausa" | "encerrado";
 
+
+/** Pix da confiança (test build, 25/12/2026): a customer who took the product and pays later. */
+export const ContatoConfiancaSchema = z.object({
+  id: z.string(),
+  /** 11 digits, area code included */
+  numero: z.string().regex(/^\d{11}$/),
+  quando: z.number(),
+  valor: z.number().optional(),
+  /** first digit → OK on the widget; absent when finished inside the app */
+  duracaoMs: z.number().optional(),
+});
+export type ContatoConfianca = z.infer<typeof ContatoConfiancaSchema>;
+export const ConfiancaSchema = z.object({
+  itens: z.array(ContatoConfiancaSchema),
+  /** times the app opened in the middle of the typing */
+  escapes: z.number(),
+});
+export type Confianca = z.infer<typeof ConfiancaSchema>;
