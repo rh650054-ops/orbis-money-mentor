@@ -49,6 +49,15 @@ jobs:
             ios/App/VantQuickCompartilhado/QuickContato.swift \
             ios/VantQuickTestes/main.swift
           "$RUNNER_TEMP/ordem"
+      - name: Draw the extra large widget with the real views (test branch, 25/12)
+        continue-on-error: true
+        run: ios/VantQuickTestes/desenho.sh "$RUNNER_TEMP/desenho"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desenho
+          path: ${{ runner.temp }}/desenho
+          if-no-files-found: ignore
       - name: Install dependencies
         run: npm ci
       - name: Placeholder web bundle (the web app is not under test here)
