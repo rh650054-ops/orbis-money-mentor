@@ -4,7 +4,7 @@ import { plataforma } from "@/shared/lib/platform";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Layout from "@/app/layout";
 import RankingAlertas from "@/components/ranking/RankingAlertas";
-import { BilhetePreview, Caixa, TEM_BILHETE, TEM_CAIXA, X1ConviteGlobal, rotasSoWeb } from "@/app/so-web";
+import { BilhetePreview, Caixa, TEM_BILHETE, TEM_CAIXA, X1ConviteGlobal, ClaLinkPendente, rotasSoWeb } from "@/app/so-web";
 import PulsoOrbis from "@/components/PulsoOrbis";
 import PaywallGate from "@/components/PaywallGate";
 import FeatureErrorBoundary from "@/shared/components/feature-error-boundary";
@@ -101,6 +101,8 @@ export function AppRouter() {
       <RankingAlertas />
       {/* X1: convite pra aceitar/recusar em qualquer tela (24/10) */}
       <X1ConviteGlobal />
+      {/* Clã: link de convite aberto sem login fica guardado até entrar (25/12) */}
+      <ClaLinkPendente />
       {/* Pulso: anota por onde ele andou e quanto tempo ficou. Não desenha nada.
           Fica aqui fora do Layout porque o DEFCON não passa pelo Layout — e é lá
           que a retenção mais importa. */}

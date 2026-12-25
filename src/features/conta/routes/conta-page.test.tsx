@@ -29,6 +29,7 @@ vi.mock("../api/use-atividade-query", () => ({
 const { mutacao } = vi.hoisted(() => ({ mutacao: () => ({ mutate: vi.fn(), isPending: false }) }));
 vi.mock("../api/use-conta-mutations", () => ({ useSalvarDadosMutation: mutacao, useSalvarPerfilMutation: mutacao, useRankingVisivelMutation: mutacao }));
 vi.mock("../api/use-foto-mutation", () => ({ useFotoMutation: mutacao }));
+vi.mock("@/app/so-web", () => ({ ClaSeloDe: () => null })); // clan crest: tested in features/cla
 vi.mock("@/features/consentimento-ia", () => ({ IaContaCard: () => <p>INTELIGÊNCIA ARTIFICIAL</p> }));
 
 import ContaPage from "./conta-page";

@@ -12,7 +12,7 @@ import { SeloVerificado } from "@/components/ranking/AvatarRanking";
 import { useToast } from "@/shared/hooks/use-toast";
 import { abrirLinkExterno } from "@/shared/lib/link-externo";
 import { linkWhatsappLead, useEquipeComercialQuery, useWhatsappLeadMutation } from "@/features/equipe-comercial";
-import { TEM_X1 } from "@/app/so-web";
+import { ClaSeloDe, TEM_X1 } from "@/app/so-web";
 
 const EXCLUSIVE_EMOJIS = ["🦁", "🐺", "🦅", "🔥", "⚡", "💎", "🚀", "👑", "🎯", "💪", "🏆", "⭐", "🐉", "🦈", "🐯", "🦊"];
 const isEmojiAvatar = (a: string | null) => !!a && EXCLUSIVE_EMOJIS.includes(a);
@@ -221,6 +221,7 @@ export default function PublicProfileModal({ open, onOpenChange, userId }: Props
                   {profile.nickname || "Usuário Vant"}
                   {profile.verificado && <SeloVerificado className="ml-1.5" size={18} />}
                 </h2>
+                {userId && <div className="flex justify-center mt-1.5 empty:hidden"><ClaSeloDe userId={userId} tamanho={24} comNome /></div>}
                 {pres.label && (
                   <div className="flex items-center justify-center gap-1.5 mt-1.5 text-xs font-semibold" style={{ color: pres.online ? "#22c55e" : "#9ca3af" }}>
                     <span className="inline-block h-2 w-2 rounded-full" style={{ background: pres.online ? "#22c55e" : "#6b7280" }} />

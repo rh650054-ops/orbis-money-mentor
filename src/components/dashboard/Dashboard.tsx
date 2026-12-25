@@ -16,6 +16,7 @@
    - ESCALA DE FONTE com 6 tamanhos, nada além (ver as classes abaixo).
    Componentes de APRESENTAÇÃO; o Index passa os números.
    ============================================================ */
+import { FotoConta } from "@/features/conta/components/foto-conta";
 import { useEffect, useState, type ReactNode } from "react";
 import { Zap, ChevronRight, Medal, Moon } from "lucide-react";
 import { ClimaChip } from "@/components/clima/ClimaChip";
@@ -29,7 +30,11 @@ const fmtCurto = (n: number) =>
    (ChamaTopo + o painel + a tela de fim do dia). O cabeçalho só recebe o chip pronto. */
 
 /* ---------- Cabeçalho enxuto: data + saudação · chama · clima ---------- */
-export function HeaderV9({ nome, chama }: { nome: string; chama?: ReactNode }) {
+export function HeaderV9({ nome, chama, foto, onFoto }: {
+  nome: string; chama?: ReactNode;
+  /** 25/12 (Rick): "ali tem que ser a foto do usuário do lado do nome". undefined = still loading */
+  foto?: string | null; onFoto?: () => void;
+}) {
   const agora = new Date();
   const h = Number(agora.toLocaleString("en-US", { timeZone: "America/Sao_Paulo", hour: "2-digit", hour12: false }));
   const saud = h >= 5 && h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
@@ -41,14 +46,18 @@ export function HeaderV9({ nome, chama }: { nome: string; chama?: ReactNode }) {
   const data = agora.toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "");
   return (
     <div className="flex items-center gap-2 pt-1">
+      {/* photo, VANT icon, old emoji or the name's initial: the same rule of the Perfil screen */}
+      <button type="button" onClick={onFoto} aria-label="Abrir meu perfil" className="orbis-press shrink-0 w-11 h-11 rounded-full grid place-items-center">
+        {foto === undefined ? <span className="w-10 h-10 rounded-full" style={{ background: "var(--orbis-surface)" }} /> : <FotoConta url={foto} nome={primeiro} tamanho={40} />}
+      </button>
       <div className="flex-1 min-w-0">
         <p className="orbis-mini">{data}</p>
         <p className="font-display font-semibold truncate mt-[3px]" style={{ fontSize: "clamp(14px,4vw,15.5px)", letterSpacing: "-.01em" }}>
           {saud}, <span style={{ color: "var(--orbis-gold)" }}>{primeiro}</span>
         </p>
       </div>
-      {/* O ícone de perfil saiu daqui (Rick, 11/09): ele já existe na barra de
-          baixo, era o único item repetido da tela. O clima ocupa o lugar dele. */}
+      {/* O ícone de perfil saiu daqui (Rick, 11/09) por repetir a barra de baixo; em 25/12
+          ele pediu a FOTO da pessoa ao lado do nome, à esquerda. O clima segue à direita. */}
       {chama}
       <ClimaChip />
     </div>
