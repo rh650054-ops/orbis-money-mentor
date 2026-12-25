@@ -19,6 +19,8 @@ export const TEM_CLA = false;
 export const ClaLinhaHome = ({ padrao }: { userId: string | undefined; padrao: ReactNode }) => createElement(Fragment, null, padrao);
 export const ClaAvisoHome = (_: { userId: string | undefined }): null => null;
 export const ClaFaixaFoco = (_: { userId: string | undefined; vendido: number }): null => null;
+/** No clan board on the Foco of the iPhone. */
+export const useClaNoFoco = (_userId: string | undefined): boolean => false;
 export const ClaLinkPendente = (): null => null;
 export const ClaSelo = (_: { userId: string; tamanho?: number; comNome?: boolean }): null => null;
 export const ClaSeloDe = (_: { userId: string; tamanho?: number; comNome?: boolean }): null => null;

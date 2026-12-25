@@ -57,7 +57,7 @@ describe("consentimento de IA no servidor (por versão)", () => {
       expect(handler, n).toBeGreaterThan(0);
       expect(portao, n).toBeGreaterThan(handler);
       const corpo = src.slice(handler);
-      const pedido = corpo.search(/await (?:pedirClaude|pedirOpenAi|transcreverOpenAi|callClaude|callAI|ia|claude|openai|tentarOpenAI|opiniaoIA)\(|fetch\("https:\/\/api\.(?:anthropic|openai)\.com/);
+      const pedido = corpo.search(/await (?:pedirClaude|pedirOpenAi|transcreverOpenAi|falarOpenAi|callClaude|callAI|ia|claude|openai|tentarOpenAI|opiniaoIA)\(|fetch\("https:\/\/api\.(?:anthropic|openai)\.com/);
       if (pedido >= 0) expect(pedido, n).toBeGreaterThan(corpo.search(/(?:iaPermitidaNoServidor|permissaoIaNoServidor)\(/));
     }
     // analisar-anomalia: the AI verdict is off since 26/11 (ia-so-o-divulgado.test.ts covers it)
@@ -273,6 +273,10 @@ describe("pedido à OpenAI (reserva de texto e leitura, e ouvir o vendedor)", ()
     expect(aceitaTemperaturaOpenAi("gpt-4.1-mini")).toBe(true);
     expect(aceitaTemperaturaOpenAi("gpt-5-mini")).toBe(false);
     expect(aceitaTemperaturaOpenAi("o4-mini")).toBe(false);
+    // gpt-6 thinks by default and would spend a short answer's tokens on it: told not to
+    expect(corpoOpenAi(pedido, "gpt-6-luna")).toMatchObject({ model: "gpt-6-luna", reasoning_effort: "none", max_completion_tokens: 100 });
+    expect(corpoOpenAi(pedido, "gpt-6-luna")).not.toHaveProperty("temperature");
+    expect(corpoOpenAi(pedido, "gpt-4.1-mini")).not.toHaveProperty("reasoning_effort");
     expect(corpoOpenAi(pedido, "gpt-5-mini")).not.toHaveProperty("temperature");
     expect(corpoOpenAi({ ...pedido, json: true }, "gpt-4.1-mini").response_format).toEqual({ type: "json_object" });
     const partes = (mime: string) => ((corpoOpenAi({ ...pedido, system: undefined, arquivo: { b64: "QUJD", mime } }, "gpt-4.1-mini").messages as { content: unknown[] }[])[0]!.content);

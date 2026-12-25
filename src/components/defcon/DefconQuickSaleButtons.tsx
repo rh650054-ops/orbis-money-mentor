@@ -6,9 +6,11 @@ interface DefconQuickSaleButtonsProps {
   forcedValues?: number[];
   /** quantas unidades aquele valor representa (combo 2 un mostra "2 un" no botão) */
   unidadesDe?: (amount: number) => number;
+  /** one row that scrolls sideways (group board on screen); every value stays there */
+  umaLinha?: boolean;
 }
 
-export function DefconQuickSaleButtons({ saleHistory, onQuickSale, forcedValues, unidadesDe }: DefconQuickSaleButtonsProps) {
+export function DefconQuickSaleButtons({ saleHistory, onQuickSale, forcedValues, unidadesDe, umaLinha }: DefconQuickSaleButtonsProps) {
   const useForced = !!(forcedValues && forcedValues.length > 0);
   // Aparece já na PRIMEIRA venda do dia (Rick, 05/09) — e fica até o fim do dia.
   if (!useForced && saleHistory.length < 1) return null;
@@ -34,12 +36,12 @@ export function DefconQuickSaleButtons({ saleHistory, onQuickSale, forcedValues,
       <div className="text-xs font-mono text-muted-foreground/60 text-center mb-1.5 tracking-[0.25em] uppercase">
         Venda rápida
       </div>
-      <div className="flex flex-wrap justify-center gap-2">
+      <div className={umaLinha ? "flex gap-2 overflow-x-auto [scrollbar-width:none] [&>:first-child]:ml-auto [&>:last-child]:mr-auto" : "flex flex-wrap justify-center gap-2"}>
         {unique.map((amount) => (
           <button
             key={amount}
             onClick={() => onQuickSale(amount)}
-            className="h-11 px-3.5 min-w-[70px] bg-card border border-primary/25 rounded-xl text-foreground font-bold text-sm active:scale-90 active:bg-success active:border-success transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="h-11 px-3.5 min-w-[70px] shrink-0 bg-card border border-primary/25 rounded-xl text-foreground font-bold text-sm active:scale-90 active:bg-success active:border-success transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             + {formatCurrency(amount).replace('R$\u00a0', 'R$')}
             {unidadesDe && unidadesDe(amount) > 1 && (
