@@ -7,6 +7,7 @@ create table if not exists public.community_bloqueios (quem uuid, bloqueado uuid
 alter table public.profiles add column if not exists ranking_hidden boolean, add column if not exists ranking_oculto boolean;
 \ir ../../migrations/20261225120000_cla_comeco.sql
 \ir ../../migrations/20261225120000_cla_comeco.sql
+\ir ../../migrations/20261225130000_cla_ao_vivo.sql
 
 create temp table f (k text primary key, id uuid);
 insert into f select k, t.vendedor(k) from unnest(array['alan', 'ciro', 'mario', 'zeca', 'leo', 'ana', 'beto', 'cida', 'duda', 'edu', 'fora', 'fraude']) k;
@@ -114,6 +115,19 @@ insert into public.challenge_sessions (user_id, date, daily_goal, total_sold) va
 insert into public.daily_sales (user_id, date, total_profit) values (pg_temp.id('alan'), t.dia(0), 300);
 select t.igual('a venda de hoje não conta duas vezes', (select total from public.cla_ranking() where nome = 'Águias do Farol'), 300);
 select t.verdade('ordem pelo maior total, só um é o meu', (select array_agg(nome order by posicao) from public.cla_ranking()) = array['Águias do Farol', 'Hora do Rush'] and (select count(*) from public.cla_ranking() where meu) = 1);
+-- live list of the day: only my clan, only today, never for who is out of it
+select pg_temp.como('ciro');
+select t.igual('ao vivo: só gente do meu clã', (select count(*) from public.cla_ao_vivo() a where a.user_id in (select user_id from public.cla_membros where cla_id = pg_temp.cla('Águias do Farol') and saiu_em is null)), (select count(*) from public.cla_ao_vivo()));
+select t.igual('ao vivo: o total de hoje do colega, sem contar duas vezes', (select total from public.cla_ao_vivo() where user_id = pg_temp.id('alan')), 300);
+select t.verdade('ao vivo: quem vendeu mais vem primeiro e só um sou eu', (select nome from public.cla_ao_vivo() limit 1) = 'alan' and (select count(*) from public.cla_ao_vivo() where eu) = 1);
+select t.verdade('ao vivo: não mostra gente do outro clã', not exists (select 1 from public.cla_ao_vivo() where user_id = pg_temp.id('ana')));
+select pg_temp.cache('alan', t.dia(0) - 1, 777);
+select t.igual('ao vivo: dia passado continua fechado', (select total from public.cla_ao_vivo() where user_id = pg_temp.id('alan')), 300);
+delete from public.ranking_dia_cache where user_id = pg_temp.id('alan') and dia = t.dia(0) - 1;
+select pg_temp.como('edu');
+select t.igual('ao vivo: sem clã, lista vazia', (select count(*) from public.cla_ao_vivo()), 0);
+select t.verdade('ao vivo: visitante não chama', not has_function_privilege('anon', 'public.cla_ao_vivo()', 'execute'));
+select pg_temp.como('alan');
 -- previous month, with cache
 select pg_temp.cache('alan', :'m0'::date - 3, 500), pg_temp.cache('ana', :'m0'::date - 3, 900), pg_temp.cache('fraude', :'m0'::date - 3, 5000);
 select t.igual('mês passado: o Rush venceu', (select posicao from public.cla_ranking(:'m0'::date - 1) where nome = 'Hora do Rush'), 1);
@@ -146,6 +160,7 @@ select t.verdade('saiu todo mundo: o clã acaba e o nome volta', (select encerra
 delete from auth.users where id = pg_temp.id('ciro');
 select t.verdade('conta excluída: a capitania passa', (select capitao from public.clas where nome = 'Águias do Farol') = pg_temp.id('mario'));
 update public.app_settings set value = 'off' where key = 'cla';
-select t.verdade('desligar esconde tudo de novo', public.cla_estado() is null and not exists (select 1 from public.cla_ranking()) and not exists (select 1 from public.cla_brasoes(array[pg_temp.id('mario')])));
+select t.verdade('desligar esconde tudo de novo', public.cla_estado() is null and not exists (select 1 from public.cla_ranking()) and not exists (select 1 from public.cla_brasoes(array[pg_temp.id('mario')])) and not exists (select 1 from public.cla_ao_vivo()));
+\ir ../../rollback/rollback_20261225130000_cla_ao_vivo.sql
 \ir ../../rollback/rollback_20261225120000_cla_comeco.sql
 select t.igual('rollback limpa tudo', (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'cla\_%'), 0);

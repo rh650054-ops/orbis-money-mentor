@@ -1,4 +1,4 @@
-/* What the cla_* functions return. The server never sends how much another member sold. */
+/* What the cla_* functions return. Of another member, only the total of today ever comes. */
 import { z } from "zod";
 
 export const brasaoSchema = z.object({ forma: z.coerce.number(), simb: z.string(), cor: z.string(), campo: z.string() });
@@ -50,3 +50,7 @@ export const sugestoesSchema = z.array(z.object({ user_id: z.string(), nome: z.s
 export const previaSchema = claBase.extend({ membros: z.number(), capitao: z.string().nullable() });
 export const selosSchema = z.array(z.object({ user_id: z.string(), nome: z.string(), brasao: brasaoSchema, nivel: z.number() }));
 export type Selo = z.infer<typeof selosSchema>[number];
+
+/** Today, person by person, only inside my clan (cla_ao_vivo). */
+export const aoVivoSchema = z.array(z.object({ user_id: z.string(), nome: z.string(), avatar: z.string().nullable(), eu: z.boolean(), na_rua: z.boolean(), total: z.coerce.number() }));
+export type Vendedor = z.infer<typeof aoVivoSchema>[number];

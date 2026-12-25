@@ -10,7 +10,7 @@ export const somaDias = (dia: string, n: number) => {
 export const segundaDe = (dia: string) => somaDias(dia, -((new Date(`${dia}T12:00:00Z`).getUTCDay() + 6) % 7));
 
 /** The week the pact screen opens on: from Friday on there is nothing left to vote in this one. */
-export const semanaDoPacto = (hoje: string) => {
+export const semanaDoFoco = (hoje: string) => {
   const seg = segundaDe(hoje);
   return hoje >= somaDias(seg, 4) ? somaDias(seg, 7) : seg;
 };

@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ZodTypeAny, infer as Infer } from "zod";
 import { createQueryKeys, supabase } from "@/shared/api";
-import { estadoSchema, missoesSchema, painelSchema, previaSchema, rankingSchema, selosSchema, sugestoesSchema } from "../types";
+import { aoVivoSchema, estadoSchema, missoesSchema, painelSchema, previaSchema, rankingSchema, selosSchema, sugestoesSchema } from "../types";
 
 export const claKeys = createQueryKeys("cla");
 
@@ -36,6 +36,14 @@ export function useClaPainel(ligado: boolean, semana?: string, aoVivo = true) {
 
 export function useClaRanking(ligado: boolean, aoVivo = true) {
   return useQuery({ queryKey: claKeys.list({ ranking: "mes" }), enabled: ligado, staleTime: aoVivo ? 0 : 60_000, refetchInterval: aoVivo ? 60_000 : false, queryFn: async () => (await ler(rankingSchema, "cla_ranking")) ?? [] });
+}
+
+/** null = the server does not have it yet: the Foco shows no clan and the clan page shows no amounts of others. */
+export function useClaAoVivo(ligado: boolean) {
+  return useQuery({
+    queryKey: claKeys.list({ aoVivo: true }), enabled: ligado, refetchInterval: 60_000, retry: false,
+    queryFn: () => ler(aoVivoSchema, "cla_ao_vivo").catch((e: { code?: string }) => { if (e.code === "PGRST202") return null; throw e; }),
+  });
 }
 
 export function useClaMissoes(ligado: boolean) {

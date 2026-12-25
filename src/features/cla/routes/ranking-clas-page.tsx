@@ -31,7 +31,7 @@ export default function RankingClasPage() {
       <AlvoCard ranking={r} />
       {missoes.data && eu && <MissoesCard m={missoes.data} mes={nomeDoMes(hoje)} />}
       <ListaClas ranking={r} />
-      <p className="text-center text-[12.5px]" style={{ color: "#8f887c" }}>Vale o total vendido no mês, desde o dia em que cada um entrou no clã. No dia 1º, todos voltam pro Bronze.</p>
+      <p className="text-center text-[12.5px]" style={{ color: "#8f887c" }}>Vale o total vendido no mês. Dia 1º, todos recomeçam.</p>
       {eu && nova !== null && nova !== fechada && <SubiuLiga nivel={nova} brasao={eu.brasao} total={eu.total} mes={nomeDoMes(hoje)} onFechar={() => { guardarLiga(eu.cla_id, hoje.slice(0, 7), nova); setFechada(nova); }} />}
     </Tela>
   );
