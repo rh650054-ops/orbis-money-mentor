@@ -1350,6 +1350,81 @@ function ligarDono(f){
   const b=document.getElementById("dr-dist"); if(b) b.onclick=()=>{ b.disabled=true; void passarFicha(f,null); };
   document.querySelectorAll("#drawer [data-dono]").forEach(x=>x.onclick=()=>void passarFicha(f,x.dataset.dono));
 }
+/* ===== RESULTADOS DO LEAD (20/12/2026, Rick) =====
+   O que o vendedor fez dentro da VANT: por mês, por dia, em quantas horas, e se ele só usou o
+   Modo Foco (DEFCON) ou também foi ao Ranking. Vem de crm_lead_resultados, uma chamada por
+   ficha aberta. O bloco "puras" não toca em tela nem em banco: os testes rodam ele direto. */
+// <resultados>
+const RES_MESES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+const RES_SEMANA=["dom","seg","ter","qua","qui","sex","sáb"];
+/* a tela do Ranking só passou a registrar quem abre em 07/10/2026 */
+const RES_RANKING_DESDE="2026-10-07";
+function resHoras(min){ min=Math.round(+min||0); if(min<=0) return "—";
+ const h=Math.floor(min/60), m=min%60; return h?h+"h"+String(m).padStart(2,"0"):m+"min"; }
+/* R$ por hora só com pelo menos 15 min medidos: menos que isso dá número absurdo */
+function resPorHora(vendido,min){ vendido=+vendido||0; min=+min||0; return vendido>0&&min>=15?Math.round(vendido/(min/60)*100)/100:null; }
+function resMes(m){ const t=String(m||""); const i=+t.slice(5,7)-1; return RES_MESES[i]?RES_MESES[i]+"/"+t.slice(2,4):"—"; }
+function resDia(d){ const t=String(d||""); if(!/^\d{4}-\d{2}-\d{2}/.test(t)) return "—";
+ const dt=new Date(Date.UTC(+t.slice(0,4),+t.slice(5,7)-1,+t.slice(8,10)));
+ return RES_SEMANA[dt.getUTCDay()]+" "+t.slice(8,10)+"/"+t.slice(5,7); }
+function resDiasEntre(a,b){ const u=t=>Date.UTC(+t.slice(0,4),+t.slice(5,7)-1,+t.slice(8,10));
+ if(!/^\d{4}-\d{2}-\d{2}/.test(String(a||""))||!/^\d{4}-\d{2}-\d{2}/.test(String(b||""))) return null;
+ return Math.round((u(String(b))-u(String(a)))/864e5); }
+function resHa(n){ return n===null?"":n<=0?"hoje":n===1?"ontem":"há "+n+" dias"; }
+/* Em uma frase: ele só usou o Foco, ou também foi ao Ranking? */
+function resUso(r){
+ const g=(r&&r.geral)||{}, k=(r&&r.ranking)||{};
+ const foco=+g.dias_foco||0, venda=+g.dias_venda||0, abriu=k.abriu_em||null, pos=+k.mes_posicao||0;
+ const dd=t=>String(t).slice(8,10)+"/"+String(t).slice(5,7);
+ const lugar=pos?(abriu?" Está em <b>"+pos+"º</b> no ranking deste mês.":" Está em <b>"+pos+"º</b> no ranking deste mês e ainda não viu."):"";
+ const oculto=k.oculto?" Escolheu não aparecer no ranking.":"";
+ if(!foco&&!venda) return {tipo:"nada",cor:"",ic:"❄️",titulo:"Nunca vendeu pela VANT.",
+   texto:(abriu?"Abriu o Ranking em "+dd(abriu)+", mas não":"Não")+" fez nenhum Modo Foco nem lançou venda."+oculto};
+ if(!abriu&&g.ultimo&&String(g.ultimo)<RES_RANKING_DESDE) return {tipo:"sem_registro",cor:"",ic:"🕓",titulo:"Usou o Modo Foco em "+foco+" dia"+(foco===1?"":"s")+".",
+   texto:"Parou antes de 07/10, quando a VANT ainda não registrava quem abria o Ranking — não dá pra saber se ele viu."+oculto};
+ if(foco&&!abriu) return {tipo:"so_foco",cor:"w",ic:"🎯",titulo:"Só usou o Modo Foco (DEFCON).",
+   texto:"Fez <b>"+foco+" dia"+(foco===1?"":"s")+"</b> de Foco e <b>nunca abriu o Ranking</b>."+lugar+oculto};
+ if(foco&&abriu) return {tipo:"foco_ranking",cor:"",ic:"🏆",titulo:"Usou o Foco e já viu o Ranking.",
+   texto:"Fez <b>"+foco+" dia"+(foco===1?"":"s")+"</b> de Foco e abriu o Ranking em "+dd(abriu)+"."+lugar+oculto};
+ return {tipo:"sem_foco",cor:"w",ic:"✍️",titulo:"Lançou venda sem o Modo Foco.",
+   texto:"Registrou venda em <b>"+venda+" dia"+(venda===1?"":"s")+"</b> e nunca iniciou um Foco"+(abriu?"; abriu o Ranking em "+dd(abriu)+".":" nem abriu o Ranking.")+lugar+oculto};
+}
+function resultadosHTML(r){
+ if(!r||r.conta===false) return '<p class="nota" style="margin:0">Ainda não criou conta na VANT — não tem resultado pra mostrar.</p>';
+ const g=r.geral||{}, k=r.ranking||{}, u=resUso(r);
+ const meses=r.meses||[], dias=r.dias||[];
+ const medV=meses.reduce((s,m)=>s+(+m.vendido_medido||0),0), medM=meses.reduce((s,m)=>s+(+m.minutos_medidos||0),0);
+ const ph=resPorHora(medV,medM), ha=resDiasEntre(g.ultimo,r.hoje);
+ const cel=v=>v===null?"—":brl(v);
+ const banner='<div class="temp'+(u.cor?" "+u.cor:"")+'" style="margin-top:0"><span class="e">'+u.ic+'</span><span><b>'+u.titulo+'</b> '+u.texto+'</span></div>';
+ if(u.tipo==="nada") return banner;
+ const tiles=[["Vendeu no total",brl(g.vendido)],["Dias de venda",+g.dias_venda||0],["Horas na rua",resHoras(g.minutos)],["Por hora",ph===null?"—":brl(ph)]]
+   .map(t=>'<div class="sin"><div class="k">'+t[0]+'</div><div class="v num">'+t[1]+'</div></div>').join("");
+ const linhaM=m=>'<tr><td>'+resMes(m.mes)+'</td><td class="num">'+brl(m.vendido)+'</td><td class="num">'+(+m.dias_venda||0)+'</td><td class="num">'+resHoras(m.minutos)+'</td><td class="num">'+cel(resPorHora(m.vendido_medido,m.minutos_medidos))+'</td></tr>';
+ const linhaD=d=>'<tr><td>'+resDia(d.dia)+(d.foco?"":' <span class="res-sem" title="Lançou a venda sem iniciar o Modo Foco">sem Foco</span>')+'</td><td class="num">'+brl(d.vendido)+'</td><td class="num">'+resHoras(d.minutos)+'</td><td class="num">'+cel(resPorHora(d.vendido,d.minutos))+'</td></tr>';
+ return banner
+  +'<div class="sinais" style="margin-top:9px;grid-template-columns:1fr 1fr">'+tiles+'</div>'
+  +'<div class="kv" style="margin-top:6px"><span class="k">Último dia de uso</span><span class="v">'+(g.ultimo?esc(dbr(g.ultimo))+" · "+resHa(ha):"—")+'</span></div>'
+  +'<div class="kv"><span class="k">Ranking deste mês</span><span class="v">'+(k.mes_posicao?(+k.mes_posicao)+"º · "+brl(k.mes_valor):"não pontuou")+'</span></div>'
+  +(meses.length?'<p class="res-t">Por mês</p><table class="res"><thead><tr><th>Mês</th><th>Vendeu</th><th>Dias</th><th>Horas</th><th>Por hora</th></tr></thead><tbody>'+meses.map(linhaM).join("")+'</tbody></table>':"")
+  +(dias.length?'<p class="res-t">Por dia · últimos '+dias.length+' dia'+(dias.length===1?"":"s")+' de trabalho</p><table class="res"><thead><tr><th>Dia</th><th>Vendeu</th><th>Horas</th><th>Por hora</th></tr></thead><tbody>'+dias.map(linhaD).join("")+'</tbody></table>':"")
+  +'<p class="nota" style="margin:9px 0 0">Vendeu = o que ele lançou no dia (o que caiu + o que ficou pra cair). Horas = tempo de Modo Foco. Por hora só conta dia com os dois.</p>';
+}
+// </resultados>
+/* uma chamada por ficha aberta; guarda 5 min pra não repetir ao reabrir */
+const RES={};
+async function carregarResultados(f){
+ const alvo=document.getElementById("dr-res"); if(!alvo) return;
+ const c=RES[f.cartaoId];
+ if(c&&Date.now()-c.em<5*60e3){ alvo.innerHTML=resultadosHTML(c.dados); return; }
+ const {data,error}=await sb.rpc("crm_lead_resultados",{p_cartao:f.cartaoId});
+ const agora=document.getElementById("dr-res");
+ if(!agora||agora.dataset.cartao!==String(f.cartaoId)) return;   // já abriu outra ficha enquanto carregava
+ if(error){ agora.innerHTML='<p class="nota" style="margin:0">Não consegui carregar os resultados agora.</p><button class="btn ghost" id="dr-res-de-novo" style="margin-top:7px;padding:4px 10px;font-size:11.5px">Tentar de novo</button>';
+  document.getElementById("dr-res-de-novo").onclick=()=>{agora.innerHTML='<p class="nota" style="margin:0">Carregando…</p>';void carregarResultados(f);}; return; }
+ RES[f.cartaoId]={em:Date.now(),dados:data}; agora.innerHTML=resultadosHTML(data);
+}
+
 function abrir(id,foco){
  const f=byId(id);if(!f)return;
  const dr=document.getElementById("drawer"),veu=document.getElementById("veu");
@@ -1390,6 +1465,8 @@ function abrir(id,foco){
     <div class="kv"><span class="k">Parado há</span><span class="v">${Math.round(f.d)} dias</span></div>
     <div class="kv"><span class="k">Prioridade</span><span class="v num">${f.score}/100</span></div>
    </div>
+   <div class="dr-sec"><h4>Resultados dele na VANT</h4>
+    <div id="dr-res" data-cartao="${f.cartaoId}"><p class="nota" style="margin:0">Carregando…</p></div></div>
    ${f.hot?`<div class="dr-sec"><h4>Assinatura na Hotmart</h4>
     <div class="kv"><span class="k">Situação</span><span class="v">${esc(f.hot.situacao||"—")}</span></div>
     ${f.hot.plano?`<div class="kv"><span class="k">Plano</span><span class="v">${esc(f.hot.plano)}</span></div>`:""}
@@ -1431,6 +1508,7 @@ function abrir(id,foco){
  ligarDono(f);
  veu.onclick=fechar;
  ligarAtividades(dr,f); ligarChat(dr,f); ligarDesc(dr,f);
+ void carregarResultados(f);
  ["dr-zap-fix","dr-zap-edit"].forEach(id=>{const b=document.getElementById(id); if(b) b.onclick=()=>corrigirZap(f);});
  {const b=document.getElementById("dr-zap-errado"); if(b) b.onclick=()=>marcarErrado(f);}
  dr.querySelectorAll("[data-mover]").forEach(b=>{if(!b.disabled)b.onclick=()=>mover(f,b.dataset.mover);});
