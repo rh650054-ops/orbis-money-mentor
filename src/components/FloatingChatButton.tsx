@@ -14,6 +14,7 @@ import { OrbisSphere, type SphereState } from "@/components/ai/OrbisSphere";
 import { cn } from "@/shared/lib/utils";
 import { useToast } from "@/shared/ui/use-toast";
 import { avisar } from "@/shared/lib/avisar";
+import { tocarAteOFim } from "@/shared/lib/tocar-audio";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
@@ -444,14 +445,9 @@ export default function FloatingChatButton() {
   };
 
   const playSrc = (src: string, myToken: number) =>
-    new Promise<boolean>((resolve) => {
-      const a = audioRef.current;
-      if (!a || myToken !== ttsTokenRef.current) { resolve(false); return; }
-      a.src = src;
-      a.onended = () => resolve(true);
-      a.onerror = () => resolve(false);
-      a.play().then(undefined, () => resolve(false));
-    });
+    audioRef.current && myToken === ttsTokenRef.current
+      ? tocarAteOFim(audioRef.current, src).then((fim) => fim !== "falhou")
+      : Promise.resolve(false);
 
   // Voz do servidor (OpenAI) falada POR PARTES. Se falhar, voz do navegador.
   const speak = async (text: string) => {
@@ -532,6 +528,8 @@ export default function FloatingChatButton() {
     const rec = recognitionRef.current;
     recognitionRef.current = null; // resultados atrasados deste reconhecimento serão ignorados
     try { rec?.stop(); } catch (e) { avisar.silencioso("Chat: parar reconhecimento de voz", e); }
+    // the iPhone may never fire onend: without this the button stayed on "stop" and did nothing
+    setIsRecording(false); isRecordingRef.current = false;
     if (!text) return;
     const agora = Date.now();
     if (text === lastSentRef.current.t && agora - lastSentRef.current.ts < 8000) return; // duplicata
@@ -558,7 +556,8 @@ export default function FloatingChatButton() {
     }
     if (silenceTimerRef.current) { clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null; }
     stopSpeaking(); // corta a fala da IA (se estiver falando) e passa a te ouvir
-    try { recognitionRef.current?.stop(); } catch (e) { avisar.silencioso("Chat: parar reconhecimento de voz", e); }
+    // abort (not stop) frees the microphone at once; stop still finishes the old phrase, and the new start fails
+    try { recognitionRef.current?.abort(); } catch (e) { avisar.silencioso("Chat: parar reconhecimento de voz", e); }
     recognitionRef.current = null;
     // desbloqueia o áudio DENTRO do toque (necessário no iPhone pra IA conseguir falar depois)
     try {
@@ -591,14 +590,28 @@ export default function FloatingChatButton() {
       // pausa natural do meio da frase.
       if (full.trim()) silenceTimerRef.current = setTimeout(sendPending, 900);
     };
-    rec.onstart = () => { setIsRecording(true); isRecordingRef.current = true; };
-    rec.onend = () => { setIsRecording(false); isRecordingRef.current = false; recognitionRef.current = null; };
-    rec.onerror = () => {
+    // Only the current recognition changes the screen: a late event of the previous one used to
+    // turn the new one off. And if the microphone does not open in 3 s, the button is freed.
+    const soltar = () => {
+      clearTimeout(naoAbriu);
+      if (recognitionRef.current !== rec) return;
       setIsRecording(false); isRecordingRef.current = false; recognitionRef.current = null;
       if (silenceTimerRef.current) { clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null; }
+      if (voiceModeRef.current && pendingTextRef.current.trim()) sendPending(); // ended by itself with a phrase heard: send it
     };
+    const naoAbriu = setTimeout(() => {
+      if (recognitionRef.current !== rec || isRecordingRef.current) return;
+      try { rec.abort(); } catch (e) { avisar.silencioso("Chat: soltar o microfone", e); }
+      soltar();
+    }, 3000);
+    rec.onstart = () => {
+      clearTimeout(naoAbriu);
+      if (recognitionRef.current === rec) { setIsRecording(true); isRecordingRef.current = true; }
+    };
+    rec.onend = soltar;
+    rec.onerror = soltar;
     recognitionRef.current = rec;
-    try { rec.start(); } catch (e) { avisar.silencioso("Chat: iniciar reconhecimento de voz", e); }
+    try { rec.start(); } catch (e) { avisar.silencioso("Chat: iniciar reconhecimento de voz", e); soltar(); }
   };
 
   const speakBrowser = (text: string) => {
