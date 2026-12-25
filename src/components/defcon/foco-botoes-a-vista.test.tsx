@@ -21,7 +21,7 @@ vi.mock("./DefconSmartNotification", () => ({ DefconSmartNotification: () => nul
 import { DefconRunning } from "./DefconRunning";
 
 const x1 = (n: number): X1LiveState => ({
-  hasDuel: true, oppName: "Pessoa1", oppAvatar: null, myAvatar: null, myName: "Eu", my: 10, opp: 20, stakes: 0, lead: "opp", event: null, dismissEvent: () => {},
+  hasDuel: true, oppName: "Pessoa1", oppAvatar: null, myAvatar: null, myName: "Eu", my: 10, opp: 20, lead: "opp", event: null, dismissEvent: () => {},
   grupo: Array.from({ length: n }, (_, i) => ({ id: `p${i}`, nome: `Pessoa${i + 1}`, avatar: null, total: (n - i) * 10, eu: i === n - 1, pos: i + 1, subindo: false })),
 });
 const noop = () => {};

@@ -2,7 +2,6 @@
 import { Navigate, Route } from "react-router-dom";
 import { lazyWithReload } from "@/shared/lib/lazy-with-reload";
 import FeatureErrorBoundary from "@/shared/components/feature-error-boundary";
-import { x1SoPontos } from "@/shared/lib/x1-loja";
 
 export const TEM_X1 = true;
 export const TEM_INDICA = true;
@@ -19,7 +18,6 @@ export const BilhetePreview = lazyWithReload(() => import("@/pages/BilhetePrevie
 
 const Competitions = lazyWithReload(() => import("@/pages/Competitions"));
 const X1 = lazyWithReload(() => import("@/pages/X1"));
-const X1Carteira = lazyWithReload(() => import("@/pages/X1Carteira"));
 const X1Escolher = lazyWithReload(() => import("@/pages/X1Escolher"));
 const X1Luta = lazyWithReload(() => import("@/pages/X1Luta"));
 const X1Sala = lazyWithReload(() => import("@/pages/X1Sala"));
@@ -40,7 +38,7 @@ export function rotasSoWeb() {
   return [
     <Route key="competitions" path="/competitions" element={<Competitions />} />,
     <Route key="x1" path="/x1" element={<X1 />} />,
-    <Route key="x1-carteira" path="/x1/carteira" element={x1SoPontos() ? <Navigate to="/x1" replace /> : <X1Carteira />} />,
+    <Route key="x1-carteira" path="/x1/carteira" element={<Navigate to="/x1" replace />} />,
     <Route key="x1-escolher" path="/x1/escolher" element={<X1Escolher />} />,
     <Route key="x1-luta" path="/x1/luta/:id" element={<X1Luta />} />,
     // Sala de Competição (X1 em grupo): abrir · placar ao vivo · chamar mais

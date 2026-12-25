@@ -40,7 +40,7 @@ describe("consentimento de IA", () => {
     expect(screen.getByText("OpenAI (ChatGPT)")).toBeInTheDocument();
     // two providers only (26/11): nothing on screen names Google, Gemini or Cerebras
     expect(screen.queryByText(/Google|Gemini|Cerebras/)).not.toBeInTheDocument();
-    expect(screen.getByText("Comprovante do X1")).toBeInTheDocument();
+    expect(screen.queryByText(/X1/)).not.toBeInTheDocument(); // the X1 wallet is gone (25/12)
     expect(screen.getByText("Importar histórico")).toBeInTheDocument();
     expect(iaPermitida()).toBe(false);
     fireEvent.click(screen.getByText("Permitir"));

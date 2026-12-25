@@ -28,7 +28,7 @@ export default function Termos() {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-foreground">Termos de Uso</h1>
-            <p className="text-xs text-muted-foreground">Última atualização: 27 de novembro de 2026</p>
+            <p className="text-xs text-muted-foreground">Última atualização: {ALVO_IOS ? "27 de novembro" : "25 de dezembro"} de 2026</p>
           </div>
         </div>
 
@@ -90,14 +90,13 @@ export default function Termos() {
         </S>
 
         <S t="5. Regras de uso">
-          <p>É proibido: fraudar rankings, competições ou extratos; usar a conta de terceiros; enviar conteúdo ilegal ou ofensivo na comunidade; tentar burlar a segurança do sistema; usar o serviço para atividades ilícitas. Violações podem levar à suspensão ou encerramento da conta, sem prejuízo das medidas legais.</p>
+          <p>É proibido: fraudar rankings, competições ou extratos; usar a conta de terceiros; enviar conteúdo ilegal ou ofensivo na comunidade{ALVO_IOS ? "" : ", em nome de clã ou no chat do clã"}; tentar burlar a segurança do sistema; usar o serviço para atividades ilícitas. Violações podem levar à suspensão ou encerramento da conta, sem prejuízo das medidas legais.</p>
         </S>
 
-        {/* The iPhone app has no X1 or X1 wallet (App Store 2.5.19, 09/12/2026): its terms don't mention them. */}
-        <S t={ALVO_IOS ? "6. Funções financeiras" : "6. Carteira X1 e funções financeiras"}>
+        <S t="6. Funções financeiras">
           <p>
-            {!ALVO_IOS && <>Depósitos e saques da carteira X1 (somente na versão web) são processados pelo <strong>Mercado Pago</strong> e
-            seguem as regras exibidas no app. </>}A conexão bancária (via Pluggy/Open Finance) e o envio
+            {!ALVO_IOS && <>O X1 compara quanto cada um vendeu no dia e vale só pontos: não há aposta, depósito, saque nem
+            prêmio em dinheiro entre as pessoas. </>}A conexão bancária (via Pluggy/Open Finance) e o envio
             de extratos são opcionais e só ocorrem com a sua autorização. Os valores, metas e
             relatórios exibidos dependem dos dados que você registra — confira sempre suas
             informações.

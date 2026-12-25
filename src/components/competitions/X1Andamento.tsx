@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { apostaVisivel } from "@/shared/lib/x1-loja";
 import { Swords } from "lucide-react";
 
 interface Duel {
@@ -10,7 +9,6 @@ interface Duel {
   status: string;
   scheduled_date: string | null;
   goal_amount: number | null;
-  stakes_amount: number | null;
 }
 
 const fmt = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0);
@@ -35,11 +33,11 @@ export function X1Andamento({ onOpen }: { onOpen: () => void }) {
     (async () => {
       const { data } = await supabase
         .from("x1_challenges" as any)
-        .select("id, challenger_id, opponent_id, status, scheduled_date, goal_amount, stakes_amount")
+        .select("id, challenger_id, opponent_id, status, scheduled_date, goal_amount")
         .in("status", ["accepted", "awaiting_result"])
         .order("scheduled_date", { ascending: true })
         .limit(20);
-      const list = ((data as any[]) || []).map((d) => ({ ...d, stakes_amount: apostaVisivel(d.stakes_amount) })) as Duel[];
+      const list = ((data as any[]) || []) as Duel[];
       const ids = Array.from(new Set(list.flatMap((d) => [d.challenger_id, d.opponent_id])));
       const map: Record<string, { nome: string | null; avatar: string | null }> = {};
       if (ids.length) {
@@ -103,7 +101,7 @@ export function X1Andamento({ onOpen }: { onOpen: () => void }) {
             <p className="text-[11px] text-muted-foreground text-center mt-1.5">
               {dateBR(d.scheduled_date)}
               {d.goal_amount ? ` · meta ${fmt(d.goal_amount)}` : ""}
-              {d.stakes_amount && d.stakes_amount > 0 ? ` · aposta ${fmt(d.stakes_amount)}` : " · amistoso"}
+              {" · amistoso"}
             </p>
           </button>
         ))}

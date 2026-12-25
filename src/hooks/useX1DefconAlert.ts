@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { apostaVisivel } from "@/shared/lib/x1-loja";
 import { getBrazilDate } from "@/shared/lib/date-utils";
 
 // Vigia o X1 do dia ENQUANTO a pessoa está no DEFCON. A cada 60s puxa o placar
@@ -34,7 +33,6 @@ export interface X1LiveState {
   myName: string;
   my: number;
   opp: number;
-  stakes: number;
   lead: "me" | "opp" | "tie" | null;
   /** 2+ rivals today (duels + rooms): everyone, ranked. null in a plain 1v1. */
   grupo: X1Lutador[] | null;
@@ -44,11 +42,11 @@ export interface X1LiveState {
 }
 
 const EMPTY: X1LiveState = {
-  hasDuel: false, oppName: "", oppAvatar: null, myAvatar: null, myName: "", my: 0, opp: 0, stakes: 0,
+  hasDuel: false, oppName: "", oppAvatar: null, myAvatar: null, myName: "", my: 0, opp: 0,
   lead: null, grupo: null, event: null, dismissEvent: () => {},
 };
 
-interface Duelo { id: string; iAmCh: boolean; oppId: string; stakes: number }
+interface Duelo { id: string; iAmCh: boolean; oppId: string }
 type Perfil = { nome: string; avatar: string | null };
 const SUBINDO_MS = 3 * 60_000;
 
@@ -88,13 +86,13 @@ export function useX1DefconAlert(userId: string | undefined, active: boolean): X
     const descobrir = async () => {
       const today = getBrazilDate();
       const [{ data: ds }, { data: ss }] = await Promise.all([
-        supabase.from("x1_challenges" as any).select("id, challenger_id, opponent_id, stakes_amount")
+        supabase.from("x1_challenges" as any).select("id, challenger_id, opponent_id")
           .or(`challenger_id.eq.${userId},opponent_id.eq.${userId}`).eq("status", "active").eq("scheduled_date", today),
         supabase.from("x1_sala_participantes" as any).select("sala_id, x1_salas!inner(scheduled_date, status)")
           .eq("user_id", userId).eq("status", "dentro").eq("x1_salas.scheduled_date", today).eq("x1_salas.status", "open"),
       ]);
       duelos = ((ds as any[]) || []).map((c) => ({
-        id: c.id, iAmCh: c.challenger_id === userId, oppId: c.challenger_id === userId ? c.opponent_id : c.challenger_id, stakes: apostaVisivel(c.stakes_amount),
+        id: c.id, iAmCh: c.challenger_id === userId, oppId: c.challenger_id === userId ? c.opponent_id : c.challenger_id,
       }));
       salas = ((ss as any[]) || []).map((r) => r.sala_id as string);
       const ids = [userId, ...duelos.map((d) => d.oppId)];
@@ -198,7 +196,6 @@ export function useX1DefconAlert(userId: string | undefined, active: boolean): X
         myName: meuPerfil?.nome ?? "Você",
         my,
         opp: oponente.total,
-        stakes: duelos[0]?.stakes ?? 0,
         lead: rivais.length === 1 ? (my > top.total ? "me" : top.total > my ? "opp" : "tie") : lead,
         grupo: rivais.length >= 2 ? grupo : null,
         // não apaga um evento ainda em exibição se este poll não gerou outro
