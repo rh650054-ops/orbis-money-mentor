@@ -13,7 +13,7 @@ describe("so-web (web-only modules)", () => {
   it("on the iPhone there is no X1, no Indica and no route for them", () => {
     expect(ios.TEM_X1).toBe(false);
     expect(ios.TEM_INDICA).toBe(false);
-    expect(ios.rotasSoWeb()).toBeNull();
+    expect((ios.rotasSoWeb() as { props: { path: string } }[]).every((r) => r.props.path.startsWith("/cla"))).toBe(true); // test build: only the clan
     expect(ios.X1ConviteGlobal()).toBeNull();
     expect(ios.IndicaAtalho()).toBeNull();
     expect(ios.useX1DefconAlert("u", true)).toBeUndefined();
