@@ -22,7 +22,7 @@ function openaiNoDia(dia: string, usados: string[], muda = false) {
     const b = init.body instanceof FormData ? { model: String(init.body.get("model")) } : JSON.parse(String(init.body));
     usados.push(b.model);
     if (!noAr(b.model, dia)) return resposta({ error: { code: "model_not_found" } }, 404);
-    if (b.modalities) return resposta({ choices: [{ message: { audio: { data: "QUJD", transcript: muda ? "Oi! Como posso ajudar?" : b.messages[1].content } } }], usage: { prompt_tokens: 200, completion_tokens: 300 } });
+    if (b.modalities) return resposta({ choices: [{ message: { audio: { data: "QUJD", transcript: muda ? "Oi! Como posso ajudar?" : String(b.messages[1].content).replace(/^[\s\S]*<fala>|<\/fala>$/g, "") } } }], usage: { prompt_tokens: 200, completion_tokens: 300 } });
     return resposta({ text: "vendi vinte", choices: [{ message: { content: "ok" } }] });
   }) as unknown as typeof fetch;
 }
@@ -80,6 +80,8 @@ describe("falar: a voz não pode dizer outra coisa ao vendedor", () => {
     const fetchFn = (async (u: string, i: RequestInit) => { corpos.push(JSON.parse(String(i.body))); return base(u, i); }) as unknown as typeof fetch;
     const r = await falarOpenAi(voz, { chave: "k", aviso: mudo, fetchFn });
     expect(corpos[0]).toMatchObject({ model: "gpt-audio-1.5", modalities: ["text", "audio"], audio: { voice: "ash", format: "mp3" } });
+    // the text goes between marks: sent bare, the real model answered a question instead of reading it
+    expect((corpos[0]?.messages as { content: string }[])[1]?.content).toBe(`Leia em voz alta:\n<fala>${voz.texto}</fala>`);
     expect(r?.custoUsd).toBeCloseTo((200 * 2.5 + 300 * 64) / 1e6, 8);
   });
   it("sem chave, erro ou queda: null, nunca lança, e o aviso não tem o texto nem a chave", async () => {
