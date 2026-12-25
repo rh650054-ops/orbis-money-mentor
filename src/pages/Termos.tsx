@@ -28,7 +28,7 @@ export default function Termos() {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-foreground">Termos de Uso</h1>
-            <p className="text-xs text-muted-foreground">Última atualização: {ALVO_IOS ? "27 de novembro" : "25 de dezembro"} de 2026</p>
+            <p className="text-xs text-muted-foreground">Última atualização: 25 de dezembro de 2026</p>
           </div>
         </div>
 
@@ -95,8 +95,8 @@ export default function Termos() {
 
         <S t="6. Funções financeiras">
           <p>
-            {!ALVO_IOS && <>O X1 compara quanto cada um vendeu no dia e vale só pontos: não há aposta, depósito, saque nem
-            prêmio em dinheiro entre as pessoas. </>}A conexão bancária (via Pluggy/Open Finance) e o envio
+            O X1 compara quanto cada um vendeu no dia e vale só pontos: não há aposta, depósito, saque nem
+            prêmio em dinheiro entre as pessoas. A conexão bancária (via Pluggy/Open Finance) e o envio
             de extratos são opcionais e só ocorrem com a sua autorização. Os valores, metas e
             relatórios exibidos dependem dos dados que você registra — confira sempre suas
             informações.

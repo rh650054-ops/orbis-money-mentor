@@ -99,7 +99,7 @@ export default function X1Escolher() {
   const lutar = async () => {
     if (!sel || enviando) return;
     setEnviando(true);
-    const { data, error } = await (supabase as any).rpc("x1_lutar", { p_opponent: sel.user_id, p_stakes: 0 });
+    const { data, error } = await (supabase as any).rpc("x1_lutar", { p_opponent: sel.user_id });
     setEnviando(false);
     if (error) { toast({ title: "Não rolou", description: erroBonito(error.message), variant: "destructive" }); return; }
     const r = data as { id: string; status: string; ja_existia: boolean };

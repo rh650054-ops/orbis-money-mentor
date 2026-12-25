@@ -29,7 +29,7 @@ export default function Privacidade() {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-foreground">Política de Privacidade</h1>
-            <p className="text-xs text-muted-foreground">Última atualização: {ALVO_IOS ? "27 de novembro" : "25 de dezembro"} de 2026</p>
+            <p className="text-xs text-muted-foreground">Última atualização: 25 de dezembro de 2026</p>
           </div>
         </div>
 
@@ -58,7 +58,7 @@ export default function Privacidade() {
         </S>
 
         <S t="3. Para que usamos (finalidades e bases legais)">
-          <p><strong>Prestar o serviço</strong> (execução de contrato): manter sua conta, calcular metas, custos, lucros e relatórios, operar rankings{ALVO_IOS ? "" : ", competições, X1 e clãs"}.</p>
+          <p><strong>Prestar o serviço</strong> (execução de contrato): manter sua conta, calcular metas, custos, lucros e relatórios, operar rankings{ALVO_IOS ? " e o X1" : ", competições, X1 e clãs"}.</p>
           <p><strong>Conexão bancária e extratos</strong> (consentimento): só acontecem quando você autoriza expressamente; você pode desconectar a qualquer momento.</p>
           <p><strong>Funções de inteligência artificial</strong> (consentimento, art. 7º, I e art. 8º da LGPD): só com a sua autorização, dada numa caixa separada e desmarcada na tela de Termos ou em Minha Conta → Inteligência artificial. Sem ela, nenhum dado é enviado a provedores de IA e as demais funções do app continuam disponíveis. Você pode retirar a autorização a qualquer momento, no mesmo lugar; a partir daí nenhum novo envio é feito. Se mudarmos os provedores ou os dados enviados, a autorização anterior deixa de valer e pedimos uma nova antes de qualquer envio. Guardamos o histórico das suas respostas (data, versão do texto e escolha) como registro do consentimento.</p>
           <p><strong>Segurança e melhoria</strong> (legítimo interesse): prevenção de fraude (inclusive em competições), estabilidade e evolução do produto.</p>

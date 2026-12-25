@@ -182,7 +182,7 @@ export default function X1() {
   const encarar = async (d: Disponivel) => {
     if (semBanco) { travado(); return; }
     setEncarando(d.user_id);
-    const { data, error } = await (supabase as any).rpc("x1_lutar", { p_opponent: d.user_id, p_stakes: 0 });
+    const { data, error } = await (supabase as any).rpc("x1_lutar", { p_opponent: d.user_id });
     setEncarando(null);
     if (error) { toast({ title: "Não rolou", description: erroBonito(error.message), variant: "destructive" }); return; }
     const r = data as { id: string; status: string };

@@ -1,5 +1,4 @@
-/* App Store 2.5.19 (09/12/2026): the iPhone stand-in must offer exactly the same names as the web
-   module, with nothing behind them, or the iOS build would break or keep a piece of the X1. */
+/* The iPhone stand-in must offer exactly the same names as the web module, or the iOS build would break. */
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 import * as web from "./index";
@@ -10,14 +9,12 @@ describe("so-web (web-only modules)", () => {
     expect(Object.keys(ios).sort()).toEqual(Object.keys(web).sort());
   });
 
-  it("on the iPhone there is no X1, no Indica and no route for them", () => {
-    expect(ios.TEM_X1).toBe(false);
-    expect(ios.TEM_INDICA).toBe(false);
-    expect(ios.rotasSoWeb()).toBeNull();
-    expect(ios.X1ConviteGlobal()).toBeNull();
+  it("the iPhone has the same X1 as the web, and no Competitions, Indica or clan", () => {
+    const rotas = (m: typeof web | typeof ios) => m.rotasSoWeb().map((r) => (r.props as { path: string }).path);
+    expect([ios.TEM_X1, ios.TEM_COMPETICOES, ios.TEM_INDICA, ios.TEM_CLA, ios.TEM_PREMIO]).toEqual([true, false, false, false, false]);
+    expect(rotas(ios)).toEqual(rotas(web).filter((p) => p.startsWith("/x1")));
+    expect([ios.X1ConviteGlobal, ios.DefconX1Live, ios.VizinhosCard, ios.useX1DefconAlert]).toEqual([web.X1ConviteGlobal, web.DefconX1Live, web.VizinhosCard, web.useX1DefconAlert]);
     expect(ios.IndicaAtalho()).toBeNull();
-    expect(ios.useX1DefconAlert("u", true)).toBeUndefined();
-    expect(ios.TEM_CLA).toBe(false);
     expect([ios.ClaAvisoHome({ userId: "u" }), ios.ClaFaixaFoco({ userId: "u", vendido: 0 }), ios.ClaLinkPendente(), ios.ClaSelo({ userId: "u" })]).toEqual([null, null, null, null]);
   });
 

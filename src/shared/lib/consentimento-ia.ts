@@ -12,7 +12,7 @@
 /** Edge functions that send the vendor's data to a third-party AI. */
 export const FUNCOES_IA: ReadonlySet<string> = new Set([
   "bright-action", "generate-insights", "objetivo-lucro-ia",
-  "verificar-extrato", "extrato-analisar", "nota-ler", "estudio-arte", "verificar-deposito",
+  "verificar-extrato", "extrato-analisar", "nota-ler", "estudio-arte",
   "import-financial-pdf",
 ]);
 /** Features that only the CURRENT text names: a "Permitir" given on an older text that still

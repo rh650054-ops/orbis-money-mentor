@@ -10,10 +10,9 @@ const arquivos = (dir: string): string[] => readdirSync(dir).flatMap((n) => {
   return statSync(p).isDirectory() ? arquivos(p) : /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n) ? [p] : [];
 });
 
-// consentimento-ia.ts lists the server function that still exists, so that nothing can call it without the consent
 describe("X1 without money", () => {
   it("no screen or helper of the app touches the wallet, stakes or prizes of the X1", () => {
-    const achados = arquivos("src").filter((p) => !p.includes("integrations/supabase") && !p.endsWith("consentimento-ia.ts")).filter((p) => DINHEIRO.test(readFileSync(p, "utf8")));
+    const achados = arquivos("src").filter((p) => !p.includes("integrations/supabase")).filter((p) => DINHEIRO.test(readFileSync(p, "utf8")));
     expect(achados).toEqual([]);
   });
 });
