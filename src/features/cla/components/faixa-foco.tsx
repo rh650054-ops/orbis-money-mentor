@@ -30,9 +30,9 @@ export function ClaFaixaFoco({ userId, vendido }: { userId: string | undefined; 
   useAtualizar();
   const cla = useClaEstado(userId).data?.cla;
   const lista = useClaAoVivo(!!cla && cla.membros >= 2).data;
-  // in the test my line is the pretend total plus what is really sold while this screen is open
-  const teste = testeLigado(), inicio = useRef(vendido), meu = lista?.find((v) => v.eu)?.total ?? 0;
-  const l = lugares(lista ?? [], teste ? meu + Math.max(0, vendido - inicio.current) : vendido);
+  // in the test my line is the pretend total plus the real one of this screen, so a sale made here moves the board
+  const teste = testeLigado(), meu = lista?.find((v) => v.eu)?.total ?? 0;
+  const l = lugares(lista ?? [], teste ? meu + vendido : vendido);
   const subindo = useSubindo(l), f = frase(l, formatCurrency);
   if (!cla || l.length < 2) return null;
   return (

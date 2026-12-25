@@ -156,10 +156,10 @@ describe("nas telas", () => {
   it("no Foco, só o meu clã disputa, também no sábado; quem vende sobe na hora", async () => {
     comecarTeste(TOUROS, true); irPara(6); vender("eu", 40);
     abrir("/");
-    expect(await screen.findByText("Você lidera, R$ 40,00 na frente")).toBeInTheDocument();
+    expect(await screen.findByText("Você lidera, R$ 540,00 na frente")).toBeInTheDocument();
     expect(screen.getByText("Clã de teste. A venda daqui é de verdade.")).toBeInTheDocument();
     expect(screen.queryByText("Faixa Dupla")).toBeNull();
-    act(() => vender("bia", 100));
+    act(() => vender("bia", 600));
     expect(await screen.findByText("Bia tá R$ 60,00 na sua frente")).toBeInTheDocument();
     expect(await screen.findByText("Teste · Guerra ao vivo · 1º lugar")).toBeInTheDocument();
   });

@@ -14,9 +14,10 @@ export function disputaDoMes(ranking: LinhaRanking[] | undefined, hoje: string):
   return eu ? { rota: "/cla/ranking", icone: Trophy, titulo: `Ranking de ${nomeDoMes(hoje)}`, valor: `${eu.posicao}º lugar` } : null;
 }
 
-export function disputaDaGuerra(g: Guerra, hoje: string): Disputa {
+export function disputaDaGuerra(g: Guerra, hoje: string): Disputa | null {
   const { eu } = resumoGuerra(g), n = diasPraGuerra(g, hoje), fim = g.fase === "fim";
-  const valor = !eu ? "com 2 pessoas" : g.fase === "vivo" ? `${eu.posicao}º ao vivo` : fim ? `${eu.posicao}º lugar` : n === 1 ? "é amanhã" : `faltam ${n} dias`;
+  if (!eu) return null; // the war starts at 2 people, like the ranking
+  const valor = g.fase === "vivo" ? `${eu.posicao}º ao vivo` : fim ? `${eu.posicao}º lugar` : n === 1 ? "é amanhã" : `faltam ${n} dias`;
   return { rota: "/cla/guerra", icone: Flag, cor: CORAL, titulo: fim ? "Resultado da guerra" : "Guerra de sábado", valor };
 }
 
