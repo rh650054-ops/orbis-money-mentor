@@ -101,7 +101,7 @@ enum QuickConfianca {
     /// The message ready in WhatsApp; the seller is the one who sends it. The customer is driving:
     /// it asks for the Pix only once the car has stopped.
     static func mensagem(valor: Double?) -> String {
-        let produto = valor.map { "o produto de \(QuickAcao.reais($0))" } ?? "o produto"
+        let produto = valor.map { "o produto de \(QuickEstado.reais($0))" } ?? "o produto"
         return "Oi! Aqui é do sinal. Você levou \(produto) no Pix da confiança. Quando parar o carro, é só fazer o Pix. Valeu!"
     }
     /// The WhatsApp app first, then its web address when the app is not there.
