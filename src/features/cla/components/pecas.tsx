@@ -37,7 +37,8 @@ export function Barra({ pct, cor = "linear-gradient(90deg,#B88700,#FFC63A)", alt
   );
 }
 
-export function Tela({ titulo, voltar, direita, children, rodape }: { titulo: string; voltar: string; direita?: ReactNode; children: ReactNode; rodape?: ReactNode }) {
+/** `teclado` = height of the open phone keyboard: the footer then sits right above it. */
+export function Tela({ titulo, voltar, direita, children, rodape, teclado = 0 }: { titulo: string; voltar: string; direita?: ReactNode; children: ReactNode; rodape?: ReactNode; teclado?: number }) {
   const navigate = useNavigate();
   return (
     <div className={`max-w-lg mx-auto text-white ${rodape ? "pb-28" : "pb-6"}`}>
@@ -49,7 +50,7 @@ export function Tela({ titulo, voltar, direita, children, rodape }: { titulo: st
       </header>
       <div className="flex flex-col gap-3">{children}</div>
       {rodape && (
-        <div className="fixed inset-x-0 z-40 px-4 pt-6 pointer-events-none" style={{ bottom: "calc(env(safe-area-inset-bottom) + 80px)", background: "linear-gradient(transparent,#000 60%)" }}>
+        <div className="fixed inset-x-0 z-40 px-4 pt-6 pointer-events-none" style={{ bottom: teclado ? teclado + 8 : "calc(env(safe-area-inset-bottom) + 80px)", background: "linear-gradient(transparent,#000 60%)" }}>
           <div className="max-w-lg mx-auto pointer-events-auto">{rodape}</div>
         </div>
       )}

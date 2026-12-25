@@ -11,7 +11,7 @@ type Rpc = (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: u
 /** With the test on (test build), the answers come from the make-believe world on this phone: no real read or write. */
 export const rpc: Rpc = (fn, args) => testeLigado() && fn !== "cla_brasoes" ? simular(fn, args) : (supabase as unknown as { rpc: Rpc }).rpc(fn, args);
 
-async function ler<S extends ZodTypeAny>(schema: S, fn: string, args?: Record<string, unknown>): Promise<Infer<S> | null> {
+export async function ler<S extends ZodTypeAny>(schema: S, fn: string, args?: Record<string, unknown>): Promise<Infer<S> | null> {
   const { data, error } = await rpc(fn, args);
   if (error) throw error;
   return data === null || data === undefined ? null : (schema.parse(data) as Infer<S>);

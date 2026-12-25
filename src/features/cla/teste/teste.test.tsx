@@ -13,18 +13,19 @@ vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
 import { ClaFaixaFoco, ClaLinhaHome } from "../index";
 import { alturas, faixas, janela } from "../lib/guerra";
 import ChamarPage from "../routes/chamar-page";
+import ChatPage from "../routes/chat-page";
 import ClaPage from "../routes/cla-page";
 import GuerraPage from "../routes/guerra-page";
 import FocoSemanaPage from "../routes/foco-semana-page";
 import RankingClasPage from "../routes/ranking-clas-page";
-import { aoVivoSchema, guerraSchema, missoesSchema, painelSchema, rankingSchema, type ClaGuerra } from "../types";
-import { alguemFalta, automatico, comecarTeste, entrarGente, irPara, mundo, sairDoTeste, simular, testeLigado, timeVende, timeVota, vender } from "./simulador";
+import { aoVivoSchema, chatSchema, guerraSchema, missoesSchema, painelSchema, rankingSchema, type ClaGuerra } from "../types";
+import { alguemEscreve, alguemFalta, automatico, comecarTeste, entrarGente, irPara, mundo, sairDoTeste, simular, testeLigado, timeVende, timeVota, vender } from "./simulador";
 
 const brasao = { forma: 0, simb: "touro", cor: "noite", campo: "metade" };
 const TOUROS = { nome: "Touros Negros", brasao };
 const abrir = (rota: string) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={[rota]}><Routes>
-    <Route path="/cla" element={<ClaPage />} /><Route path="/cla/guerra" element={<GuerraPage />} /><Route path="/cla/foco" element={<FocoSemanaPage />} /><Route path="/cla/chamar" element={<ChamarPage />} /><Route path="/cla/ranking" element={<RankingClasPage />} />
+    <Route path="/cla" element={<ClaPage />} /><Route path="/cla/chat" element={<ChatPage />} /><Route path="/cla/guerra" element={<GuerraPage />} /><Route path="/cla/foco" element={<FocoSemanaPage />} /><Route path="/cla/chamar" element={<ChamarPage />} /><Route path="/cla/ranking" element={<RankingClasPage />} />
     <Route path="/" element={<><ClaLinhaHome userId="rick" padrao={null} /><ClaFaixaFoco userId="rick" vendido={500} /></>} />
   </Routes></MemoryRouter></QueryClientProvider>);
 const guerra = async () => guerraSchema.parse((await simular("cla_guerra")).data);
@@ -170,5 +171,41 @@ describe("nas telas", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Sair do teste" }));
     await waitFor(() => expect(real.chamadas).toContain("cla_estado"));
     expect(localStorage.getItem("vant_cla_teste_v1")).toBeNull();
+  });
+});
+
+describe("o chat do teste", () => {
+  const chat = async () => chatSchema.parse((await simular("cla_chat")).data);
+  const avisos = async () => (await chat()).avisos.map((a) => [a.tipo, a.nome].filter(Boolean).join(" "));
+  it("mistura os avisos do jogo: quem saiu, quem bateu a meta, quem entrou e a guerra", async () => {
+    comecarTeste(TOUROS, false); entrarGente("bia"); vender("bia", 50);
+    expect(await avisos()).toEqual(expect.arrayContaining(["entrou Bia", "saiu Bia", "vespera"]));
+    expect(await avisos()).not.toContain("meta Bia");
+    vender("bia", 80); expect(await avisos()).toContain("meta Bia");
+    irPara(6); expect(await avisos()).toContain("guerra");
+    expect((await chat()).avisos.every((a) => Object.keys(a).sort().join() === "em,id,nome,tipo")).toBe(true);
+  });
+  it("na página do clã o balão conta; eu escrevo, o time responde, e nada vai pro servidor", async () => {
+    comecarTeste(TOUROS, true); abrir("/cla");
+    fireEvent.click(await screen.findByLabelText("Chat do clã, 3 mensagens novas"));
+    expect(await screen.findByText("Boa! Que horas você chega na orla?")).toBeTruthy();
+    expect(screen.getByText("Ontem")).toBeTruthy(); expect(screen.getByText("A guerra começa amanhã")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Mensagem pro clã"), { target: { value: "Bom dia, time" } }); fireEvent.click(screen.getByLabelText("Enviar"));
+    expect(await screen.findByText("Bom dia, time")).toBeTruthy();
+    await waitFor(async () => expect((await chat()).mensagens).toHaveLength(5), { timeout: 4000 });
+    await waitFor(async () => expect((await simular("cla_chat_novas")).data).toBe(0));
+    expect(real.chamadas.filter((f) => f.startsWith("cla_chat"))).toEqual([]);
+  });
+  it("bloquear tira a pessoa da conversa e dos avisos; desbloquear traz de volta", async () => {
+    comecarTeste(TOUROS, true); vender("bia", 30);
+    await simular("cla_chat_bloquear", { p_user: "bia", p_bloquear: true });
+    expect([(await chat()).mensagens.map((x) => x.nome), (await avisos()).join()]).toEqual([["Téo"], expect.not.stringContaining("Bia")]);
+    for (let i = 0; i < 8; i++) expect(alguemEscreve()).not.toBe("Bia");
+    await simular("cla_chat_bloquear", { p_user: "bia", p_bloquear: false });
+    expect((await chat()).mensagens.some((x) => x.nome === "Bia")).toBe(true);
+  });
+  it("teste começado na versão anterior, sem chat guardado, abre igual", async () => {
+    comecarTeste(TOUROS, true); delete mundo()!.chat;
+    expect((await chat()).mensagens).toHaveLength(3);
   });
 });

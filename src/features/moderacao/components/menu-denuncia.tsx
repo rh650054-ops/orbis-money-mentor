@@ -6,7 +6,7 @@ import { useToast } from "@/shared/ui/use-toast";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/shared/ui/sheet";
 import { useBloquearMutation, useDenunciarMutation, type MotivoDenuncia } from "../api/use-moderacao";
 
-const MOTIVOS: [MotivoDenuncia, string][] = [
+export const MOTIVOS: [MotivoDenuncia, string][] = [
   ["ofensivo", "Ofensivo, ódio ou ameaça"],
   ["golpe", "Golpe ou fraude"],
   ["sexual", "Conteúdo sexual"],

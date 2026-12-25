@@ -4,14 +4,17 @@ import { ChevronRight, Shield } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useClaEstado, useClaGuerra, useClaRanking } from "../api/use-cla";
 import { testeLigado } from "../teste/simulador";
+import { useClaNovas } from "../api/use-cla-chat";
+import { Novas } from "./botao-chat";
 import { Brasao } from "./brasao";
 
-function Linha({ icone, titulo, sub, corSub, rotulo }: { icone: ReactNode; titulo: string; sub: string; corSub?: string; rotulo?: string }) {
+function Linha({ icone, titulo, sub, corSub, rotulo, novas = 0 }: { icone: ReactNode; titulo: string; sub: string; corSub?: string; rotulo?: string; novas?: number }) {
   const navigate = useNavigate();
   return (
     <button type="button" onClick={() => navigate("/cla")} aria-label={rotulo} className="orbis-press w-full rounded-2xl border px-3.5 py-2.5 flex items-center gap-3 text-left" style={{ borderColor: "rgba(245,184,0,.45)", background: "var(--orbis-surface)" }}>
       {icone}
       <span className="flex-1 min-w-0"><span className="block text-[14.5px] font-bold truncate">{titulo}</span><span className="block text-[12px]" style={{ color: corSub ?? "var(--orbis-fg-2)" }}>{sub}</span></span>
+      {novas > 0 && <Novas n={novas} />}
       <ChevronRight className="w-4 h-4 shrink-0" style={{ color: "var(--orbis-fg-3)" }} />
     </button>
   );
@@ -22,10 +25,11 @@ export function ClaLinhaHome({ userId, padrao }: { userId: string | undefined; p
   const { data } = useClaEstado(userId);
   const posicao = useClaRanking((data?.cla?.membros ?? 0) >= 2, false).data?.find((c) => c.meu)?.posicao;
   const guerra = useClaGuerra(!!data?.cla).data, naGuerra = guerra?.fase === "vivo" ? guerra.clas.find((c) => c.meu) : undefined;
+  const novas = useClaNovas((data?.cla?.membros ?? 0) >= 2).data ?? 0;
   if (data?.cla) {
     const { nome, brasao, nivel, membros, na_rua } = data.cla;
     const sub = (testeLigado() ? "Teste · " : "") + (naGuerra ? `Guerra ao vivo · ${naGuerra.posicao}º lugar` : membros < 2 ? "Chame mais 1 e o clã já vale" : (na_rua ? `${na_rua} na rua agora` : "Ninguém na rua ainda") + (posicao ? ` · ${posicao}º no mês` : ""));
-    return <Linha icone={<Brasao brasao={brasao} nivel={nivel} tamanho={42} />} titulo={nome} sub={sub} corSub={na_rua && membros > 1 ? "var(--orbis-green, #3DD68C)" : undefined} rotulo={`Clã ${nome}. ${sub}`} />;
+    return <Linha icone={<Brasao brasao={brasao} nivel={nivel} tamanho={42} />} titulo={nome} sub={sub} corSub={na_rua && membros > 1 ? "var(--orbis-green, #3DD68C)" : undefined} novas={novas} rotulo={`Clã ${nome}. ${sub}${novas ? `. ${novas} no chat` : ""}`} />;
   }
   if (data?.convites.length) return <Linha icone={<Selo />} titulo="Competição" sub={`${data.convites[0]!.por} te chamou pro clã ${data.convites[0]!.nome}`} />;
   if (data?.pode_criar) return <Linha icone={<Selo />} titulo="Competição" sub="Crie seu clã e chame o time" />;

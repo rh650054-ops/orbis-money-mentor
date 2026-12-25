@@ -5,10 +5,12 @@ import { segundaDe, somaDias } from "../lib/semana";
 import type { Brasao } from "../types";
 
 export type Venda = { cla: string; quem: string; dia: string; valor: number; em: number };
-export type ClaTeste = { id: string; nome: string; brasao: Brasao; capitao: string; membros: { id: string; entrou: string }[]; chamados: string[]; semanas: string[] };
+export type ClaTeste = { id: string; nome: string; brasao: Brasao; capitao: string; membros: { id: string; entrou: string; em?: number }[]; chamados: string[]; semanas: string[] };
 export type Mundo = {
   ligado: boolean; hoje: string; inicio: string; vividos: string[]; faltoso: boolean;
   cla: ClaTeste | null; votos: Record<string, Record<string, number[]>>; vendas: Venda[]; avisados: string[];
+  /** the chat; absent in a test started before it existed */
+  chat?: { id: number; quem: string; texto: string; em: string }[]; visto?: number; bloqueados?: string[]; denunciadas?: number[];
 };
 
 const b = (forma: number, simb: string, cor: string, campo: string): Brasao => ({ forma, simb, cor, campo });

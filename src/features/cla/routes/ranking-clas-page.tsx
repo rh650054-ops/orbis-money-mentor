@@ -4,6 +4,7 @@ import { Swords } from "lucide-react";
 import { useClaMissoes, useClaRanking } from "../api/use-cla";
 import { AlvoCard, ListaClas, MissoesCard } from "../components/ranking-corpo";
 import { DiasRestantes, PodioClas, TemporadaCard } from "../components/ranking-topo";
+import { DenunciarNome } from "../components/denunciar-nome";
 import { Carregando, Cartao, Falhou, SUAVE, Tela } from "../components/pecas";
 import { SubiuLiga } from "../components/subiu-liga";
 import { nomeDoMes } from "../lib/liga";
@@ -32,6 +33,7 @@ export default function RankingClasPage() {
       {missoes.data && eu && <MissoesCard m={missoes.data} mes={nomeDoMes(hoje)} />}
       <ListaClas ranking={r} />
       <p className="text-center text-[12.5px]" style={{ color: "#8f887c" }}>Vale o total vendido no mês. Dia 1º, todos recomeçam.</p>
+      <DenunciarNome clas={r.filter((c) => !c.meu)} />
       {eu && nova !== null && nova !== fechada && <SubiuLiga nivel={nova} brasao={eu.brasao} total={eu.total} mes={nomeDoMes(hoje)} onFechar={() => { guardarLiga(eu.cla_id, hoje.slice(0, 7), nova); setFechada(nova); }} />}
     </Tela>
   );

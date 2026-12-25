@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { getBrazilDate } from "@/shared/lib/date-utils";
 import { segundaDe, somaDias } from "../lib/semana";
 import type { Brasao } from "../types";
+import { chatDoTeste, timeEscreve } from "./conversa";
 import { diaDaSemana, type Mundo, nomeDe, novoMundo, PESSOAS, RIVAIS, type Venda, viverDia } from "./mundo";
 
 const CHAVE = "vant_cla_teste_v1";
@@ -56,6 +57,7 @@ const fase = () => { const n = diaDaSemana(m!.hoje); return n === 7 ? "fim" as c
 type A = Partial<{ p_nome: string; p_brasao: Brasao; p_user: string; p_semana: string; p_dias: number[]; p_busca: string }>;
 const nomeOk = (n = "") => { const t = n.trim().replace(/\s+/g, " "); if (t.length < 3) erro("nome: use pelo menos 3 letras"); if (t.length > 18) erro("nome: use até 18 letras"); if (RIVAIS.some((r) => r.nome.toLowerCase() === t.toLowerCase())) erro("nome: já existe um clã com esse nome"); return t; };
 const FN: Record<string, (a: A) => unknown> = {
+  ...chatDoTeste(() => m!, () => salvar()),
   cla_estado: () => { const c = m!.cla; return { pode_criar: true, aviso: null, convites: [], cla: c && { id: c.id, nome: c.nome, brasao: c.brasao, nivel: nivel(), sou_capitao: c.capitao === "eu", membros: c.membros.length, na_rua: new Set(vendasDoMeu(m!.hoje, m!.hoje).map((v) => v.quem)).size } }; },
   cla_painel: (a) => {
     const c = m!.cla; if (!c) return null;
@@ -97,7 +99,7 @@ const FN: Record<string, (a: A) => unknown> = {
   },
   cla_cutucar: (a) => { m!.avisados.push(`${m!.hoje}:${a.p_user}`); setTimeout(() => vender(a.p_user!, 30), 2500); },
 };
-const ESCRITA = /criar|editar|convidar|sair|remover|votar|cutucar/;
+const ESCRITA = /criar|editar|convidar|sair|remover|votar|cutucar|enviar|visto|denunciar|bloquear/;
 export async function simular(fn: string, a: Record<string, unknown> = {}): Promise<{ data: unknown; error: { message: string } | null }> {
   await new Promise((r) => setTimeout(r, 60));
   try { const data = structuredClone(FN[fn]?.(a as A) ?? null); if (ESCRITA.test(fn)) salvar(); return { data, error: null }; }
@@ -110,7 +112,7 @@ export function sairDoTeste() { automatico(false); m = null; salvar(); }
 export function entrarGente(id?: string) {
   const c = m?.cla, quem = id ?? PESSOAS.find((p) => !c?.membros.some((x) => x.id === p.id))?.id;
   if (!c || !quem || c.membros.length >= 8 || c.membros.some((x) => x.id === quem)) return null;
-  c.chamados = c.chamados.filter((x) => x !== quem); c.membros.push({ id: quem, entrou: m!.hoje }); salvar();
+  c.chamados = c.chamados.filter((x) => x !== quem); c.membros.push({ id: quem, entrou: m!.hoje, em: Date.now() }); salvar();
   return nomeDe(quem);
 }
 export function timeVota(seg?: string) {
@@ -128,6 +130,7 @@ export function vender(quem: string, valor: number) {
 }
 const um = <T,>(l: T[]) => l[Math.floor(Math.random() * l.length)];
 export function timeVende() { const x = um((m?.cla?.membros ?? []).filter((y) => y.id !== "eu")); if (x) vender(x.id, um([20, 30, 40, 50])!); return x ? nomeDe(x.id) : null; }
+export function alguemEscreve() { const q = m && timeEscreve(m); if (q) salvar(); return q; }
 export function rivalVende() { const x = um(RIVAIS)!; vender(x.id, um([20, 40, 60, 80])!); return x.nome; }
 export const estaAutomatico = () => relogio !== null;
 /** Everybody sells by themselves, one sale at a time, until the day changes or the button is pressed again.

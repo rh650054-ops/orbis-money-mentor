@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "@/shared/hooks/use-toast";
 import { Botao, Folha, LinhaToggle } from "@/shared/components/vant-ui";
 import { diaDaSemana } from "./mundo";
-import { alguemFalta, automatico, comecarTeste, entrarGente, estaAutomatico, irPara, mundo, rivalVende, sairDoTeste, timeVende, timeVota, useTeste, vender } from "./simulador";
+import { alguemEscreve, alguemFalta, automatico, comecarTeste, entrarGente, estaAutomatico, irPara, mundo, rivalVende, sairDoTeste, timeVende, timeVota, useTeste, vender } from "./simulador";
 
 function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
   return <section><h3 className="text-[11px] font-black tracking-[.13em] uppercase mb-2" style={{ color: "#8f887c" }}>{titulo}</h3><div className="grid grid-cols-2 gap-2">{children}</div></section>;
@@ -28,10 +28,11 @@ export function ControleTeste({ aberto, onFechar }: { aberto: boolean; onFechar:
           <Botao className={G} disabled={!m.cla || n >= 8} onClick={() => { const q = entrarGente(); if (q) diz(`${q} entrou no clã`); }}>Entrar 1 pessoa</Botao>
           <Botao className={G} disabled={n < 2} onClick={() => { timeVota(); diz("O time escolheu os dias", dia >= 5 ? "Vale pra semana que vem." : "Vale pra esta semana."); }}>Time escolhe os dias</Botao>
         </Grupo>
-        <Grupo titulo="Vendas de hoje">
+        <Grupo titulo="Hoje">
           <Botao tipo="ouro" className={G} disabled={!m.cla} onClick={() => { vender("eu", 40); diz("Você vendeu R$ 40"); }}>Eu vendo R$ 40</Botao>
           <Botao className={G} disabled={n < 2} onClick={() => { const q = timeVende(); if (q) diz(`${q} vendeu`); }}>Alguém do time vende</Botao>
           <Botao className={G} onClick={() => { diz(`O clã ${rivalVende()} vendeu`); }}>Outro clã vende</Botao>
+          <Botao className={G} disabled={n < 2} onClick={() => { const q = alguemEscreve(); if (q) diz(`${q} escreveu no chat`); }}>Alguém escreve no chat</Botao>
         </Grupo>
         <Grupo titulo="Passar o tempo">
           <Botao tipo="ouro" className={G} disabled={n < 2 || dia === 6} onClick={() => vai(6, "/cla/guerra")}>{dia === 6 ? "A guerra é hoje" : "Ir pra guerra (sábado)"}</Botao>

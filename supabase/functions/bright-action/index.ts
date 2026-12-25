@@ -25,6 +25,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { iaPermitidaNoServidor, respostaSemConsentimentoIa } from "../_shared/consentimento-ia.ts";
 import { transcreverOpenAi } from "../_shared/ia-openai.ts";
+import { falarOpenAi } from "../_shared/voz-openai.ts";
 import { contextoSemLocal, top3SemNomes } from "../_shared/ia-so-o-divulgado.ts";
 
 const corsHeaders = {
@@ -229,19 +230,12 @@ function b64ToBytes(b64: string): Uint8Array {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
-function bytesToB64(bytes: Uint8Array): string {
-  let bin = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  return btoa(bin);
-}
 
 // ===== MEDIDOR DE GASTO: toda chamada de IA vira uma linha em ai_custos =====
 // Roda em segundo plano e NUNCA derruba o app se falhar. Preços de ago/2026:
 // claude-sonnet-5 US$2/M entrada, US$10/M saída (promo até 31/08; depois 3/15 —
 // ATUALIZAR AQUI em setembro), cache: leitura 0.20, gravação 2.50.
-// claude-opus-5: 5/25, cache 0.50/6.25. gpt-4o-mini-tts ~US$0,015 por minuto
-// falado (~900 caracteres em PT-BR).
+// claude-opus-5: 5/25, cache 0.50/6.25. Voz: o custo vem de _shared/voz-openai.ts.
 async function registrarCusto(linha: { user_id?: string | null; servico: string; modelo?: string; qtd?: number; unidade?: string; custo_usd: number }) {
   try {
     const a = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
@@ -716,7 +710,7 @@ Deno.serve(async (req) => {
       const mime = typeof body.mime === "string" && body.mime ? body.mime.split(";")[0] : "audio/webm";
       const dito = await transcreverOpenAi({ quem: "bright-action", audio: b64ToBytes(body.stt), mime, timeoutMs: 20000 });
       if (dito !== null) {
-        registrarCusto({ servico: "stt_openai", modelo: "transcricao", qtd: 1, unidade: "transcricao", custo_usd: 0.003 });
+        registrarCusto({ servico: "stt_openai", modelo: "transcricao", qtd: 1, unidade: "transcricao", custo_usd: 0.0045 });
         return json({ text: dito });
       }
       return json({ error: "stt_indisponivel" });
@@ -724,7 +718,7 @@ Deno.serve(async (req) => {
 
     // ===== VOZ (TTS): OpenAI (JARVIS) -> voz do aparelho =====
     // Medido em 11/08/2026 com o mesmo texto:
-    //   OpenAI gpt-4o-mini-tts "onyx" .... 1,3s / 126 KB (mp3)
+    //   OpenAI gpt-4o-mini-tts "onyx" (sai da API em 06/01/2027) .... 1,3s / 126 KB (mp3)
     //   StreamElements ................... 401 (morreu) -> removido da fila
     // O mp3 é 3x menor: no 4G da rua isso é MAIS tempo economizado que o próprio
     // tempo de geração. E só a OpenAI aceita "instructions" — é o que deixa a voz
@@ -745,9 +739,7 @@ Deno.serve(async (req) => {
 
       // 1) OpenAI — a voz principal da Vant
       try {
-        const okey = Deno.env.get("OPENAI_API_KEY");
-        if (okey) {
-          const oModel = Deno.env.get("OPENAI_TTS_MODEL") ?? "gpt-4o-mini-tts";
+        if (Deno.env.get("OPENAI_API_KEY")) {
           // "ash": escolhida pelo Rick ouvindo as 5 amostras (12/08/2026). Grave com
           // textura, é a que menos soa locutor. Trocar por secret OPENAI_TTS_VOICE.
           const oVoice = vozFeminina
@@ -777,27 +769,11 @@ Deno.serve(async (req) => {
                 .replace("Voz grave e próxima", "Voz quente e próxima")
             : oInstr;
           const oSpeed = Number(Deno.env.get("OPENAI_TTS_SPEED") ?? "1.08");
-          const body2: Record<string, unknown> = {
-            model: oModel, voice: oVoice, input: text, response_format: "mp3", speed: oSpeed,
-          };
-          // "instructions" só existe nos modelos gpt-4o*-tts; tts-1 ignora/recusa.
-          if (oModel.startsWith("gpt-")) body2.instructions = oInstrFinal;
-          const r = await fetch("https://api.openai.com/v1/audio/speech", {
-            method: "POST",
-            headers: { "content-type": "application/json", authorization: `Bearer ${okey}` },
-            signal: AbortSignal.timeout(20000),
-            body: JSON.stringify(body2),
-          });
-          if (r.ok) {
-            const buf = new Uint8Array(await r.arrayBuffer());
-            if (buf.length > 800) {
-              // ~900 caracteres = ~1 minuto falado = ~US$0,015 no gpt-4o-mini-tts
-              registrarCusto({ servico: "tts_openai", modelo: oModel, qtd: text.length, unidade: "caracteres", custo_usd: (text.length / 900) * 0.015 });
-              return json({ audio: bytesToB64(buf), mime: "audio/mpeg", voz: `openai:${oVoice}` });
-            }
-            console.error("OpenAI TTS áudio vazio (cai pra voz do aparelho)");
-          } else {
-            console.error("OpenAI TTS erro", r.status, (await r.text().catch(() => "")).slice(0, 200));
+          // Modelos, ordem e a conferência do que foi falado: _shared/voz-openai.ts
+          const fala = await falarOpenAi({ quem: "bright-action", texto: text, voz: oVoice, instrucoes: oInstrFinal, velocidade: oSpeed, timeoutMs: 20000 });
+          if (fala) {
+            registrarCusto({ servico: "tts_openai", modelo: fala.modelo, qtd: text.length, unidade: "caracteres", custo_usd: fala.custoUsd });
+            return json({ audio: fala.b64, mime: "audio/mpeg", voz: `openai:${oVoice}` });
           }
         }
       } catch (e) {
