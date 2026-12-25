@@ -13,7 +13,7 @@
 export const FUNCOES_IA: ReadonlySet<string> = new Set([
   "bright-action", "generate-insights", "objetivo-lucro-ia",
   "verificar-extrato", "extrato-analisar", "nota-ler", "estudio-arte", "verificar-deposito",
-  "import-financial-pdf",
+  "import-financial-pdf", "mentor-ao-vivo",
 ]);
 /** Features that only the CURRENT text names: a "Permitir" given on an older text that still
  *  counts does not cover them (the sheet asks again when the vendor uses one). 2026-11-28:

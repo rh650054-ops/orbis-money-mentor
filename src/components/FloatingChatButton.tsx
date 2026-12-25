@@ -15,12 +15,22 @@ import { cn } from "@/shared/lib/utils";
 import { useToast } from "@/shared/ui/use-toast";
 import { avisar } from "@/shared/lib/avisar";
 import { tocarAteOFim } from "@/shared/lib/tocar-audio";
+import { useAoVivo, type EstadoAoVivo } from "@/features/mentor-ao-vivo";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
 // Voz do modo VOZ: false = voz do servidor (OpenAI — natural, toca no iPhone).
 // true = voz do aparelho (instantânea, robótica). Se o servidor falhar, cai nela sozinho.
 const USE_INSTANT_VOICE = false;
+
+// Live conversation: what the sphere and the label show in each moment
+const AO_VIVO: Record<EstadoAoVivo, { esfera: SphereState; rotulo: string; dica: string }> = {
+  ligando: { esfera: "processing", rotulo: "LIGANDO", dica: "Já já pode falar..." },
+  ouvindo: { esfera: "listening", rotulo: "PODE FALAR", dica: "Tô te ouvindo. É só falar." },
+  voce: { esfera: "listening", rotulo: "TE OUVINDO", dica: "..." },
+  pensando: { esfera: "processing", rotulo: "PENSANDO", dica: "..." },
+  falando: { esfera: "responding", rotulo: "RESPONDENDO", dica: "..." },
+};
 
 export default function FloatingChatButton() {
   const { toast } = useToast();
@@ -102,6 +112,8 @@ export default function FloatingChatButton() {
   const mediaRecRef = useRef<MediaRecorder | null>(null);
   const [transcribing, setTranscribing] = useState(false);
   const voiceModeRef = useRef(false);
+  const desligarAoVivoRef = useRef<() => void>(() => {});
+  const semAoVivoRef = useRef(false);
   useEffect(() => { voiceModeRef.current = voiceMode; }, [voiceMode]);
 
   // ---- Plano B do microfone: grava e transcreve no servidor (OpenAI) ----
@@ -316,6 +328,8 @@ export default function FloatingChatButton() {
       if (typeof window !== "undefined" && window.speechSynthesis) window.speechSynthesis.cancel();
       setVoiceMode(false);
       stopSpeaking();
+      desligarAoVivoRef.current();
+      semAoVivoRef.current = false;
     }
   }, [isOpen]);
 
@@ -656,6 +670,21 @@ export default function FloatingChatButton() {
       synth.onvoiceschanged = () => { synth.onvoiceschanged = null; run(); };
     }
   };
+  // Live conversation (no button). Where it is not available, the button mode takes its place.
+  const aoVivo = useAoVivo({
+    userId: user?.id,
+    audio: audioRef,
+    aoTerminar: (motivo) => {
+      if (motivo === "indisponivel") {
+        semAoVivoRef.current = true; // until the chat is closed: the next taps go straight to the button mode
+        if (voiceModeRef.current) startTalk();
+      }
+      if (motivo === "tempo") toast({ title: "Conversa encerrada", description: "Deu o tempo desta conversa. Toque no microfone pra abrir outra." });
+      if (motivo === "caiu") toast({ title: "A conversa caiu", description: "Toque no microfone pra ligar de novo.", variant: "destructive" });
+      if (motivo === "microfone") toast({ title: "Não consegui usar o microfone", description: "Libere o microfone pra Vant nas configurações do navegador e toque de novo.", variant: "destructive" });
+    },
+  });
+
   const enterVoiceMode = () => {
     voiceEngineRef.current = null; // recomeça avaliando a voz do servidor a cada sessão de voz
     // voiceModeRef e atualizado por useEffect (so depois do render) — mas o
@@ -664,9 +693,11 @@ export default function FloatingChatButton() {
     voiceModeRef.current = true;
     setVoiceMode(true);
     desbloquearAudio(); // tem que ser dentro do toque
-    startTalk();        // abre o microfone na hora: antes o botao VOZ nao fazia nada audivel
+    if (semAoVivoRef.current) startTalk();
+    else void aoVivo.ligar(vozFemininaRef.current); // opens the microphone right away; falls back to startTalk
   };
   const exitVoiceMode = () => {
+    aoVivo.desligar("ele");
     stopVoice();
     recognitionRef.current?.stop();
     if (typeof window !== "undefined" && window.speechSynthesis) window.speechSynthesis.cancel();
@@ -711,7 +742,7 @@ export default function FloatingChatButton() {
 
   // Fala a resposta da IA quando chega (só no modo voz)
   useEffect(() => {
-    if (!voiceMode) return;
+    if (!voiceMode || aoVivo.ligado) return; // in the live conversation the voice comes by itself
     if (isRecordingRef.current) return; // usuário está falando: não fala por cima (interrompeu)
     const last = messages[messages.length - 1];
     if (last && last.role === "assistant" && last.id !== lastSpokenRef.current) {
@@ -757,8 +788,11 @@ export default function FloatingChatButton() {
     setRenamingId(null);
   };
 
-  const voiceState: SphereState = (isSending || transcribing) ? "processing" : speaking ? "responding" : isRecording ? "listening" : "idle";
-  const voiceLabel = transcribing ? "ENTENDENDO" : isSending ? "PROCESSANDO" : speaking ? "RESPONDENDO" : isRecording ? "OUVINDO" : "TOQUE PRA FALAR";
+  useEffect(() => { desligarAoVivoRef.current = () => aoVivo.desligar("ele"); });
+
+  const momento = aoVivo.ligado ? AO_VIVO[aoVivo.quadro.estado] : null;
+  const voiceState: SphereState = momento ? momento.esfera : (isSending || transcribing) ? "processing" : speaking ? "responding" : isRecording ? "listening" : "idle";
+  const voiceLabel = momento ? momento.rotulo : transcribing ? "ENTENDENDO" : isSending ? "PROCESSANDO" : speaking ? "RESPONDENDO" : isRecording ? "OUVINDO" : "TOQUE PRA FALAR";
 
   return (
     <>
@@ -988,20 +1022,20 @@ export default function FloatingChatButton() {
                 <div className="space-y-2">
                   <p className="text-xs tracking-[0.35em] text-muted-foreground uppercase">{voiceLabel}</p>
                   <p className="text-base text-foreground/80 italic min-h-[3.5rem] max-w-[16rem] mx-auto leading-relaxed">
-                    {input || (transcribing ? "Entendendo o que você falou..." : isSending ? "..." : isRecording ? "Pode falar..." : "Toque no microfone pra falar")}
+                    {momento ? aoVivo.quadro.legenda || momento.dica : input || (transcribing ? "Entendendo o que você falou..." : isSending ? "..." : isRecording ? "Pode falar..." : "Toque no microfone pra falar")}
                   </p>
                 </div>
                 <button
-                  onClick={isRecording ? sendPending : startTalk}
+                  onClick={aoVivo.ligado ? () => aoVivo.desligar("ele") : isRecording ? sendPending : enterVoiceMode}
                   className={cn(
                     "w-16 h-16 rounded-full flex items-center justify-center transition-colors",
-                    isRecording
+                    isRecording || aoVivo.ligado
                       ? "bg-destructive/15 border border-destructive/40 text-destructive"
                       : "bg-primary/15 border border-primary/40 text-primary"
                   )}
-                  aria-label={isRecording ? "Enviar" : "Falar"}
+                  aria-label={aoVivo.ligado ? "Encerrar conversa" : isRecording ? "Enviar" : "Falar"}
                 >
-                  {isRecording ? <Square className="w-6 h-6" /> : <Mic className="w-7 h-7" />}
+                  {isRecording || aoVivo.ligado ? <Square className="w-6 h-6" /> : <Mic className="w-7 h-7" />}
                 </button>
               </div>
 
@@ -1010,7 +1044,12 @@ export default function FloatingChatButton() {
                   {([["m", "Voz dele"], ["f", "Voz dela"]] as const).map(([k, label]) => (
                     <button
                       key={k}
-                      onClick={() => { setVozFeminina(k === "f"); stopSpeaking(); }}
+                      onClick={() => {
+                        if ((k === "f") === vozFeminina) return;
+                        setVozFeminina(k === "f"); stopSpeaking();
+                        // the voice is fixed once she has spoken: open a new conversation with the other one
+                        if (aoVivo.ligado) { aoVivo.desligar("ele"); void aoVivo.ligar(k === "f"); }
+                      }}
                       className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors ${
                         (k === "f") === vozFeminina
                           ? "bg-primary text-primary-foreground"

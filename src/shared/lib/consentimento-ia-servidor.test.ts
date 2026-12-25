@@ -45,9 +45,9 @@ describe("consentimento de IA no servidor (por versão)", () => {
   });
 
   const fn = (n: string) => readFileSync(`supabase/functions/${n}/index.ts`, "utf8");
-  const COM_IA = ["bright-action", "generate-insights", "objetivo-lucro-ia", "verificar-extrato", "extrato-analisar", "nota-ler", "estudio-arte", "verificar-deposito", "defcon-coach", "clima-vendedor", "import-financial-pdf"];
+  const COM_IA = ["bright-action", "generate-insights", "objetivo-lucro-ia", "verificar-extrato", "extrato-analisar", "nota-ler", "estudio-arte", "verificar-deposito", "defcon-coach", "clima-vendedor", "import-financial-pdf", "mentor-ao-vivo"];
 
-  it("as 11 funções que mandam dado do vendedor pra IA chamam o portão do servidor antes de qualquer provedor", () => {
+  it("as 12 funções que mandam dado do vendedor pra IA chamam o portão do servidor antes de qualquer provedor", () => {
     for (const n of COM_IA) {
       const src = fn(n);
       const portao = src.search(/(?:iaPermitidaNoServidor|permissaoIaNoServidor)\(/);
