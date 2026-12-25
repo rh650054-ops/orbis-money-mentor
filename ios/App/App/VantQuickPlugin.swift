@@ -310,6 +310,7 @@ public class VantQuickPlugin: CAPPlugin, CAPBridgedPlugin {
             var o: [String: Any] = ["id": c.id, "numero": c.numero, "quando": c.quando]
             if let v = c.valor { o["valor"] = v }
             if let d = c.duracaoMs { o["duracaoMs"] = d }
+            if c.chamou == true { o["chamou"] = true }
             return o
         }
         call.resolve(["itens": itens])

@@ -416,6 +416,12 @@ checar("19b a sale of long ago, or of another account, is not tied to it",
        && QuickConfianca.valorDaVenda(QuickArmazem.ultimaVenda, conta: "B", agora: 6_001_000) == nil)
 QuickConfianca.anotar("123", conta: "A", duracaoMs: nil, agora: 6_020_000)
 checar("19c an invalid number is never kept", QuickArmazem.contatos.count == 1)
+let zaps = QuickConfianca.zap("11900001234", valor: 15).map(\.absoluteString)
+checar("19f WhatsApp opens on the customer's number with the text ready, the app first",
+       zaps.count == 2 && zaps[0].hasPrefix("whatsapp://send?phone=5511900001234&text=Oi!") && zaps[1].hasPrefix("https://wa.me/5511900001234?text=Oi!")
+       && zaps[0].contains("15,00") && !QuickConfianca.mensagem(valor: nil).contains("R$") && QuickConfianca.zap("123", valor: nil).isEmpty)
+QuickConfianca.anotar("11900005678", conta: "A", duracaoMs: 3_000, chamou: true, agora: 6_030_000)
+checar("19g who was called right away is marked", QuickArmazem.contatos.map(\.chamou) == [true, nil])
 QuickArmazem.conta = "B"
 checar("19d another account never sees them", QuickArmazem.contatos.isEmpty)
 QuickArmazem.conta = "A"; QuickArmazem.limpar(); QuickArmazem.conta = "A"

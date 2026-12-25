@@ -37,7 +37,8 @@ final class ConfiancaTela: UIViewController {
     private var teclado = QuickTeclado()
     private var pronto = Date()
     private var anotado = false
-    private let numero = UILabel(), dica = UILabel(), ok = Tecla()
+    private let numero = UILabel(), dica = UILabel(), ok = Tecla(), chamar = Tecla()
+    private var valor: Double?
     private let leve = UIImpactFeedbackGenerator(style: .light)
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
@@ -48,7 +49,7 @@ final class ConfiancaTela: UIViewController {
         view.backgroundColor = .black
         let titulo = rotulo("Pix da confiança", 24, .heavy, Self.ouro)
         let agora = Date().timeIntervalSince1970 * 1000
-        let valor = QuickArmazem.conta.flatMap { QuickConfianca.valorDaVenda(QuickArmazem.ultimaVenda, conta: $0, agora: agora) }
+        valor = QuickArmazem.conta.flatMap { QuickConfianca.valorDaVenda(QuickArmazem.ultimaVenda, conta: $0, agora: agora) }
         let sub = rotulo(valor.map { "Venda de \(QuickAcao.reais($0))" } ?? "Zap do cliente", 15, .semibold, Self.apagado)
         let cabeca = UIStackView(arrangedSubviews: [titulo, sub]); cabeca.axis = .vertical; cabeca.spacing = 2
 
@@ -66,14 +67,23 @@ final class ConfiancaTela: UIViewController {
         dica.adjustsFontSizeToFitWidth = true; dica.minimumScaleFactor = 0.7
         dica.heightAnchor.constraint(equalToConstant: 22).isActive = true
 
+        // the slower way out, for when the customer is still there: writes it down and opens WhatsApp
+        chamar.setTitle("Anotar e chamar no zap", for: .normal); chamar.setTitleColor(Self.verde, for: .normal)
+        chamar.setImage(UIImage(systemName: "message.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .bold)), for: .normal)
+        chamar.titleLabel?.font = .systemFont(ofSize: 17, weight: .bold); chamar.tintColor = Self.verde
+        chamar.titleEdgeInsets.left = 8; chamar.cor = Self.verde.withAlphaComponent(0.14)
+        chamar.heightAnchor.constraint(equalToConstant: 50).isActive = true
+        // on release, unlike the keys: it leaves the app, so a finger that slips off can still give up
+        chamar.addAction(UIAction { [weak self] _ in self?.guardar(chamando: true) }, for: .touchUpInside)
+
         let linhas = UIStackView(); linhas.axis = .vertical; linhas.spacing = 9; linhas.distribution = .fillEqually
         for l in [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["<", "0", "ok"]] {
             let linha = UIStackView(arrangedSubviews: l.map(tecla)); linha.spacing = 9; linha.distribution = .fillEqually
             linhas.addArrangedSubview(linha)
         }
         // the keys fill the lower part, where the thumb is; never taller than a comfortable key
-        let tudo = UIStackView(arrangedSubviews: [topo, UIView(), numero, dica, linhas]); tudo.axis = .vertical; tudo.spacing = 8
-        tudo.setCustomSpacing(18, after: dica)
+        let tudo = UIStackView(arrangedSubviews: [topo, UIView(), numero, dica, chamar, linhas]); tudo.axis = .vertical; tudo.spacing = 8
+        tudo.setCustomSpacing(12, after: dica); tudo.setCustomSpacing(12, after: chamar)
         tudo.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(tudo)
         let g = view.safeAreaLayoutGuide
@@ -125,12 +135,15 @@ final class ConfiancaTela: UIViewController {
     private func mostrar() {
         numero.text = teclado.digitos.isEmpty ? " " : teclado.escrito
         ok.alpha = teclado.completo == nil ? 0.35 : 1
+        // its place is kept, so the keys never move
+        chamar.alpha = teclado.completo == nil ? 0 : 1; chamar.isEnabled = teclado.completo != nil
         // before OK the seller sees exactly what will be written down
         if let n = teclado.completo { dica.textColor = Self.ouro; dica.text = teclado.digitos.count == 11 ? "Pronto, é só dar OK" : "Vai guardar \(QuickTeclado.bonito(n))" }
         else { dica.textColor = Self.apagado; dica.text = teclado.digitos.isEmpty ? "Sem DDD, entra o \(QuickTeclado.dddPadrao)" : " " }
     }
 
-    private func guardar() {
+    private func guardar(chamando: Bool = false) {
+        guard !anotado else { return }
         guard let n = teclado.completo else {
             dica.textColor = UIColor(red: 1, green: 107 / 255, blue: 91 / 255, alpha: 1)
             dica.text = teclado.digitos.isEmpty ? "Digite o número" : "Confira o número"
@@ -139,13 +152,19 @@ final class ConfiancaTela: UIViewController {
         }
         guard let conta = QuickArmazem.conta else { return Self.fechar() }
         anotado = true
-        QuickConfianca.anotar(n, conta: conta, duracaoMs: Date().timeIntervalSince(pronto) * 1000)
+        QuickConfianca.anotar(n, conta: conta, duracaoMs: Date().timeIntervalSince(pronto) * 1000, chamou: chamando)
         WidgetCenter.shared.reloadTimelines(ofKind: "VantVendaRapida")
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         numero.textColor = Self.verde; numero.text = QuickTeclado.bonito(n)
-        dica.textColor = Self.verde; dica.text = "Anotado ✓"
+        dica.textColor = Self.verde; dica.text = "Anotado ✓"; chamar.alpha = 0
         UIAccessibility.post(notification: .announcement, argument: "Anotado")
+        if chamando { return Self.abrirZap(QuickConfianca.zap(n, valor: valor)) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { Self.fechar() }
+    }
+
+    private static func abrirZap(_ enderecos: [URL]) {
+        guard let u = enderecos.first else { return fechar() }
+        UIApplication.shared.open(u) { $0 ? fechar() : abrirZap(Array(enderecos.dropFirst())) }
     }
 
     private func rotulo(_ t: String, _ tamanho: CGFloat, _ peso: UIFont.Weight, _ cor: UIColor) -> UILabel {

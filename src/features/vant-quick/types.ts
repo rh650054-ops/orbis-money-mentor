@@ -88,6 +88,8 @@ export const ContatoConfiancaSchema = z.object({
   valor: z.number().optional(),
   /** keypad on screen → OK */
   duracaoMs: z.number().optional(),
+  /** went on to WhatsApp right away */
+  chamou: z.boolean().optional(),
 });
 export type ContatoConfianca = z.infer<typeof ContatoConfiancaSchema>;
 export const ConfiancaSchema = z.object({ itens: z.array(ContatoConfiancaSchema) });

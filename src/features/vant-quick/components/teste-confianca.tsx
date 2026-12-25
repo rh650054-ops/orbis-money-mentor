@@ -36,7 +36,7 @@ export function TesteConfianca() {
                 <div className="flex-1 min-w-0">
                   <p className="text-[14px] font-bold tabular-nums" style={{ color: COR.texto }}>{formatarZap(c.numero)}</p>
                   <p className="text-[11px] truncate" style={{ color: COR.apagado }}>
-                    {[quando(c.quando), c.valor !== undefined && formatCurrency(c.valor), c.duracaoMs !== undefined && segundos(c.duracaoMs)].filter(Boolean).join(" · ")}
+                    {[quando(c.quando), c.valor !== undefined && formatCurrency(c.valor), c.duracaoMs !== undefined && segundos(c.duracaoMs), c.chamou && "chamado na hora"].filter(Boolean).join(" · ")}
                   </p>
                 </div>
                 <button type="button" aria-label={`Abrir WhatsApp de ${formatarZap(c.numero)}`} onClick={() => void abrirLinkExterno(`https://wa.me/55${c.numero}`)}

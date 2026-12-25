@@ -74,6 +74,8 @@ struct QuickContato: Codable, Equatable {
     let quando: Double
     /// keypad on screen → OK
     let duracaoMs: Double?
+    /// the seller went on to WhatsApp right away
+    var chamou: Bool? = nil
 }
 
 enum QuickConfianca {
@@ -89,10 +91,26 @@ enum QuickConfianca {
     }
 
     /// iOS can deliver the same tap twice; the same number again within this time is the same OK.
-    static func anotar(_ numero: String, conta: String, duracaoMs: Double?, agora: Double = Date().timeIntervalSince1970 * 1000) {
+    static func anotar(_ numero: String, conta: String, duracaoMs: Double?, chamou: Bool = false, agora: Double = Date().timeIntervalSince1970 * 1000) {
         guard QuickTeclado.valido(numero) else { return }
         if let u = QuickArmazem.contatos.first, u.numero == numero, agora - u.quando < 3_000 { return }
         let valor = valorDaVenda(QuickArmazem.ultimaVenda, conta: conta, agora: agora)
-        QuickArmazem.adicionarContato(.init(id: UUID().uuidString.lowercased(), conta: conta, numero: numero, valor: valor, quando: agora, duracaoMs: duracaoMs))
+        QuickArmazem.adicionarContato(.init(id: UUID().uuidString.lowercased(), conta: conta, numero: numero, valor: valor, quando: agora, duracaoMs: duracaoMs, chamou: chamou ? true : nil))
+    }
+
+    /// The message ready in WhatsApp; the seller is the one who sends it. The customer is driving:
+    /// it asks for the Pix only once the car has stopped.
+    static func mensagem(valor: Double?) -> String {
+        let produto = valor.map { "o produto de \(QuickAcao.reais($0))" } ?? "o produto"
+        return "Oi! Aqui é do sinal. Você levou \(produto) no Pix da confiança. Quando parar o carro, é só fazer o Pix. Valeu!"
+    }
+    /// The WhatsApp app first, then its web address when the app is not there.
+    static func zap(_ numero: String, valor: Double?) -> [URL] {
+        guard QuickTeclado.valido(numero) else { return [] }
+        return [("whatsapp://send", "phone"), ("https://wa.me/55\(numero)", nil)].compactMap { base, fone in
+            var c = URLComponents(string: base)
+            c?.queryItems = (fone.map { [URLQueryItem(name: $0, value: "55" + numero)] } ?? []) + [URLQueryItem(name: "text", value: mensagem(valor: valor))]
+            return c?.url
+        }
     }
 }

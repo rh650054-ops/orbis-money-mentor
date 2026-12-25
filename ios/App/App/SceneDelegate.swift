@@ -17,8 +17,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         #if targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("-confianca") { ConfiancaTela.abrir(em: windowScene) }   // CI's picture
         // CI: the app opens its own address, the same delivery a tap on the Quick makes with the app open
-        if ProcessInfo.processInfo.arguments.contains("-endereco"), let u = URL(string: QuickConfianca.endereco) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { UIApplication.shared.open(u) }
+        if ProcessInfo.processInfo.arguments.contains("-endereco") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { UIApplication.shared.open(QuickConfianca.endereco) }
         }
         #endif
 
