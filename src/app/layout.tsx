@@ -315,8 +315,8 @@ export default function Layout({ children }: LayoutProps) {
         </div>
       </nav>
 
-      {/* Floating Chat Button */}
-      <FloatingChatButton />
+      {/* Floating Chat Button. Not on the clan chat: it would sit right on top of the send button. */}
+      {location.pathname !== "/cla/chat" && <FloatingChatButton />}
 
       {/* Missao de Boas-Vindas (onboarding gamificado): overlay sobre o app real */}
       {/* DESLIGADO (31/08): a missão antiga travava o dashboard ("Fase 2 de 2") e foi

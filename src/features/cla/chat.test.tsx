@@ -1,4 +1,5 @@
 /* The clan chat (25/12/2026): messages with game notices, report, block, and nothing shown while the server lacks it. */
+import { readFileSync } from "node:fs";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -91,6 +92,9 @@ describe("a tela do chat", () => {
 });
 
 describe("onde ele aparece", () => {
+  it("o botão da VANT IA não fica em cima do Enviar", () => {
+    expect(readFileSync("src/app/layout.tsx", "utf8")).toContain('location.pathname !== "/cla/chat" && <FloatingChatButton />');
+  });
   it("o balão mostra quantas são novas; sem o chat no servidor, não existe balão", async () => {
     const { unmount } = abrir(<BotaoChat />);
     expect(await screen.findByLabelText("Chat do clã, 2 mensagens novas")).toBeTruthy(); unmount();
