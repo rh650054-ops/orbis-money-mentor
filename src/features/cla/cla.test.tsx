@@ -56,7 +56,14 @@ afterEach(cleanup);
 describe("semana do clã", () => {
   it("dia cumprido, dia com falta (só a conta, sem nome), hoje, folga e futuro", () => {
     const p = painel([membro("eu", { vendeu: DIAS.slice(0, 3) }), membro("bia", { vendeu: [DIAS[0]!] })], [1, 2, 3, 5]);
-    expect(bolasDaSemana(p).map((b) => [b.tipo, b.texto])).toEqual([["feito", undefined], ["faltou", "1/2"], ["hoje", "1/2"], ["folga", undefined], ["futuro", undefined]]);
+    expect(bolasDaSemana(p).map((b) => [b.tipo, b.texto])).toEqual([["feito", undefined], ["faltou", "1/2"], ["hoje", "1/2"], ["folga", undefined], ["futuro", undefined], ["sabado", undefined]]);
+  });
+  it("sem pacto na semana, dia que passou fica vazio, nunca folga; o meu dia escolhido aparece", () => {
+    const p = { ...painel([membro("eu", { votou: [4], vendeu: [DIAS[2]!] })], []) };
+    expect(bolasDaSemana(p).map((b) => [b.tipo, b.texto])).toEqual([["vazio", undefined], ["vazio", undefined], ["hoje", "1/1"], ["meu", undefined], ["futuro", undefined], ["sabado", undefined]]);
+  });
+  it("o sábado conta quem saiu", () => {
+    expect(bolasDaSemana(painel([membro("eu", { vendeu: ["2027-01-16"] }), membro("bia")])).at(-1)).toEqual({ rotulo: "Sáb", tipo: "sabado", texto: "1/2" });
   });
   it("quem entrou no meio da semana não deve os dias de antes", () => {
     const novo = membro("novo", { entrou_em: "2027-01-13" });
@@ -123,6 +130,33 @@ describe("brasão", () => {
     expect([lista("simb"), lista("cor"), lista("campo")]).toEqual([[...SIMBOLOS].sort(), [...LISTA_CORES].sort(), [...LISTA_CAMPOS].sort()]);
   });
   it("sortear dá sempre um brasão válido", () => { expect(sortearBrasao(() => 0.999)).toMatchObject({ forma: 3, simb: SIMBOLOS.at(-1) }); });
+});
+
+describe("escolher os dias (bug achado pelo Rick na versão 53, 25/12)", () => {
+  const so = (votou: number[] | null, hoje = "2027-01-15") => ({ ...painel([membro("eu", { votou })], []), hoje });
+  it("sozinho no clã também escolhe: os dias da semana abrem o pacto", async () => {
+    banco.respostas.cla_estado = estado({ cla: { ...MEU, membros: 1 } });
+    banco.respostas.cla_painel = so(null, "2027-01-13");
+    abrir(<ClaPage />, "/cla", "/cla");
+    fireEvent.click(await screen.findByRole("button", { name: /Escolher meus dias/ }));
+    expect(screen.getByTestId("onde")).toHaveTextContent("/cla/pacto");
+  });
+  it("na sexta, a tela do clã lê o voto da semana que vem, não o desta", async () => {
+    banco.respostas.cla_estado = estado({ cla: { ...MEU, membros: 1 } });
+    banco.respostas.cla_painel = so([1, 3]);
+    abrir(<ClaPage />, "/cla", "/cla");
+    expect(await screen.findByText("Pacto da semana que vem")).toBeInTheDocument();
+    expect(await screen.findByText("Seg · Qua. Vale quando entrar mais 1")).toBeInTheDocument();
+    expect(banco.chamadas).toContainEqual(["cla_painel", { p_semana: "2027-01-18" }]);
+  });
+  it("sem escolher nada não confirma; escolhendo, grava", async () => {
+    banco.respostas.cla_painel = so(null, "2027-01-13");
+    abrir(<PactoPage />, "/cla/pacto");
+    expect(await screen.findByRole("button", { name: "ESCOLHA SEUS DIAS" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /^Sex/ }));
+    fireEvent.click(screen.getByRole("button", { name: "CONFIRMAR MEU DIA" }));
+    await waitFor(() => expect(banco.chamadas).toContainEqual(["cla_votar", { p_semana: DIAS[0], p_dias: [5] }]));
+  });
 });
 
 describe("Home, Foco e nome no ranking", () => {
