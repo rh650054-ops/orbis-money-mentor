@@ -48,6 +48,19 @@ export const SOM_FIM_DO_BLOCO: readonly Parcial[] = [
   { f: 523.25, t: 0.32, d: 0.8, p: 0.16, onda: "triangle" },
   { f: 1046.5, t: 0.32, d: 0.6, p: 0.05 },
 ];
+/** Pix of a sale landed in the bank (TEST). Rick 25/12/2026: "som de notificação das vendas que
+ *  caiu no banco igual hotmart". Original cash-register "cha-ching" (inspired by, not copied from,
+ *  any app's sound): a short low drawer knock with a click, then a bright ringing chime of
+ *  inharmonic partials that rings out, about 1 s. Nothing like the sale sound. */
+export const SOM_VENDA_APROVADA: readonly Parcial[] = [
+  { f: 196, t: 0, d: 0.07, p: 0.12, onda: "triangle" },
+  { f: 1318.51, t: 0, d: 0.035, p: 0.035, onda: "square" },
+  { f: 2637.02, t: 0.09, d: 0.9, p: 0.13 },
+  { f: 3951.07, t: 0.09, d: 0.7, p: 0.06 },
+  { f: 5919.91, t: 0.09, d: 0.45, p: 0.03 },
+  { f: 3135.96, t: 0.17, d: 0.8, p: 0.08 },
+  { f: 4698.63, t: 0.17, d: 0.5, p: 0.03 },
+];
 export const duracao = (som: readonly Parcial[]): number => Math.max(...som.map((x) => x.t + x.d));
 
 let ctx: AudioContext | null = null;
@@ -113,6 +126,14 @@ function primeiraVez(chave: string): boolean {
 export function vendaSalva(id?: string | null): boolean {
   if (id && !primeiraVez(`venda:${id}`)) return false;
   tocar(SOM_VENDA);
+  vibrar("venda");
+  return true;
+}
+
+/** A sale's Pix landed in the bank (TEST). One "venda caiu" sound per sale id. */
+export function vendaAprovada(id: string): boolean {
+  if (!primeiraVez(`aprovada:${id}`)) return false;
+  tocar(SOM_VENDA_APROVADA);
   vibrar("venda");
   return true;
 }

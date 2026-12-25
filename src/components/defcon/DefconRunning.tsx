@@ -24,6 +24,7 @@ import { BRAND_COLORS } from "@/shared/lib/theme-colors";
 import { ehAppDaLoja } from "@/shared/lib/platform";
 import { abrirLinkExterno } from "@/shared/lib/link-externo";
 import { DesfazerUltimaVenda } from "./desfazer-ultima-venda";
+import { AvisosVendaAprovada, testeVendaAprovadaLigado } from "@/features/venda-aprovada";
 
 /* Travas de lançamento — ver comentário no estado do componente. */
 const CONFIRMA_ACIMA = 300;   // acima disso: pergunta antes
@@ -95,6 +96,8 @@ export function DefconRunning({
   ticket,
 }: DefconRunningProps) {
   const { pix: pixBanco } = usePixDoBanco(!!userId && !onboardingMode);
+  // TEST (Rick, 17/12/2026): "venda anotada" → "venda aprovada" with plim-plim. Off in production.
+  const [vendaAprovadaTeste] = useState(() => !onboardingMode && testeVendaAprovadaLigado());
   const [showAddSale, setShowAddSale] = useState(false);
   const [saleValue, setSaleValue] = useState("");
   const [showConfirmEnd, setShowConfirmEnd] = useState(false);
@@ -738,6 +741,10 @@ export function DefconRunning({
               )}
             </span>
           </div>
+        )}
+
+        {vendaAprovadaTeste && userId && (
+          <AvisosVendaAprovada userId={userId} sessionSales={sessionSales || []} />
         )}
 
         {/* Quick sale buttons */}
