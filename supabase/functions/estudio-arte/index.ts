@@ -4,8 +4,8 @@
 // colocar o QR Pix REAL.
 // PROVEDOR: só a OpenAI GPT Image (secret OPENAI_API_KEY) — o MESMO gerador de imagem do ChatGPT.
 // 26/11/2026 (Rick): o Gemini saiu da VANT; não há segundo provedor de imagem.
-// v5: OpenAI usa gpt-image-2 (o mesmo do ChatGPT atual) com fallback 1.5 -> 1;
-// qualidade via OPENAI_IMAGE_QUALITY ("medium" — ~US$0,041 por arte 1024x1536).
+// Modelo e qualidade vêm do banco (ai_limites: imagem_modelo e imagem_qualidade). 25/12/2026: a
+// reserva é a linha 2.6, porque a 1.5 e a 1 já saíram da API (_shared/imagem-openai.ts).
 // v9 (custo + funil):
 //   - TRIAL (3 dias grátis) TAMBÉM gera arte, com limite menor, e a arte sai com
 //     marca d'água — pra baixar limpa ele assina. Antes o trial era tratado igual
@@ -17,6 +17,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { iaPermitidaNoServidor, respostaSemConsentimentoIa } from "../_shared/consentimento-ia.ts";
+import { custoDaImagem, modelosDeImagem, type UsoImagem } from "../_shared/imagem-openai.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": Deno.env.get("ALLOWED_ORIGIN") ?? "*",
@@ -93,10 +94,9 @@ Deno.serve(async (req) => {
     const qualidadeImagem = etapa === "esboco"
       ? "low"
       : ({ 1: "low", 2: "medium", 3: "high" } as Record<number, string>)[limNum("imagem_qualidade", 3)] ?? "high";
-    // Modelo da arte, tambem pelo banco (25/08/2026). O "mini" custa ~4,6x menos
-    // NA MESMA faixa de qualidade alta: US$ 0,054 contra US$ 0,20 por arte retrato.
-    // 1 = gpt-image-1-mini (barato)  2 = gpt-image-1.5  3 = gpt-image-2 (caro)
-    const modeloImagem = ({ 1: "gpt-image-1-mini", 2: "gpt-image-1.5", 3: "gpt-image-2" } as Record<number, string>)[limNum("imagem_modelo", 1)] ?? "gpt-image-1-mini";
+    // Modelo da arte, também pelo banco (ai_limites.imagem_modelo): 3 = gpt-image-2, 4 = 2.6 sunburst,
+    // 5 = 2.6 flare. Regras e preços em _shared/imagem-openai.ts.
+    const modelosImagem = modelosDeImagem(limNum("imagem_modelo", 3));
     if (!pagante && !trial && !liberadoTeste) return json({ error: "assinatura_necessaria" }, 403);
 
     // Tetos abertos na fase de teste. Não é "sem limite": é alto demais pra alguém
@@ -226,25 +226,14 @@ Deno.serve(async (req) => {
     // mais caro do app: uma arte custa US$ 0,165 (qualidade high) contra US$ 0,013
     // de uma mensagem de chat — 12x mais. Num video, o teto seria furado sem que
     // ninguem visse. Agora as duas escritas sao aguardadas antes de responder.
-    const okResp = async (imagem: string, mime: string, provedor: string) => {
+    const okResp = async (imagem: string, mime: string, provedor: string, uso?: UsoImagem) => {
       if (geracaoId) {
         try { await admin.from("estudio_geracoes").update({ provedor }).eq("id", geracaoId); }
         catch { /* auditoria nunca derruba a entrega da arte */ }
       }
-      // MEDIDOR DE GASTO: preço por imagem 1024x1536 no gpt-image (ago/2026):
-      // low US$0,005 | medium US$0,041 | high US$0,165.
+      // MEDIDOR DE GASTO: o disjuntor soma o que é gravado aqui (preços em _shared/imagem-openai.ts).
       try {
-        // Precos conferidos em 25/08/2026, ja' ajustados pro retrato 1024x1536 (~1,5x
-        // o preco do quadrado). Sem isto o medidor mentia: cobrava preco de modelo
-        // caro mesmo rodando o mini, e o disjuntor cortava antes da hora.
-        const tabelaPorModelo: Record<string, Record<string, number>> = {
-          "gpt-image-1-mini": { low: 0.008, medium: 0.017, high: 0.054 },
-          "gpt-image-1.5":    { low: 0.014, medium: 0.051, high: 0.200 },
-          "gpt-image-2":      { low: 0.017, medium: 0.063, high: 0.250 },
-        };
-        const usadoAgora = provedor.replace("openai:", "");
-        const tab = tabelaPorModelo[usadoAgora] ?? tabelaPorModelo["gpt-image-1.5"]!;
-        const usd = tab[qualidadeImagem] ?? 0.20;
+        const usd = custoDaImagem(provedor.replace("openai:", ""), qualidadeImagem, uso);
         await admin.from("ai_custos").insert({
           user_id: userId, servico: "imagem", modelo: `${provedor}:${qualidadeImagem}`,
           qtd: 1, unidade: "imagem", custo_usd: usd,
@@ -322,9 +311,8 @@ ${REGRAS_COMUNS}`;
       // 1024x1536: medium ~US$0,04 | high ~US$0,17 (~R$0,90). Pra voltar ao
       // barato, é só criar o secret OPENAI_IMAGE_QUALITY = "medium".
       const oQuality = qualidadeImagem;
-      // Tenta o modelo atual primeiro; se a conta/endpoint não aceitar, cai pro legado.
-      const oModels = [...new Set([modeloImagem, "gpt-image-1.5", "gpt-image-1"])];
-      for (const om of oModels) {
+      // Tenta o modelo escolhido primeiro; se a OpenAI recusar (400/404), vai pro próximo.
+      for (const om of modelosImagem) {
         try {
           // Com referência: images/edits (multipart). Sem: images/generations.
           let r: Response;
@@ -338,7 +326,9 @@ ${REGRAS_COMUNS}`;
             r = await fetch("https://api.openai.com/v1/images/edits", {
               method: "POST",
               headers: { Authorization: `Bearer ${okey}` },
-              // 220s: em qualidade high a OpenAI passa de 90s — com o prazo antigo a\n              // arte era abortada no meio (TimeoutError em 14/08/2026).\n              signal: AbortSignal.timeout(220000),
+              // 220s: em qualidade high a OpenAI passa de 90s; com o prazo antigo a arte era
+              // abortada no meio (TimeoutError em 14/08/2026).
+              signal: AbortSignal.timeout(220000),
               body: fd,
             });
           } else {
@@ -352,7 +342,7 @@ ${REGRAS_COMUNS}`;
           if (r.ok) {
             const j = await r.json();
             const b64 = j?.data?.[0]?.b64_json;
-            if (b64) return await okResp(b64, "image/png", `openai:${om}`);
+            if (b64) return await okResp(b64, "image/png", `openai:${om}`, j?.usage);
             console.error("openai sem imagem", om);
             break;
           } else {
