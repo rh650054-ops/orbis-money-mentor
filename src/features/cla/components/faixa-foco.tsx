@@ -2,10 +2,12 @@
    Shows the month: total, place, how much to pass the next clan and the league bar. */
 import { useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { useClaEstado, useClaRanking } from "../api/use-cla";
+import { useClaEstado, useClaGuerra, useClaRanking } from "../api/use-cla";
+import { testeLigado } from "../teste/simulador";
 import { somarMinhaVenda } from "../lib/ao-vivo";
 import { ligaDe, progressoLiga, proximaLiga } from "../lib/liga";
 import { Brasao } from "./brasao";
+import { FaixaGuerra } from "./faixa-guerra";
 import { Barra, CORAL, Etiqueta, OK, OURO, reais } from "./pecas";
 
 export function ClaFaixaFoco({ userId, vendido }: { userId: string | undefined; vendido: number }) {
@@ -13,11 +15,14 @@ export function ClaFaixaFoco({ userId, vendido }: { userId: string | undefined; 
   const estado = useClaEstado(userId);
   const cla = estado.data?.cla;
   const ranking = useClaRanking(!!cla && cla.membros >= 2);
+  const guerra = useClaGuerra(!!cla).data;
+  const teste = testeLigado();
   // how much I had sold when this list was read: the difference is what the server did not count yet
   const base = useRef({ lido: 0, vendido });
   if (base.current.lido !== ranking.dataUpdatedAt) base.current = { lido: ranking.dataUpdatedAt, vendido };
   if (!cla || !ranking.data) return null;
-  const r = somarMinhaVenda(ranking.data, vendido - base.current.vendido);
+  if (guerra?.fase === "vivo") return <FaixaGuerra guerra={guerra} />;
+  const r = somarMinhaVenda(ranking.data, teste ? 0 : vendido - base.current.vendido); // a real sale never enters the test
   const i = r.findIndex((c) => c.meu), eu = r[i], alvo = r[i - 1];
   if (!eu) return null;
   const liga = ligaDe(eu.total), prox = proximaLiga(eu.total);
@@ -38,7 +43,7 @@ export function ClaFaixaFoco({ userId, vendido }: { userId: string | undefined; 
         <Barra pct={progressoLiga(eu.total)} />
         {prox && <img src={prox.icone} alt="" className="w-7 h-7 object-contain" style={{ filter: "grayscale(1) brightness(.6)" }} />}
       </span>
-      <span className="block text-[12px] mt-1" style={{ color: "#a9a294" }}>O clã vendeu {reais(eu.hoje)} hoje</span>
+      <span className="block text-[12px] mt-1" style={{ color: "#a9a294" }}>{teste ? "Clã de teste. A venda daqui é de verdade." : `O clã vendeu ${reais(eu.hoje)} hoje`}</span>
     </button>
   );
 }

@@ -50,3 +50,13 @@ export const sugestoesSchema = z.array(z.object({ user_id: z.string(), nome: z.s
 export const previaSchema = claBase.extend({ membros: z.number(), capitao: z.string().nullable() });
 export const selosSchema = z.array(z.object({ user_id: z.string(), nome: z.string(), brasao: brasaoSchema, nivel: z.number() }));
 export type Selo = z.infer<typeof selosSchema>[number];
+
+/** Saturday war (test build). `valor` only comes for my own sale. */
+export const guerraSchema = z.object({
+  fase: z.enum(["espera", "vespera", "vivo", "fim"]), sabado: z.string(),
+  clas: z.array(claBase.omit({ id: true }).extend({ cla_id: z.string(), membros: z.number(), total: z.coerce.number(), posicao: z.number(), meu: z.boolean() })),
+  golpes: z.array(z.object({ nome: z.string(), eu: z.boolean(), valor: z.number().nullable(), em: z.string() })),
+  time: z.array(z.object({ user_id: z.string(), nome: z.string(), eu: z.boolean(), saiu: z.boolean() })),
+});
+export type Guerra = z.infer<typeof guerraSchema>;
+export type ClaGuerra = Guerra["clas"][number];

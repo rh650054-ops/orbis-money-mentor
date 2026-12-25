@@ -3,16 +3,16 @@ import { useEffect, useState } from "react";
 import { Check, Moon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { X1Avatar } from "@/components/x1/X1Avatar";
-import { getBrazilDate } from "@/shared/lib/date-utils";
 import { useClaPainel } from "../api/use-cla";
 import { useVotar } from "../api/use-cla-mutations";
 import { Brasao } from "../components/brasao";
 import { Carregando, Cartao, Etiqueta, Falhou, OK, OURO, Rotulo, SUAVE, Tela } from "../components/pecas";
+import { hojeDoCla } from "../teste/simulador";
 import { DIAS, diasTexto, segundaDe, semanaDoPacto, semanaTexto, somaDias } from "../lib/semana";
 
 export default function PactoPage() {
   const navigate = useNavigate();
-  const hoje = getBrazilDate();
+  const hoje = hojeDoCla();
   const [semana, setSemana] = useState(() => semanaDoPacto(hoje));
   const painel = useClaPainel(true, semana);
   const votar = useVotar();

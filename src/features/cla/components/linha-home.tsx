@@ -2,7 +2,8 @@
 import type { ReactNode } from "react";
 import { ChevronRight, Shield } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useClaEstado, useClaRanking } from "../api/use-cla";
+import { useClaEstado, useClaGuerra, useClaRanking } from "../api/use-cla";
+import { testeLigado } from "../teste/simulador";
 import { Brasao } from "./brasao";
 
 function Linha({ icone, titulo, sub, corSub, rotulo }: { icone: ReactNode; titulo: string; sub: string; corSub?: string; rotulo?: string }) {
@@ -20,9 +21,10 @@ const Selo = () => <span className="w-10 h-10 rounded-xl grid place-items-center
 export function ClaLinhaHome({ userId, padrao }: { userId: string | undefined; padrao: ReactNode }) {
   const { data } = useClaEstado(userId);
   const posicao = useClaRanking((data?.cla?.membros ?? 0) >= 2, false).data?.find((c) => c.meu)?.posicao;
+  const guerra = useClaGuerra(!!data?.cla).data, naGuerra = guerra?.fase === "vivo" ? guerra.clas.find((c) => c.meu) : undefined;
   if (data?.cla) {
     const { nome, brasao, nivel, membros, na_rua } = data.cla;
-    const sub = membros < 2 ? "Chame mais 1 e o clã já vale" : (na_rua ? `${na_rua} na rua agora` : "Ninguém na rua ainda") + (posicao ? ` · ${posicao}º no mês` : "");
+    const sub = (testeLigado() ? "Teste · " : "") + (naGuerra ? `Guerra ao vivo · ${naGuerra.posicao}º lugar` : membros < 2 ? "Chame mais 1 e o clã já vale" : (na_rua ? `${na_rua} na rua agora` : "Ninguém na rua ainda") + (posicao ? ` · ${posicao}º no mês` : ""));
     return <Linha icone={<Brasao brasao={brasao} nivel={nivel} tamanho={42} />} titulo={nome} sub={sub} corSub={na_rua && membros > 1 ? "var(--orbis-green, #3DD68C)" : undefined} rotulo={`Clã ${nome}. ${sub}`} />;
   }
   if (data?.convites.length) return <Linha icone={<Selo />} titulo="Competição" sub={`${data.convites[0]!.por} te chamou pro clã ${data.convites[0]!.nome}`} />;

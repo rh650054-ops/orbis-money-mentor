@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import "@/components/x1/x1.css";
+import { BarraTeste } from "../teste/barra-teste";
 
 export const OURO = "#F5B800", OK = "#3DD68C", CORAL = "#ff7d8c", APAGADO = "#8f887c", SUAVE = "#b3ab9c", CLARO = "#e9e4d8";
 export const reais = (v: number) => `R$ ${Math.round(v).toLocaleString("pt-BR")}`;
@@ -40,6 +41,7 @@ export function Tela({ titulo, voltar, direita, children, rodape }: { titulo: st
   const navigate = useNavigate();
   return (
     <div className={`max-w-lg mx-auto text-white ${rodape ? "pb-28" : "pb-6"}`}>
+      <BarraTeste />
       <header className="flex items-center gap-1 min-h-11">
         <button type="button" onClick={() => navigate(voltar)} aria-label="Voltar" className="w-11 h-11 -ml-3 grid place-items-center" style={{ color: SUAVE }}><ArrowLeft className="w-5 h-5" /></button>
         <h1 className="flex-1 text-[12px] font-black tracking-[.13em] uppercase" style={{ color: SUAVE }}>{titulo}</h1>

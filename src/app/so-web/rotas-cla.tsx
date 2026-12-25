@@ -8,6 +8,7 @@ const ClaPage = lazyWithReload(() => import("@/features/cla/routes/cla-page"));
 const CriarClaPage = lazyWithReload(() => import("@/features/cla/routes/criar-page"));
 const ChamarClaPage = lazyWithReload(() => import("@/features/cla/routes/chamar-page"));
 const PactoClaPage = lazyWithReload(() => import("@/features/cla/routes/pacto-page"));
+const GuerraClaPage = lazyWithReload(() => import("@/features/cla/routes/guerra-page"));
 const RankingClasPage = lazyWithReload(() => import("@/features/cla/routes/ranking-clas-page"));
 const EntrarClaPage = lazyWithReload(() => import("@/features/cla/routes/entrar-page"));
 
@@ -17,6 +18,7 @@ export const rotasCla = (): ReactNode => [
     <Route key="cla-editar" path="/cla/editar" element={<FeatureErrorBoundary title="Nome e brasão"><CriarClaPage key="editar" editar /></FeatureErrorBoundary>} />,
     <Route key="cla-chamar" path="/cla/chamar" element={<FeatureErrorBoundary title="Chamar pro clã"><ChamarClaPage /></FeatureErrorBoundary>} />,
     <Route key="cla-pacto" path="/cla/pacto" element={<FeatureErrorBoundary title="Pacto da semana"><PactoClaPage /></FeatureErrorBoundary>} />,
+    <Route key="cla-guerra" path="/cla/guerra" element={<FeatureErrorBoundary title="Guerra de sábado"><GuerraClaPage /></FeatureErrorBoundary>} />,
     <Route key="cla-ranking" path="/cla/ranking" element={<FeatureErrorBoundary title="Ranking dos clãs"><RankingClasPage /></FeatureErrorBoundary>} />,
     <Route key="cla-entrar" path="/cla/entrar/:codigo" element={<FeatureErrorBoundary title="Convite do clã"><EntrarClaPage /></FeatureErrorBoundary>} />,
   ];
