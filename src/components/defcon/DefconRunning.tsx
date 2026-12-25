@@ -10,7 +10,7 @@ import { DefconBlock, type MotivoPausa } from "@/hooks/useDefconChallenge";
 import { DefconQuickSaleButtons } from "./DefconQuickSaleButtons";
 import { DefconOccurrenceModal } from "./DefconOccurrenceModal";
 import { DefconSmartNotification } from "./DefconSmartNotification";
-import { DefconX1Live } from "@/app/so-web";
+import { ClaFaixaFoco, DefconX1Live } from "@/app/so-web";
 import { DefconBlockReport } from "./DefconBlockReport";
 import type { X1LiveState } from "@/hooks/useX1DefconAlert";
 import QuickExpenseButton from "@/components/QuickExpenseButton";
@@ -640,6 +640,8 @@ export function DefconRunning({
             <DefconX1Live x1={x1Live} />
           </div>
         )}
+        {/* Clã (25/12): sem X1 hoje, a faixa mostra o clã no mês. Com X1, a do X1 continua como era */}
+        {x1Live && !x1Live.hasDuel && <div className="mt-2 flex justify-center empty:hidden"><ClaFaixaFoco userId={userId} vendido={totalSold} /></div>}
         {foco && <div className="mt-2 flex justify-center">{foco}</div>}
       </div>
 

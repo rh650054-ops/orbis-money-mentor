@@ -5,6 +5,7 @@ import type { Plano } from "../lib/plano";
 import { membroDesde } from "../lib/plano";
 import { Botao, COR } from "@/shared/components/vant-ui";
 import { FotoConta } from "./foto-conta";
+import { ClaSeloDe } from "@/app/so-web";
 
 export function CardPrincipal({ conta, plano, onFoto, onEditar }: { conta: Conta; plano: Plano; onFoto: () => void; onEditar: () => void }) {
   const cidade = [conta.city, conta.state].filter(Boolean).join(" · ");
@@ -30,6 +31,7 @@ export function CardPrincipal({ conta, plano, onFoto, onEditar }: { conta: Conta
               </span>
             )}
           </div>
+          <div className="-ml-1.5 empty:hidden"><ClaSeloDe userId={conta.user_id} tamanho={22} comNome /></div>
           {cidade && <p className="text-[13px] font-semibold flex items-center gap-1" style={{ color: COR.suave }}><MapPin className="w-3.5 h-3.5" />{cidade}</p>}
           {desde && <p className="text-[12px]" style={{ color: COR.apagado }}>Membro desde {desde}</p>}
         </div>

@@ -5,7 +5,7 @@ import { AvatarRanking, NomeComSelo } from "./AvatarRanking";
 import { Crown, Swords } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
-import { TEM_X1 } from "@/app/so-web";
+import { ClaSelo, TEM_X1 } from "@/app/so-web";
 
 type Variant = "mensal" | "semanal" | "premium";
 
@@ -86,7 +86,7 @@ function Col({ entry, position, avatarSize, barHeight, champion, green, formatCu
           <PodAvatar url={entry.avatar_url} name={entry.nome_usuario} size={avatarSize} color={avatarColor} glow={avatarGlow} icon={tier.icon} online={online} />
         </div>
         <NomeComSelo nome={entry.nome_usuario} verificado={entry.verificado} curto centro seloSize={13}
-          className="text-[13px] font-black mt-2 px-0.5" style={{ color: avatarColor }} />
+          className="text-[13px] font-black mt-2 px-0.5" style={{ color: avatarColor }}><ClaSelo userId={entry.user_id} tamanho={17} /></NomeComSelo>
         <p className="text-white text-[14px] font-black">{formatCurrency(entry.faturamento_total_mes || 0)}</p>
         <p className="text-[10px] font-black tracking-wider" style={{ color: avatarColor }}>{tier.label}</p>
       </button>

@@ -16,7 +16,7 @@ import { ConviteCadastro } from "@/features/produtos";
 import { travaPro, useAcessoQuery } from "@/shared/api/acesso";
 import { emitMissionEvent } from "@/shared/lib/missionEvents";
 import { DayStartPopup } from "@/components/DayStartPopup";
-import { TEM_X1, WeeklyChallengeDashboardCard, isWeeklyTicketPending, WEEKLY_TICKET_DONE_EVENT } from "@/app/so-web";
+import { ClaAvisoHome, ClaLinhaHome, TEM_X1, WeeklyChallengeDashboardCard, isWeeklyTicketPending, WEEKLY_TICKET_DONE_EVENT } from "@/app/so-web";
 import { useMonthlyGoalRequired } from "@/hooks/useMonthlyGoalRequired";
 // Vant 2.0 (set/2026): blocos do dashboard novo + onboarding
 import RankingCard from "@/components/RankingCard";
@@ -67,6 +67,7 @@ export default function Index() {
   const [monthlyGoal, setMonthlyGoal] = useState(4200);
   const [dailyGoalPlan, setDailyGoalPlan] = useState(0); // meta do dia definida pelo usuário (mesma do DEFCON / daily_goal_plans)
   const [nickname, setNickname] = useState<string>("");
+  const [foto, setFoto] = useState<string | null | undefined>(undefined);
   // 05/12 (build 46): null = live data; "HH:MM" = offline, showing the account's data of that time; "indisponivel" = offline, nothing kept
   const [dadosDe, setDadosDe] = useState<string | null>(null);
   const [startDate, setStartDate] = useState("");
@@ -227,7 +228,7 @@ export default function Index() {
 
     // Fan-out: profile + today + week + month in parallel (was 4 serial awaits).
     const respostas = await Promise.all([
-      supabase.from("profiles").select("monthly_goal, nickname").eq("user_id", user.id).maybeSingle(),
+      supabase.from("profiles").select("monthly_goal, nickname, avatar_url").eq("user_id", user.id).maybeSingle(),
       supabase.from("daily_sales").select("*").eq("user_id", user.id).eq("date", today),
       supabase.from("daily_sales").select("*").eq("user_id", user.id).gte("date", sessentaDiasAtras).order("date", { ascending: true }),
       supabase.from("daily_sales").select("*").eq("user_id", user.id).gte("date", dateStart).lte("date", dateEnd).order("date", { ascending: false }).limit(30),
@@ -256,7 +257,7 @@ export default function Index() {
       setDadosDe(null);
     }
     const [profile, todayData, weekData, monthData, todayChallenge, monthExpenses, todayGoalPlan, diasTrabalhadosRpc] = dados as [
-      { monthly_goal: number | null; nickname: string | null } | null, any[] | null, any[] | null, any[] | null,
+      { monthly_goal: number | null; nickname: string | null; avatar_url?: string | null } | null, any[] | null, any[] | null, any[] | null,
       any[] | null, any[] | null, { daily_goal: number } | null, unknown,
     ];
 
@@ -277,6 +278,7 @@ export default function Index() {
     if (profile?.nickname) {
       setNickname(profile.nickname);
     }
+    setFoto(profile?.avatar_url ?? null);
 
     const aggregatedToday = todayData && todayData.length > 0 ? {
       total_profit: todayData.reduce((sum, entry) => sum + (entry.total_profit || 0), 0),
@@ -534,7 +536,7 @@ export default function Index() {
           {dadosDe === "indisponivel" ? "Sem internet · seus dados aparecem quando a conexão voltar" : `Sem internet · mostrando seus dados de ${dadosDe}`}
         </p>
       )}
-      <HeaderV9 nome={nickname || "vendedor"} chama={<ChamaTopo userId={user.id} onAbrir={() => setPainelChama(true)} />} />
+      <HeaderV9 nome={nickname || "vendedor"} foto={foto} onFoto={() => navigate("/profile")} chama={<ChamaTopo userId={user.id} onAbrir={() => setPainelChama(true)} />} />
       <ConstanciaPainel userId={user.id} open={painelChama} onOpenChange={setPainelChama} />
       {/* 05/11 (Rick): the DEFCON 4 closed → "Aperte pra acender o fogo" → the +1 plays once → "Combinado!" opens the calendar panel */}
       {fimDoDia && constancia.data && <FimDoDia c={constancia.data} hoje={getBrazilDate()} onFechar={() => { setFimDoDia(false); setPainelChama(true); }} />}
@@ -568,6 +570,7 @@ export default function Index() {
             />
           )}
         </div>
+        <div><ClaAvisoHome userId={user.id} /></div>
         <div><ConfirmarEmailNudge userId={user.id} /></div>
         <div><CobrancaDoCorre userId={user.id} vendidoHoje={dailyProfit} onComecar={() => navigate("/daily-goals")} /></div>
         <div><WeeklyChallengeDashboardCard /></div>
@@ -613,8 +616,9 @@ export default function Index() {
           O RankingCard já desenha o próprio título "Ranking" — não pode ter outro
           por fora (aparecia duas vezes). */}
       <RankingCard userId={user.id} onClick={() => navigate('/ranking')} />
-      {/* Competições: web/Android only (not part of the iPhone app, app/so-web) */}
-      {TEM_X1 && <CompeticaoRow onClick={() => navigate('/competitions')} />}
+      {/* Competições: web/Android only (not part of the iPhone app, app/so-web). 25/12: with a clan, the row
+          shows its crest and opens it; the Arena X1 and Competições stay one tap away, inside /cla. */}
+      {TEM_X1 && <ClaLinhaHome userId={user.id} padrao={<CompeticaoRow onClick={() => navigate('/competitions')} />} />}
 
 
 

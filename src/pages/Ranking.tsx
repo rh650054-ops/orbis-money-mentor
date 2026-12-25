@@ -31,7 +31,7 @@ import { ConviteProduto } from "@/features/produtos";
 import { OcultarResultado, useRankingOculto } from "@/components/ranking/OcultarResultado";
 import { blobDeDataUrl } from "@/shared/lib/blob-de-data-url";
 import { compartilharArquivo } from "@/shared/lib/compartilhar";
-import { RankingAbas, TEM_PREMIO } from "@/app/so-web";
+import { ClaSelosProvider, RankingAbas, TEM_PREMIO } from "@/app/so-web";
 
 const motivationalPhrases = [
   "Dominando o jogo com excelência!",
@@ -483,6 +483,7 @@ function FaturamentoLeague({ ranking, currentUserStats, hasParticipated, formatC
   }
 
   return (
+    <ClaSelosProvider ids={ranking.map((e) => e.user_id)}>
     <div className="space-y-4">
       <RankingPodium top1={top1} top2={top2} top3={top3} formatCurrency={formatCurrency} onOpenProfile={onOpenProfile} variant={variant}
         premioPara={TEM_PREMIO ? liderDoPremio(ranking)?.entry.user_id ?? null : null}
@@ -499,6 +500,7 @@ function FaturamentoLeague({ ranking, currentUserStats, hasParticipated, formatC
         <PonteFinancas faturamento={Number(currentUserStats.faturamento_total_mes) || 0} formatCurrency={formatCurrency} />
       )}
     </div>
+    </ClaSelosProvider>
   );
 }
 

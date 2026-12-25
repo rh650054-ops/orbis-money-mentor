@@ -244,7 +244,7 @@ export default function Layout({ children }: LayoutProps) {
         style={{ paddingTop: 'max(env(safe-area-inset-top), 0.5rem)' }}
       >
         {/* Back button - hidden on the bottom-nav tabs (a tab has nowhere to go back to) and on pages that already have their own */}
-        {!["/", "/my-account", "/settings", "/products", "/rewards", "/benefits", "/competitions", "/x1", "/tributario", "/meu-extrato", "/verificar", "/daily-goals", "/insights"].includes(location.pathname) && (
+        {!["/", "/my-account", "/settings", "/products", "/rewards", "/benefits", "/competitions", "/x1", "/tributario", "/meu-extrato", "/verificar", "/daily-goals", "/insights"].includes(location.pathname) && !/^\/cla(\/|$)/.test(location.pathname) && (
           <div className="mb-2 md:hidden">
             <BackButton to={location.pathname === "/profile" ? "/" : undefined} />
           </div>
