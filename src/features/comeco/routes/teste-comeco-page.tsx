@@ -12,7 +12,7 @@ import { InicioCombinado } from "../components/inicio-combinado";
 import { PedirAviso } from "../components/pedir-aviso";
 import { AbraPeloIcone, EsperaTeste, FimTeste, IntroTeste } from "../components/telas-do-teste";
 import { mandarAviso } from "../lib/aviso";
-import { avisoDaHora, avisoDeQuemNaoAbriu, diasPraVender } from "../lib/dias";
+import { avisoDaHora, avisoDeQuemNaoAbriu, curto, diasPraVender, fimDoTeste } from "../lib/dias";
 import { ehLinkDeTeste, guardarEstado, INICIAL, lerEstado, type EstadoTeste, type Passo } from "../lib/estado";
 import { useManifestoDeTeste } from "../lib/use-manifesto";
 
@@ -56,7 +56,8 @@ export default function TesteComecoPage() {
   if (!ehLinkDeTeste(window.location.hostname)) return <Navigate to="/" replace />;
 
   const plano = calcularPlano({ metaMensal: e.metaMensal, diasSemana: e.diasSemana, horasDia: e.horasDia, horaInicio: e.hora });
-  const dias = diasPraVender(getBrazilDate());
+  const cadastro = getBrazilDate(); // the test pretends the person signed up today
+  const dias = diasPraVender(cadastro);
   const dia = dias.find((d) => d.data === e.data) ?? dias[0]!;
   const hora = e.hora ?? 9;
   const quando = `${dia.quando === "amanhã" ? "amanhã" : dia.semana} às ${hora}h`;
@@ -79,13 +80,13 @@ export default function TesteComecoPage() {
         diasSemana={e.diasSemana} setDiasSemana={(diasSemana) => mudar({ diasSemana })} horasDia={e.horasDia} setHorasDia={(horasDia) => mudar({ horasDia })}
         onCalcular={() => setPasso("ato3")} />);
     case "ato3": return ato(<Ato3 plano={plano} onAvancar={() => setPasso("dia")} />);
-    case "dia": return <DiaEHora dias={dias} diaria={plano.diaria} data={e.data} hora={e.hora}
+    case "dia": return <DiaEHora dias={dias} cadastro={cadastro} diaria={plano.diaria} data={e.data} hora={e.hora}
       onMarcar={(data, h) => { mudar({ data, hora: h, agora: false }); setPasso("aviso"); }}
       onAgora={() => { mudar({ agora: true }); setPasso("foco"); }} />;
     case "aviso": return <PedirAviso quando={quando} aviso={avisoDaHora(hora, plano.diaria)}
       onResposta={(aviso) => { mudar(aviso === "liberado" ? { aviso, toques: e.toques + 2 } : { aviso }); setPasso("combinado"); }} />;
     case "combinado": return <Combinado quando={`${dia.semana[0]!.toUpperCase()}${dia.semana.slice(1)} às ${hora}h.`} diaria={plano.diaria} horas={e.horasDia}
-      valorHora={plano.hora} temAviso={e.aviso === "liberado"} onPronto={() => setPasso("espera")} onTreino={() => setPasso("treino")} />;
+      valorHora={plano.hora} testeAte={curto(fimDoTeste(cadastro, dia.data))} temAviso={e.aviso === "liberado"} onPronto={() => setPasso("espera")} onTreino={() => setPasso("treino")} />;
     case "espera": return <EsperaTeste quando={quando} temAviso={e.aviso === "liberado"} segundos={SEGUNDOS}
       mandar={(qual) => mandarAviso(qual === "hora" ? avisoDaHora(hora, plano.diaria) : avisoDeQuemNaoAbriu(hora), SEGUNDOS)}
       onInicio={() => setPasso("inicio")} onFoco={() => setPasso("foco")} />;

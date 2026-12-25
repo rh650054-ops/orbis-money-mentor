@@ -1,6 +1,6 @@
-/* Which days a new vendor can mark as the first selling day (25/12/2026).
-   The free trial is the sign-up day + 3 days, so only those 3 days are offered: a day outside the
-   trial would send the person to the paywall instead of the street. */
+/* Which days a new vendor can mark, and until when the free test goes (rule under test, 25/12/2026):
+   the 3 free days count from the MARKED day (it is day 1), and nothing goes past 7 days after the
+   sign-up. Dates are Brasília calendar days (yyyy-mm-dd); the test ends at 23:59 of the last one. */
 export interface DiaDeVenda {
   data: string; // YYYY-MM-DD
   curto: string; // "sáb 26"
@@ -8,19 +8,38 @@ export interface DiaDeVenda {
   quando: string; // "amanhã"
 }
 
-export const DIAS_DE_TESTE = 3;
+export const DIAS_GRATIS = 3;
+export const LIMITE_DO_CADASTRO = 7;
 const SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"] as const;
-const QUANDO = ["amanhã", "depois", "em 3 dias"] as const;
 
-export function diasPraVender(hoje: string): DiaDeVenda[] {
-  const base = new Date(`${hoje}T12:00:00Z`);
-  return QUANDO.map((quando, i) => {
-    const d = new Date(base);
-    d.setUTCDate(d.getUTCDate() + i + 1);
-    const semana = SEMANA[d.getUTCDay()] ?? "";
-    return { data: d.toISOString().slice(0, 10), curto: `${semana.slice(0, 3)} ${d.getUTCDate()}`, semana, quando };
+/** Calendar arithmetic at noon UTC: no timezone or daylight saving can move the day. */
+export function somarDias(dia: string, n: number): string {
+  const d = new Date(`${dia}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+const distancia = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+const semanaDe = (dia: string) => SEMANA[new Date(`${dia}T12:00:00Z`).getUTCDay()] ?? "";
+export const curto = (dia: string) => `${semanaDe(dia).slice(0, 3)} ${Number(dia.slice(8))}`;
+
+/** From tomorrow to the sign-up limit. */
+export function diasPraVender(hoje: string, cadastro: string = hoje): DiaDeVenda[] {
+  const total = Math.max(0, distancia(hoje, somarDias(cadastro, LIMITE_DO_CADASTRO)));
+  return Array.from({ length: total }, (_, i) => {
+    const data = somarDias(hoje, i + 1);
+    return { data, curto: curto(data), semana: semanaDe(data), quando: i === 0 ? "amanhã" : i === 1 ? "depois" : `em ${i + 1} dias` };
   });
 }
+
+/** Last free day (until 23:59 in Brasília). */
+export function fimDoTeste(cadastro: string, marcado: string): string {
+  const cheio = somarDias(marcado, DIAS_GRATIS - 1);
+  const limite = somarDias(cadastro, LIMITE_DO_CADASTRO);
+  return cheio < limite ? cheio : limite;
+}
+
+/** How many free selling days the marked day really gives (3, or fewer near the limit). */
+export const diasQueSobram = (cadastro: string, marcado: string) => Math.max(0, distancia(marcado, fimDoTeste(cadastro, marcado)) + 1);
 
 export const reais = (n: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(Math.round(n));

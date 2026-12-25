@@ -1,7 +1,7 @@
 /* "Que dia você vai vender?": day (inside the free trial) + start hour. */
 import { useState } from "react";
 import type { DiaDeVenda } from "../lib/dias";
-import { reais } from "../lib/dias";
+import { curto, diasQueSobram, fimDoTeste, reais } from "../lib/dias";
 import { Casca, Fantasma, Titulo } from "./casca";
 
 const ATALHOS = [7, 8, 9, 10];
@@ -11,6 +11,7 @@ const DESLIGADO = { background: "#101010", border: "1px solid rgba(255,255,255,.
 
 interface Props {
   dias: DiaDeVenda[];
+  cadastro: string;
   diaria: number;
   data: string | null;
   hora: number | null;
@@ -18,12 +19,13 @@ interface Props {
   onAgora: () => void;
 }
 
-export function DiaEHora({ dias, diaria, data: dataInicial, hora: horaInicial, onMarcar, onAgora }: Props) {
+export function DiaEHora({ dias, cadastro, diaria, data: dataInicial, hora: horaInicial, onMarcar, onAgora }: Props) {
   const [data, setData] = useState(dataInicial ?? dias[0]?.data ?? "");
   const [hora, setHora] = useState(horaInicial);
   const [todas, setTodas] = useState(false);
   const dia = dias.find((d) => d.data === data);
-  const ultimo = dias[dias.length - 1];
+  const sobram = dia ? diasQueSobram(cadastro, dia.data) : 0;
+  const fim = dia ? fimDoTeste(cadastro, dia.data) : "";
   const horas = hora != null && !ATALHOS.includes(hora) ? [...ATALHOS.slice(0, 3), hora] : ATALHOS;
 
   return (
@@ -38,12 +40,12 @@ export function DiaEHora({ dias, diaria, data: dataInicial, hora: horaInicial, o
     }>
       <p className="text-[10.5px] font-extrabold uppercase tracking-[.18em] mb-2" style={{ color: "#7E7869" }}>Seu primeiro dia</p>
       <Titulo linha="Que dia você" ouro="vai vender?" />
-      <div className="mt-6 grid grid-cols-3 gap-2" role="group" aria-label="Dia">
+      <div className="mt-6 grid grid-cols-4 gap-2" role="group" aria-label="Dia">
         {dias.map((d) => (
           <button key={d.data} type="button" aria-pressed={d.data === data} onClick={() => setData(d.data)}
-            className="orbis-press h-16 rounded-[14px]" style={d.data === data ? LIGADO : DESLIGADO}>
-            <small className="block text-[11.5px] font-semibold">{d.quando}</small>
-            <b className="block text-[16px] font-extrabold">{d.curto}</b>
+            className="orbis-press h-[58px] rounded-[14px]" style={d.data === data ? LIGADO : DESLIGADO}>
+            <small className="block text-[11px] font-semibold">{d.quando}</small>
+            <b className="block text-[15px] font-extrabold">{d.curto}</b>
           </button>
         ))}
       </div>
@@ -64,17 +66,16 @@ export function DiaEHora({ dias, diaria, data: dataInicial, hora: horaInicial, o
           ))}
         </div>
       )}
-      <div className="mt-6 flex items-center rounded-[16px] px-4 py-3.5 text-left"
-        style={{ background: "rgba(245,184,0,.10)", border: "1px solid rgba(245,184,0,.4)" }}>
-        {dia && ultimo && dia.data === ultimo.data ? (
-          <span className="text-[13.5px] leading-snug" style={{ color: "#D4CDBD" }}>
-            Seu teste grátis vai até {ultimo.semana}, dia {Number(ultimo.data.slice(8))}. Marcando antes, você usa mais dias.
-          </span>
-        ) : (
-          <>
-            <span className="flex-1 text-[14px]" style={{ color: "#B9B3A6" }}>Sua meta de {dia?.semana}</span>
-            <strong className="orbis-num text-[21px] font-extrabold" style={{ color: "#F5B800" }}>{reais(diaria)}</strong>
-          </>
+      <div className="mt-6 rounded-[16px] px-4 py-3 text-left" style={{ background: "rgba(245,184,0,.10)", border: "1px solid rgba(245,184,0,.4)" }}>
+        <div className="flex items-center">
+          <span className="flex-1 text-[14px]" style={{ color: "#B9B3A6" }}>Sua meta de {dia?.semana}</span>
+          <strong className="orbis-num text-[21px] font-extrabold" style={{ color: "#F5B800" }}>{reais(diaria)}</strong>
+        </div>
+        {dia && (
+          <p className="mt-2 pt-2 text-[13.5px] leading-snug" style={{ color: "#D4CDBD", borderTop: "1px solid rgba(245,184,0,.2)" }}>
+            {sobram >= 3 ? <>Seus 3 dias grátis: de <b>{dia.curto}</b> até <b>{curto(fim)}</b>, às 23:59.</>
+              : <>Marcando aqui, {sobram === 1 ? "sobra só 1 dia grátis" : `sobram só ${sobram} dias grátis`}. O teste acaba <b>{curto(fim)}</b>, 7 dias depois do cadastro.</>}
+          </p>
         )}
       </div>
     </Casca>

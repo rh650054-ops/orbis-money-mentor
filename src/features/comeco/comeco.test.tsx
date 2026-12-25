@@ -1,13 +1,24 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DiaEHora } from "./components/dia-e-hora";
-import { avisoDaHora, diasPraVender } from "./lib/dias";
+import { avisoDaHora, diasPraVender, diasQueSobram, fimDoTeste } from "./lib/dias";
 import { ehLinkDeTeste } from "./lib/estado";
 
 describe("começo: dia 1 planeja, dia 2 vende", () => {
-  it("só oferece dias dentro do teste grátis (cadastro + 3)", () => {
-    expect(diasPraVender("2026-12-25").map((d) => `${d.quando} ${d.curto}`)).toEqual(["amanhã sáb 26", "depois dom 27", "em 3 dias seg 28"]);
-    expect(diasPraVender("2026-12-30").map((d) => d.data)).toEqual(["2026-12-31", "2027-01-01", "2027-01-02"]);
+  it("oferece de amanhã até 7 dias depois do cadastro", () => {
+    expect(diasPraVender("2026-12-25").map((d) => d.curto)).toEqual(["sáb 26", "dom 27", "seg 28", "ter 29", "qua 30", "qui 31", "sex 1"]);
+    expect(diasPraVender("2026-12-30", "2026-12-25").map((d) => d.data)).toEqual(["2026-12-31", "2027-01-01"]);
+    expect(diasPraVender("2027-01-01", "2026-12-25")).toEqual([]);
+  });
+
+  it.each([
+    ["2026-12-26", "2026-12-28", 3], // tomorrow: same end as the old rule (sign-up + 3)
+    ["2026-12-30", "2027-01-01", 3], // last day that still gives the 3 days
+    ["2026-12-31", "2027-01-01", 2],
+    ["2027-01-01", "2027-01-01", 1],
+  ])("cadastro 25/12, marcou %s: vai até %s (%i dias)", (marcado, fim, sobram) => {
+    expect(fimDoTeste("2026-12-25", marcado)).toBe(fim);
+    expect(diasQueSobram("2026-12-25", marcado)).toBe(sobram);
   });
 
   it("o aviso leva a hora, a meta e abre no Foco", () => {
@@ -19,7 +30,7 @@ describe("começo: dia 1 planeja, dia 2 vende", () => {
 
   it("não deixa marcar sem hora e entrega dia e hora escolhidos", () => {
     const onMarcar = vi.fn();
-    render(<DiaEHora dias={diasPraVender("2026-12-25")} diaria={250} data={null} hora={null} onMarcar={onMarcar} onAgora={vi.fn()} />);
+    render(<DiaEHora dias={diasPraVender("2026-12-25")} cadastro="2026-12-25" diaria={250} data={null} hora={null} onMarcar={onMarcar} onAgora={vi.fn()} />);
     expect(screen.getByRole("button", { name: "ESCOLHE A HORA" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /dom 27/ }));
     fireEvent.click(screen.getByRole("button", { name: "9h" }));
