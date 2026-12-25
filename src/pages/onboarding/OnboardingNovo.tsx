@@ -34,7 +34,7 @@ const fmt0 = (n: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(Math.round(n));
 
 /* ---------- fundo de "rochas" (mesmo dos mocks aprovados) ---------- */
-function Rochas() {
+export function Rochas() {
   return (
     <>
       <div aria-hidden className="pointer-events-none absolute -top-16 -left-10 w-[260px] h-[180px] rounded-full blur-[2px]"
@@ -220,7 +220,7 @@ export default function OnboardingNovo() {
 }
 
 /* ================= ATO 1 — a dor ================= */
-function Ato1({ onAvancar }: { onAvancar: () => void }) {
+export function Ato1({ onAvancar }: { onAvancar: () => void }) {
   return (
     <button type="button" onClick={onAvancar} className="flex-1 w-full flex flex-col items-center justify-center pb-24 cursor-pointer">
       {/* o "sol de pedra" do mock — círculo escuro que lembra o peso do dia */}
@@ -245,7 +245,7 @@ function Ato1({ onAvancar }: { onAvancar: () => void }) {
 }
 
 /* ================= ATO 2 — montar o plano ================= */
-function Ato2(props: {
+export function Ato2(props: {
   metaMensal: number; setMetaMensal: (n: number) => void;
   editandoMeta: boolean; setEditandoMeta: (b: boolean) => void;
   diasSemana: number; setDiasSemana: (n: number) => void;
@@ -349,7 +349,7 @@ function Ato2(props: {
 }
 
 /* ================= ATO 3 — o odômetro da revelação ================= */
-function Ato3({ plano, onAvancar }: { plano: ReturnType<typeof calcularPlano>; onAvancar: () => void }) {
+export function Ato3({ plano, onAvancar }: { plano: ReturnType<typeof calcularPlano>; onAvancar: () => void }) {
   /* O número grande CONTA de 0 até o valor do ano (1,4s — mais lento que
      os 600ms padrão de propósito: este é O momento do onboarding).
      Os dois valores borrados atrás são "rastro" do odômetro (⅓ e ⅔). */
@@ -410,7 +410,7 @@ function CardValor({ rotulo, valor, destaque = false }: { rotulo: string; valor:
 }
 
 /* ================= FIXAR — "Leva a Vant no bolso" ================= */
-function Fixar({ ehIOS, temPromptNativo, onInstalarNativo, onConcluir }: {
+export function Fixar({ ehIOS, temPromptNativo, onInstalarNativo, onConcluir }: {
   ehIOS: boolean;
   temPromptNativo: boolean;
   onInstalarNativo: () => void;

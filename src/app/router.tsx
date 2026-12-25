@@ -68,6 +68,7 @@ const Privacidade = lazyWithReload(() => import("@/pages/Privacidade"));
 const Termos = lazyWithReload(() => import("@/pages/Termos"));
 const AssinarPage = lazyWithReload(() => import("@/features/assinar/routes/assinar-page"));
 const SuportePage = lazyWithReload(() => import("@/features/suporte/routes/suporte-page"));
+const TesteComecoPage = lazyWithReload(() => import("@/features/comeco/routes/teste-comeco-page"));
 const ExcluirContaPage = lazyWithReload(() => import("@/features/suporte/routes/excluir-conta-page"));
 
 function PageLoader() {
@@ -125,6 +126,8 @@ export function AppRouter() {
           <Route path="/install" element={<Install />} />
           {/* Onboarding 2.0 (contas novas): fora do Layout — sem nav, tela cheia */}
           <Route path="/onboarding-novo" element={<OnboardingNovo />} />
+          {/* Teste do começo novo (dia 1 planeja, dia 2 vende): só abre em link de teste */}
+          <Route path="/teste-comeco" element={<FeatureErrorBoundary title="Teste"><TesteComecoPage /></FeatureErrorBoundary>} />
           {/* Placar Offline: fora do Layout — não depende de nada do servidor */}
           <Route path="/offline" element={<ModoOffline />} />
           <Route path="/defcon" element={<DefconChallenge />} />

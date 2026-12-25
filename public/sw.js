@@ -237,6 +237,20 @@ self.addEventListener("message", (event) => {
   }
 });
 
+// TESTE do começo (25/12): aviso que chega com o app FECHADO. O push vem vazio; o texto
+// está guardado neste aparelho. Só o link de teste se inscreve, então ninguém mais recebe.
+self.addEventListener("push", (event) => {
+  event.waitUntil((async () => {
+    const guardado = await caches.match("/__teste-aviso.json");
+    const aviso = guardado ? await guardado.json() : { titulo: "VANT", corpo: "Hoje é o dia que você marcou.", url: "/teste-comeco?passo=foco" };
+    await closeTag("vant-comeco");
+    await self.registration.showNotification(aviso.titulo, {
+      body: aviso.corpo, icon: ICON, badge: ICON, tag: "vant-comeco", renotify: true,
+      data: { kind: "comeco", url: aviso.url },
+    });
+  })());
+});
+
 self.addEventListener("notificationclick", (event) => {
   const data = (event.notification && event.notification.data) || {};
   // No Android o botão vem em event.action; no iPhone (toque) vem em data.kind.
@@ -247,6 +261,16 @@ self.addEventListener("notificationclick", (event) => {
     const clientsList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const orbis = clientsList.find((c) => c.url.includes("/defcon")) || clientsList[0];
 
+    // Aviso do começo (teste): abre direto no passo certo.
+    if (which === "comeco") {
+      const win = clientsList.find((c) => "focus" in c);
+      if (win) {
+        await win.focus();
+        try { if (win.navigate && (await win.navigate(data.url))) return; } catch (e) { /* cai no openWindow */ }
+      }
+      await self.clients.openWindow(data.url);
+      return;
+    }
     // Alerta do ranking: abre a aba do ranking.
     if (which === "ranking") {
       const win = clientsList.find((c) => "focus" in c);
