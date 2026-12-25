@@ -254,6 +254,8 @@ export function DefconRunning({
   // o contador VISUAL de segundo em segundo vive isolado no <BlockCountdown/> —
   // assim a tela inteira não re-renderiza a cada segundo.
   const isUrgent = remainingSeconds < 300; // last 5 minutes
+  // Placar de grupo na tela: aperta o cronômetro e a venda rápida pra caber sem rolar.
+  const compacto = !!x1Live?.grupo;
 
   const remaining = Math.max(0, dailyGoal - totalSold);
   const vendasHora = currentBlock ? vendasPara(currentBlock.target_amount, ticket) : null;
@@ -616,8 +618,27 @@ export function DefconRunning({
         {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
       </button>
 
+      {/* Miolo que rola (25/12/2026). A tela tem a altura do celular e não rola inteira, então
+          tudo que crescia aqui (X1 em grupo, Pix, Focus) empurrava Pausar e Encerrar pra fora.
+          Agora só o miolo rola; os botões de ação e o rodapé ficam sempre presos embaixo. */}
+      <div className="relative flex-1 min-h-0 flex flex-col">
+      {/* Floating feedback */}
+      <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+        {floaters.map((f) => (
+          <div
+            key={f.id}
+            className={`absolute left-1/2 -translate-x-1/2 top-[56%] font-black text-2xl animate-fade-in ${
+              f.tone === "sale" ? "text-success" : f.tone === "tip" ? "text-primary" : "text-foreground/80"
+            }`}
+            style={{ animation: "fire-rise 1s ease-out forwards" }}
+          >
+            {f.text}
+          </div>
+        ))}
+      </div>
+      <div data-testid="foco-miolo" className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-width:none] flex flex-col">
       {/* Mission header — compacto para dar espaço ao timer */}
-      <div data-tour="defcon-missao" className="pt-7 pb-2 px-6 text-center">
+      <div data-tour="defcon-missao" className={`shrink-0 pb-2 px-6 text-center ${compacto ? "pt-5" : "pt-7"}`}>
         <div className="text-xs font-mono text-muted-foreground tracking-[0.3em] uppercase mb-1">
           🔥 MISSÃO
         </div>
@@ -644,22 +665,7 @@ export function DefconRunning({
       </div>
 
       {/* Main content */}
-      <div className="flex-1 flex flex-col items-center justify-between px-5 pb-2 gap-3 relative">
-        {/* Floating feedback */}
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          {floaters.map((f) => (
-            <div
-              key={f.id}
-              className={`absolute left-1/2 -translate-x-1/2 top-[42%] font-black text-2xl animate-fade-in ${
-                f.tone === "sale" ? "text-success" : f.tone === "tip" ? "text-primary" : "text-foreground/80"
-              }`}
-              style={{ animation: "fire-rise 1s ease-out forwards" }}
-            >
-              {f.text}
-            </div>
-          ))}
-        </div>
-
+      <div className={`flex-[1_0_auto] flex flex-col items-center justify-between px-5 pb-3 ${compacto ? "gap-2" : "gap-3"}`}>
         {/* Block label */}
         <div className="text-xs font-mono text-muted-foreground/70 tracking-[0.3em] uppercase">
           Bloco #{currentBlockIndex + 1} • {formatTime(blockStartedAt)} → {formatTime(blockEndTime)}
@@ -668,7 +674,7 @@ export function DefconRunning({
         {/* Timer — elemento dominante. Auto-suficiente: tem o próprio tick de 1s,
             então SÓ ele re-renderiza a cada segundo (não a tela inteira). */}
         <div data-tour="defcon-timer" className="w-full flex justify-center">
-          <BlockCountdown blockStartedAt={blockStartedAt} />
+          <BlockCountdown blockStartedAt={blockStartedAt} compacto={compacto} />
         </div>
 
         {/* Bloco info — métricas em colunas com label. flex-wrap + gaps menores +
@@ -746,6 +752,7 @@ export function DefconRunning({
             saleHistory={saleHistory}
             forcedValues={onboardingMode && quickSaleValue ? [quickSaleValue] : undefined}
             unidadesDe={tiersQty}
+            umaLinha={compacto}
             onQuickSale={(amount) => { const c = casarValor(amount); registerSale(amount, metodoPorValorRef.current[String(amount)] ?? "dinheiro", c?.qty ?? 1, c?.product_id ?? null); }}
           />
         </div>
@@ -762,13 +769,12 @@ export function DefconRunning({
           </button>
         </div>
 
-        <QuickExpenseButton
-          open={showExpense}
-          onOpenChange={setShowExpense}
-          hideFab
-          onSaveOverride={onboardingMode && onTreinoCusto ? (v, name) => onTreinoCusto(v, name) : undefined}
-        />
+      </div>
+      </div>
+      </div>
 
+      {/* Sempre à vista: ações + rodapé (pausar/encerrar). O degradê avisa que o miolo rola. */}
+      <div className="relative shrink-0 px-5 pt-1 pb-2 flex flex-col items-center gap-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-3 before:bg-gradient-to-t before:from-background before:to-transparent">
         {/* Botões de ação — venda elevada acima dos laterais */}
         <div className="w-full flex items-end justify-center gap-2.5 px-1">
           {/* Abordagem — esquerda, mais baixo */}
@@ -811,7 +817,7 @@ export function DefconRunning({
       </div>
 
       {/* Footer — discreto, não compete com ações */}
-      <div className="pb-4 pt-2 px-4">
+      <div className="shrink-0 pb-4 pt-2 px-4">
         <div className="flex items-center justify-between gap-2">
           <button
             data-tour="defcon-ocorrencia"
@@ -854,6 +860,13 @@ export function DefconRunning({
           <ChevronRight className="w-3 h-3 text-primary/70" />
         </button>
       </div>
+
+      <QuickExpenseButton
+        open={showExpense}
+        onOpenChange={setShowExpense}
+        hideFab
+        onSaveOverride={onboardingMode && onTreinoCusto ? (v, name) => onTreinoCusto(v, name) : undefined}
+      />
 
       {/* Add sale modal */}
       {showAddSale && (
@@ -1431,7 +1444,7 @@ export function DefconRunning({
 // próprio tick de 1s. Antes o hook atualizava o estado da página inteira a cada
 // segundo — todo o DEFCON re-renderizava 60x/min (bateria + travadinhas em celular
 // fraco). Agora só este componente re-renderiza por segundo.
-function BlockCountdown({ blockStartedAt }: { blockStartedAt: Date | null }) {
+function BlockCountdown({ blockStartedAt, compacto }: { blockStartedAt: Date | null; compacto?: boolean }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -1447,7 +1460,7 @@ function BlockCountdown({ blockStartedAt }: { blockStartedAt: Date | null }) {
   return (
     <div className="flex flex-col items-center gap-3 -my-1">
       <div
-        className={`text-[clamp(64px,26vw,104px)] md:text-[128px] font-black font-mono tabular-nums tracking-tighter leading-none ${
+        className={`${compacto ? "text-[clamp(60px,9vh,84px)]" : "text-[clamp(64px,26vw,104px)] md:text-[128px]"} font-black font-mono tabular-nums tracking-tighter leading-none ${
           isUrgent ? "text-destructive animate-pulse" : "text-foreground"
         }`}
         style={{

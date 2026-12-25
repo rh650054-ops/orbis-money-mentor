@@ -117,6 +117,11 @@ export default function DefconTour({ phase, totalApproaches, totalSalesCount, to
 
   const dicaAtual = passo?.dicas ? (passo.dicas[Math.min(feitas, passo.dicas.length - 1)] ?? passo.dica) : passo?.dica;
 
+  // o miolo do Foco rola (25/12): traz o alvo do passo pra vista antes de destacar
+  useEffect(() => {
+    if (passo) document.querySelector(`[data-tour="${passo.anchor}"]`)?.scrollIntoView?.({ block: "nearest" });
+  }, [passo]);
+
   // mede a âncora do passo atual (a tela muda de tamanho, rola, anima…)
   useEffect(() => {
     if (!passo) return;
