@@ -1,4 +1,4 @@
-/* The clan chat. null = the server does not have it yet: no balloon anywhere. */
+/* The clan chat. null = the server does not have it yet; -1 new messages = it is closed there. Either way, no balloon. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import type { MotivoDenuncia } from "@/features/moderacao";

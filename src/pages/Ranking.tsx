@@ -12,6 +12,7 @@ import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { Skeleton } from "@/shared/ui/skeleton";
 import PublicProfileModal from "@/components/PublicProfileModal";
 import { RankingShareCard } from "@/components/RankingShareCard";
+import { DesafiarX1 } from "@/components/ranking/DesafiarX1";
 import { RankingChase } from "@/components/ranking/RankingChase";
 import { RankingPodium } from "@/components/ranking/RankingPodium";
 import { leagueRank } from "@/components/ranking/tier";
@@ -325,6 +326,8 @@ export default function Ranking() {
         meuValor={Number(currentUserStats?.faturamento_total_mes ?? 0)}
         lider={(() => { const lista = faturamentoRanking; if (lista.length === 0) return undefined; const l = liderDoPremio(lista); return l ? { nome: l.entry.nome_usuario || "Vendedor", pos: l.pos, eu: l.entry.user_id === user?.id } : null; })()}
         faltaPro1={(() => { const top = faturamentoRanking[0]; return top && currentUserStats ? Number(top.faturamento_total_mes) - Number(currentUserStats.faturamento_total_mes) : null; })()} />
+
+      <DesafiarX1 />
 
       {/* Primeira visita: convida a colocar foto + Instagram (os concorrentes te veem) */}
       {user && perfilCarregado && (

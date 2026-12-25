@@ -1,4 +1,5 @@
 /* Leave the clan; the captain also changes the crest and removes someone. Every exit asks once more. */
+import { TEM_COMPETICOES } from "@/app/so-web";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Botao, Folha } from "@/shared/components/vant-ui";
@@ -18,7 +19,7 @@ export function GerirCla({ painel, aberta, onFechar, arena }: { painel: Painel; 
   return (
     <Folha aberta={aberta} onFechar={fechar} titulo={painel.cla.nome} sub="Suas vendas até ontem continuam somando pro clã, mesmo se você sair.">
       <MolduraCard brasao={painel.cla.brasao} nivel={painel.cla.nivel} semanas={painel.cla.semanas} />
-      {arena && <Botao className="w-full h-11" onClick={() => navigate("/competitions")}>Arena X1 e Competições</Botao>}
+      {arena && <Botao className="w-full h-11" onClick={() => navigate(TEM_COMPETICOES ? "/competitions" : "/x1")}>{TEM_COMPETICOES ? "Arena X1 e Competições" : "Arena X1"}</Botao>}
       {painel.cla.sou_capitao && (
         <>
           <Botao tipo="ouro" className="w-full h-11" onClick={() => navigate("/cla/editar")}>Mudar nome e brasão</Botao>

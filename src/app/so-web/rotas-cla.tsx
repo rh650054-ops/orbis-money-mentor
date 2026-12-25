@@ -1,5 +1,4 @@
 /* TEST BUILD: the clan routes alone, for the iPhone (nothing of the X1 comes along). */
-import type { ReactNode } from "react";
 import { Route } from "react-router-dom";
 import { lazyWithReload } from "@/shared/lib/lazy-with-reload";
 import FeatureErrorBoundary from "@/shared/components/feature-error-boundary";
@@ -13,7 +12,7 @@ const RankingClasPage = lazyWithReload(() => import("@/features/cla/routes/ranki
 const ChatClaPage = lazyWithReload(() => import("@/features/cla/routes/chat-page"));
 const EntrarClaPage = lazyWithReload(() => import("@/features/cla/routes/entrar-page"));
 
-export const rotasCla = (): ReactNode => [
+export const rotasCla = () => [
     <Route key="cla" path="/cla" element={<FeatureErrorBoundary title="Clã"><ClaPage /></FeatureErrorBoundary>} />,
     <Route key="cla-novo" path="/cla/novo" element={<FeatureErrorBoundary title="Novo clã"><CriarClaPage key="novo" /></FeatureErrorBoundary>} />,
     <Route key="cla-editar" path="/cla/editar" element={<FeatureErrorBoundary title="Nome e brasão"><CriarClaPage key="editar" editar /></FeatureErrorBoundary>} />,

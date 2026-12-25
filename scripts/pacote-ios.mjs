@@ -3,7 +3,7 @@
  * app. public/ also holds the team's web sites (the CRM admin with the X1 wallet, refunds and the AI
  * vault, the partner page, the survey, the share redirect) — Apple found those files in build 1.0.
  *   node scripts/pacote-ios.mjs limpar   → removes the web-only files from dist/ (run after the build)
- *   node scripts/pacote-ios.mjs conferir → fails if any web-only file or legacy X1 money code is in dist/
+ *   node scripts/pacote-ios.mjs conferir → fails if any web-only file or X1 money code is in dist/
  * Nothing here hides code: the files are deleted from the package and the check proves it. */
 import { readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -16,12 +16,14 @@ export const SO_NO_SITE = [
   /^r\.(html|js)$/, /^excluir-conta\.html$/, /^sw\.js$/, /^equipe\//,
 ];
 
-/** Code that must not exist in the iPhone package (legacy X1 money, X1 itself, competitions, affiliate payouts). */
+/** Code that must not exist in the iPhone package: X1 money (wallet, deposit, withdrawal, stake, prize, receipt),
+ *  prize contests, the competitions page and affiliate payouts. 25/12/2026: the X1 itself is allowed again, for
+ *  points only; every money name it ever had is listed here, so the build fails if one comes back. */
 export const PROIBIDO = [
-  "x1_wallets", "x1_wallet_transactions", "x1_deposit", "x1_withdraw", "x1_mp_payments", "x1_negotiate",
-  "x1_challenges", "x1_sala", "x1_placar", "X1Carteira", "carteira X1", "admin_reembolsos", "hotmart-reembolsar",
-  "orbis_conhecimento", "indica_painel", "indica_saque", "saque_minimo", "Chamar pra X1", "entry_fee",
-  "Arena Pro", "Sala de Competição", "valendo dinheiro", "Produtos e X1", "no X1", "X1 vs", "+ X1", "Comprovante do X1", "desafie outros vendedores", "Bilhete dourado", "Desafio Avante", "premio_resultado", "Grande Prêmio", "prêmios mensais", "Prêmios das competições", "COMEÇA 06/07",
+  "x1_wallet", "x1_deposit", "x1_withdraw", "x1_request_withdraw", "x1_mp_payments", "x1_mark_paid", "x1_set_proof", "x1-proofs", "x1_settings", "x1_tesouraria",
+  "stakes_amount", "prize_amount", "money_status", "mp-criar-deposito", "verificar-deposito", "X1Carteira", "arteira X1", "admin_reembolsos", "hotmart-reembolsar",
+  "orbis_conhecimento", "indica_painel", "indica_saque", "saque_minimo", "entry_fee",
+  "Arena Pro", "valendo dinheiro", "Comprovante do X1", "Bilhete dourado", "Desafio Avante", "premio_resultado", "Grande Prêmio", "prêmios mensais", "Prêmios das competições", "COMEÇA 06/07",
 ];
 
 const arquivos = (dir) => readdirSync(dir).flatMap((n) => {
@@ -44,7 +46,7 @@ if (modo === "limpar") {
     for (const t of PROIBIDO) if (txt.includes(t)) erros.push(`"${t}" found in ${rel}`);
   }
   if (erros.length) { console.error(`pacote-ios: FAILED\n  ${erros.join("\n  ")}`); process.exit(1); }
-  console.log(`pacote-ios: OK — ${arquivos(DIST).length} files, no web-only file and no legacy X1 money code`);
+  console.log(`pacote-ios: OK — ${arquivos(DIST).length} files, no web-only file and no X1 money code`);
 } else {
   console.error("usage: node scripts/pacote-ios.mjs limpar|conferir [dist]"); process.exit(2);
 }

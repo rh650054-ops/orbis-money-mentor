@@ -1,5 +1,5 @@
 /* App Store 2.5.19 (09/12/2026): scripts/pacote-ios.mjs removes the team web sites from the iPhone
-   package and fails the build if any of them, or any legacy X1 money code, is still inside. */
+   package and fails the build if any of them, or any X1 money code, is still inside. */
 import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -29,7 +29,12 @@ describe("pacote-ios", () => {
     const r = rodar("conferir", dir);
     expect(r.ok).toBe(false);
     expect(r.out).toContain("crm-admin-cofre.js");
-    expect(r.out).toContain("x1_wallets");
+    expect(r.out).toContain("x1_wallet");
+  });
+
+  it.each(["x1_deposit_requests", "x1_request_withdraw", "x1_mark_paid", "x1_mp_payments", "x1-proofs", "stakes_amount", "prize_amount", "verificar-deposito", "valendo dinheiro"])("the X1 is allowed, but not with money: %s", (nome) => {
+    expect(rodar("conferir", pacote({ "index.html": "<html></html>", "assets/x1.js": 'rpc("x1_lutar");from("x1_challenges")' })).ok).toBe(true);
+    expect(rodar("conferir", pacote({ "index.html": "<html></html>", "assets/x1.js": `a("${nome}")` })).ok).toBe(false);
   });
 
   it("limpar removes the team sites and keeps the app", () => {

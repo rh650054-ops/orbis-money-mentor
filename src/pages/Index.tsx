@@ -16,7 +16,7 @@ import { ConviteCadastro } from "@/features/produtos";
 import { travaPro, useAcessoQuery } from "@/shared/api/acesso";
 import { emitMissionEvent } from "@/shared/lib/missionEvents";
 import { DayStartPopup } from "@/components/DayStartPopup";
-import { ClaAvisoHome, ClaLinhaHome, TEM_CLA, TEM_X1, WeeklyChallengeDashboardCard, isWeeklyTicketPending, WEEKLY_TICKET_DONE_EVENT } from "@/app/so-web";
+import { ClaAvisoHome, ClaLinhaHome, TEM_X1, TEM_COMPETICOES, WeeklyChallengeDashboardCard, isWeeklyTicketPending, WEEKLY_TICKET_DONE_EVENT } from "@/app/so-web";
 import { useMonthlyGoalRequired } from "@/hooks/useMonthlyGoalRequired";
 // Vant 2.0 (set/2026): blocos do dashboard novo + onboarding
 import RankingCard from "@/components/RankingCard";
@@ -616,9 +616,9 @@ export default function Index() {
           O RankingCard já desenha o próprio título "Ranking" — não pode ter outro
           por fora (aparecia duas vezes). */}
       <RankingCard userId={user.id} onClick={() => navigate('/ranking')} />
-      {/* Competições: web/Android only (not part of the iPhone app, app/so-web). 25/12: with a clan, the row
+      {/* Competições: web/Android only (app/so-web); on the iPhone the row opens the Arena X1. 25/12: with a clan, the row
           shows its crest and opens it; the Arena X1 and Competições stay one tap away, inside /cla. */}
-      {(TEM_X1 || TEM_CLA) && <ClaLinhaHome userId={user.id} padrao={TEM_X1 ? <CompeticaoRow onClick={() => navigate('/competitions')} /> : null} />}
+      {TEM_X1 && <ClaLinhaHome userId={user.id} padrao={<CompeticaoRow onClick={() => navigate(TEM_COMPETICOES ? '/competitions' : '/x1')} />} />}
 
 
 

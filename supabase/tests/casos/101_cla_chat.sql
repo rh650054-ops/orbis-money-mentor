@@ -24,7 +24,7 @@ create or replace function pg_temp.avisos() returns text language sql as $$ sele
 create or replace function pg_temp.msg(s text) returns bigint language sql as $$ select id from public.cla_mensagens where texto = s $$;
 create or replace function pg_temp.eh(n text, a text, b text) returns void language sql as $$ select t.verdade(n || case when a is not distinct from b then '' else ' [' || coalesce(a, 'null') || ']' end, a is not distinct from b) $$;
 \set brasao '{"forma":0,"simb":"aguia","cor":"verde","campo":"metade"}'
-insert into public.app_settings values ('cla', 'on') on conflict (key) do update set value = 'on';
+insert into public.app_settings values ('cla', 'on'), ('cla_chat', 'on') on conflict (key) do update set value = 'on';
 
 select pg_temp.como('alan'); select t.verdade('sem clã, sem chat', public.cla_chat() is null and public.cla_chat_novas() = 0);
 select t.verdade('sem clã, ninguém escreve', pg_temp.erro('alan', 'select public.cla_chat_enviar(''oi'')') like '%não está em um clã%');
@@ -110,6 +110,11 @@ select t.igual('30 dias depois apaga, menos a que está em denúncia', public.cl
 select pg_temp.como('ciro'); select public.cla_sair(); select t.verdade('saiu, não lê mais', public.cla_chat() is null);
 delete from auth.users where id = pg_temp.id('ciro');
 select t.igual('conta excluída leva as mensagens', (select count(*) from public.cla_mensagens where texto like '%bora%'), 0);
+update public.app_settings set value = 'off' where key = 'cla_chat'; select pg_temp.como('alan');
+select t.verdade('só o chat desligado: ninguém lê nem escreve, e o balão some', public.cla_chat() is null and public.cla_chat_novas() = -1 and pg_temp.erro('alan', 'select public.cla_chat_enviar(''oi'')') like '%não está em um clã%');
+select public.cla_denunciar_nome((select id from public.clas where nome like 'Clã %'), 'ofensivo'); select pg_temp.como('equipe');
+select t.igual('mas o clã e a denúncia de nome seguem', (select count(*) from public.admin_cla_denuncias() where mensagem_id is null), 1); select pg_temp.como('alan'); select t.verdade('clã de pé', public.cla_estado() -> 'cla' <> 'null'::jsonb);
+update public.app_settings set value = 'on' where key = 'cla_chat';
 update public.app_settings set value = 'off' where key = 'cla'; select pg_temp.como('alan'); select t.verdade('clã desligado, chat fechado', public.cla_chat() is null and pg_temp.erro('alan', 'select public.cla_chat_enviar(''oi'')') like '%não está em um clã%');
 \ir ../../rollback/rollback_20261225140000_cla_chat.sql
 select t.igual('rollback tira só o chat', (select count(*) from pg_proc where proname like 'cla\_chat%' or proname like 'admin\_cla%'), 0);

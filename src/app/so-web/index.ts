@@ -1,9 +1,8 @@
 /* Modules that exist on the web/PWA (and Android) but are NOT part of the iPhone app
- * (App Store rejection 2.5.19, 09/12/2026): the X1 (duels and competition rooms, including the
- * legacy money wallet), the Competitions page and the VANT Indica affiliate program (balance and
+ * (App Store rejection 2.5.19, 09/12/2026): the Competitions page and the VANT Indica affiliate program (balance and
  * payouts). Everything outside reaches them only through this file. The iPhone build aliases this
  * path to ./index.ios.ts (vite.config.ts), so none of this code is compiled into the iOS binary. */
-export { TEM_X1, TEM_INDICA, TEM_BILHETE, BilhetePreview, rotasSoWeb } from "./rotas";
+export { TEM_X1, TEM_COMPETICOES, TEM_INDICA, TEM_BILHETE, BilhetePreview, rotasSoWeb } from "./rotas";
 export { default as X1ConviteGlobal } from "@/components/competitions/x1-convite-global";
 export { DefconX1Live } from "@/components/defcon/DefconX1Live";
 export { VizinhosCard } from "@/components/x1/VizinhosCard";

@@ -45,7 +45,7 @@ export function EditarPerfilFolha({ aberta, onFechar, conta, onFoto }: Props) {
   };
 
   return (
-    <Folha aberta={aberta} onFechar={onFechar} titulo="Editar perfil público" sub={ALVO_IOS ? "O que outros vendedores veem no ranking." : "O que outros vendedores veem no ranking, nas competições e no X1."}>
+    <Folha aberta={aberta} onFechar={onFechar} titulo="Editar perfil público" sub={ALVO_IOS ? "O que outros vendedores veem no ranking e no X1." : "O que outros vendedores veem no ranking, nas competições e no X1."}>
       <Parte titulo="IDENTIDADE">
         <div className="flex items-center gap-3">
           <FotoConta url={conta.avatar_url} nome={f.nickname} tamanho={56} />

@@ -127,7 +127,7 @@ describe("nas telas", () => {
   it("quem não é liberado não vê o teste", async () => {
     real.estado = { pode_criar: false, cla: null, aviso: null, convites: [] };
     abrir("/cla");
-    expect(await screen.findByText(/Os primeiros clãs estão em teste/)).toBeInTheDocument();
+    expect(await screen.findByText(/só os capitães escolhidos criam/)).toBeInTheDocument();
     expect(screen.queryByText("Testar com time de mentira")).toBeNull();
   });
   it("chamar: a pessoa de mentira aceita e o clã passa a valer", async () => {

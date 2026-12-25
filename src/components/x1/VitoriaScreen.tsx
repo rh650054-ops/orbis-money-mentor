@@ -39,9 +39,9 @@ function FaixaOrbita({ texto, cor, raio = 78 }: { texto: string; cor: string; ra
   );
 }
 
-export function VitoriaScreen({ tipo, eu, ele, recorde, meu, dele, aposta, premio, onFechar, onProximo, onRevanche }: {
+export function VitoriaScreen({ tipo, eu, ele, recorde, meu, dele, onFechar, onProximo, onRevanche }: {
   tipo: "vitoria" | "derrota" | "empate"; eu: Pessoa; ele: Pessoa; recorde: Recorde;
-  meu: number; dele: number; aposta: number; premio: number;
+  meu: number; dele: number;
   onFechar: () => void; onProximo: () => void; onRevanche: () => void;
 }) {
   const [xpAnimado, setXpAnimado] = useState(false);
@@ -112,16 +112,14 @@ export function VitoriaScreen({ tipo, eu, ele, recorde, meu, dele, aposta, premi
             {venci && xpAnimado && <span className="x1-float absolute right-0 -top-1 text-[11px] font-black" style={{ color: OK }}>+10 XP · VITÓRIA</span>}
           </div>
           <p className="text-[11.5px] mt-2" style={{ color: "#b3ab9c" }}>
-            {prox ? <>Faltam <b style={{ color: GOLD }}>{faltam} XP</b> pra virar <b style={{ color: "#4FD8F5" }}>{prox}</b>{prox === "BRIGÃO" ? " e liberar aposta" : ""}.</> : <>Você é <b style={{ color: "#B47CFF" }}>LENDA</b> da arena.</>}
+            {prox ? <>Faltam <b style={{ color: GOLD }}>{faltam} XP</b> pra virar <b style={{ color: "#4FD8F5" }}>{prox}</b>.</> : <>Você é <b style={{ color: "#B47CFF" }}>LENDA</b> da arena.</>}
           </p>
         </div>
 
         {/* TILES */}
         <div className="flex gap-2 w-full mt-3.5">
           {[
-            venci && premio > 0 ? { k: "CARTEIRA", v: `+ ${fmt(premio)}`, s: `aposta ${Math.round(aposta)} · voltou ${Math.round(premio)}`, c: OK }
-              : tipo === "derrota" && aposta > 0 ? { k: "CARTEIRA", v: `− ${fmt(aposta)}`, s: "foi pro vencedor", c: "#ff7d8c" }
-              : { k: "MODO", v: aposta > 0 ? "devolvido" : "HONRA", s: aposta > 0 ? "empate devolve" : "amistoso vale XP", c: GOLD },
+            { k: "MODO", v: "HONRA", s: "amistoso vale XP", c: GOLD },
             { k: "SEQUÊNCIA", v: String(recorde.sequencia), s: recorde.sequencia >= 2 ? "em chamas" : venci ? "começou agora" : "zerou · volta amanhã", c: HOT },
             { k: "RECORDE", v: `${recorde.vitorias}V ${recorde.derrotas}D`, s: `${recorde.duelos} ${recorde.duelos === 1 ? "luta" : "lutas"}`, c: GOLD },
           ].map((t, i) => (

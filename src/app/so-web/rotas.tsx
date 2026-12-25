@@ -1,10 +1,12 @@
 /* Web/PWA (and Android) routes of the modules the iPhone app does not include (see ./index.ts). */
-import { Navigate, Route } from "react-router-dom";
+import { Route } from "react-router-dom";
 import { lazyWithReload } from "@/shared/lib/lazy-with-reload";
 import FeatureErrorBoundary from "@/shared/components/feature-error-boundary";
-import { x1SoPontos } from "@/shared/lib/x1-loja";
+import { rotasX1 } from "./rotas-x1";
 
 export const TEM_X1 = true;
+/** The Competitions page (prize competitions run by the team): web/Android only. */
+export const TEM_COMPETICOES = true;
 export const TEM_INDICA = true;
 /** Clã: create, invite, weekly pact and monthly ranking (25/12/2026). */
 export const TEM_CLA = true;
@@ -18,12 +20,6 @@ export const Caixa = lazyWithReload(() => import("@/pages/Caixa"));
 export const BilhetePreview = lazyWithReload(() => import("@/pages/BilhetePreview"));
 
 const Competitions = lazyWithReload(() => import("@/pages/Competitions"));
-const X1 = lazyWithReload(() => import("@/pages/X1"));
-const X1Carteira = lazyWithReload(() => import("@/pages/X1Carteira"));
-const X1Escolher = lazyWithReload(() => import("@/pages/X1Escolher"));
-const X1Luta = lazyWithReload(() => import("@/pages/X1Luta"));
-const X1Sala = lazyWithReload(() => import("@/pages/X1Sala"));
-const X1SalaNova = lazyWithReload(() => import("@/pages/X1SalaNova"));
 const IndicaPage = lazyWithReload(() => import("@/features/indica/routes/indica-page"));
 const IndicaKitPage = lazyWithReload(() => import("@/features/indica/routes/kit-page"));
 const ClaPage = lazyWithReload(() => import("@/features/cla/routes/cla-page"));
@@ -40,14 +36,7 @@ const TermosIndicaPage = lazyWithReload(() => import("@/features/indica/routes/t
 export function rotasSoWeb() {
   return [
     <Route key="competitions" path="/competitions" element={<Competitions />} />,
-    <Route key="x1" path="/x1" element={<X1 />} />,
-    <Route key="x1-carteira" path="/x1/carteira" element={x1SoPontos() ? <Navigate to="/x1" replace /> : <X1Carteira />} />,
-    <Route key="x1-escolher" path="/x1/escolher" element={<X1Escolher />} />,
-    <Route key="x1-luta" path="/x1/luta/:id" element={<X1Luta />} />,
-    // Sala de Competição (X1 em grupo): abrir · placar ao vivo · chamar mais
-    <Route key="x1-sala-nova" path="/x1/sala/nova" element={<X1SalaNova />} />,
-    <Route key="x1-sala" path="/x1/sala/:id" element={<X1Sala />} />,
-    <Route key="x1-sala-chamar" path="/x1/sala/:id/chamar" element={<X1SalaNova />} />,
+    ...rotasX1(),
     <Route key="cla" path="/cla" element={<FeatureErrorBoundary title="Clã"><ClaPage /></FeatureErrorBoundary>} />,
     <Route key="cla-novo" path="/cla/novo" element={<FeatureErrorBoundary title="Novo clã"><CriarClaPage key="novo" /></FeatureErrorBoundary>} />,
     <Route key="cla-editar" path="/cla/editar" element={<FeatureErrorBoundary title="Nome e brasão"><CriarClaPage key="editar" editar /></FeatureErrorBoundary>} />,
