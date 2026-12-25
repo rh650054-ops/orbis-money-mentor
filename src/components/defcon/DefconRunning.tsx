@@ -641,7 +641,7 @@ export function DefconRunning({
           </div>
         )}
         {/* Clã (25/12): sem X1 hoje, a faixa mostra o clã no mês. Com X1, a do X1 continua como era */}
-        {x1Live && !x1Live.hasDuel && <div className="mt-2 flex justify-center empty:hidden"><ClaFaixaFoco userId={userId} vendido={totalSold} /></div>}
+        {!onboardingMode && !x1Live?.hasDuel && <div className="mt-2 flex justify-center empty:hidden"><ClaFaixaFoco userId={userId} vendido={totalSold} /></div>}
         {foco && <div className="mt-2 flex justify-center">{foco}</div>}
       </div>
 

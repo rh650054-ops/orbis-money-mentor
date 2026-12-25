@@ -1,0 +1,22 @@
+/* TEST BUILD: the clan routes alone, for the iPhone (nothing of the X1 comes along). */
+import type { ReactNode } from "react";
+import { Route } from "react-router-dom";
+import { lazyWithReload } from "@/shared/lib/lazy-with-reload";
+import FeatureErrorBoundary from "@/shared/components/feature-error-boundary";
+
+const ClaPage = lazyWithReload(() => import("@/features/cla/routes/cla-page"));
+const CriarClaPage = lazyWithReload(() => import("@/features/cla/routes/criar-page"));
+const ChamarClaPage = lazyWithReload(() => import("@/features/cla/routes/chamar-page"));
+const PactoClaPage = lazyWithReload(() => import("@/features/cla/routes/pacto-page"));
+const RankingClasPage = lazyWithReload(() => import("@/features/cla/routes/ranking-clas-page"));
+const EntrarClaPage = lazyWithReload(() => import("@/features/cla/routes/entrar-page"));
+
+export const rotasCla = (): ReactNode => [
+    <Route key="cla" path="/cla" element={<FeatureErrorBoundary title="Clã"><ClaPage /></FeatureErrorBoundary>} />,
+    <Route key="cla-novo" path="/cla/novo" element={<FeatureErrorBoundary title="Novo clã"><CriarClaPage key="novo" /></FeatureErrorBoundary>} />,
+    <Route key="cla-editar" path="/cla/editar" element={<FeatureErrorBoundary title="Nome e brasão"><CriarClaPage key="editar" editar /></FeatureErrorBoundary>} />,
+    <Route key="cla-chamar" path="/cla/chamar" element={<FeatureErrorBoundary title="Chamar pro clã"><ChamarClaPage /></FeatureErrorBoundary>} />,
+    <Route key="cla-pacto" path="/cla/pacto" element={<FeatureErrorBoundary title="Pacto da semana"><PactoClaPage /></FeatureErrorBoundary>} />,
+    <Route key="cla-ranking" path="/cla/ranking" element={<FeatureErrorBoundary title="Ranking dos clãs"><RankingClasPage /></FeatureErrorBoundary>} />,
+    <Route key="cla-entrar" path="/cla/entrar/:codigo" element={<FeatureErrorBoundary title="Convite do clã"><EntrarClaPage /></FeatureErrorBoundary>} />,
+  ];

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { CalendarCheck, Flame, Shield, Swords, Trophy, UserPlus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { TEM_X1 } from "@/app/so-web";
 import { useAuth } from "@/hooks/useAuth";
 import { getBrazilDate } from "@/shared/lib/date-utils";
 import { useClaEstado, useClaPainel, useClaRanking } from "../api/use-cla";
@@ -19,6 +20,7 @@ import type { EstadoCla } from "../types";
 
 function Competicoes() {
   const navigate = useNavigate();
+  if (!TEM_X1) return null; // the iPhone app has no Arena X1
   return <button type="button" className="x1-btn fantasma" onClick={() => navigate("/competitions")}><Swords className="w-[18px] h-[18px]" />Arena X1 e Competições</button>;
 }
 
