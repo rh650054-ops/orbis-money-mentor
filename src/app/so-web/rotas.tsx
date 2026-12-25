@@ -31,6 +31,7 @@ const CriarClaPage = lazyWithReload(() => import("@/features/cla/routes/criar-pa
 const ChamarClaPage = lazyWithReload(() => import("@/features/cla/routes/chamar-page"));
 const FocoClaPage = lazyWithReload(() => import("@/features/cla/routes/foco-semana-page"));
 const RankingClasPage = lazyWithReload(() => import("@/features/cla/routes/ranking-clas-page"));
+const ChatClaPage = lazyWithReload(() => import("@/features/cla/routes/chat-page"));
 const EntrarClaPage = lazyWithReload(() => import("@/features/cla/routes/entrar-page"));
 const TermosIndicaPage = lazyWithReload(() => import("@/features/indica/routes/termos-indica-page"));
 
@@ -52,6 +53,7 @@ export function rotasSoWeb() {
     <Route key="cla-chamar" path="/cla/chamar" element={<FeatureErrorBoundary title="Chamar pro clã"><ChamarClaPage /></FeatureErrorBoundary>} />,
     <Route key="cla-foco" path="/cla/foco" element={<FeatureErrorBoundary title="Foco da semana"><FocoClaPage /></FeatureErrorBoundary>} />,
     <Route key="cla-ranking" path="/cla/ranking" element={<FeatureErrorBoundary title="Ranking dos clãs"><RankingClasPage /></FeatureErrorBoundary>} />,
+    <Route key="cla-chat" path="/cla/chat" element={<FeatureErrorBoundary title="Chat do clã"><ChatClaPage /></FeatureErrorBoundary>} />,
     <Route key="cla-entrar" path="/cla/entrar/:codigo" element={<FeatureErrorBoundary title="Convite do clã"><EntrarClaPage /></FeatureErrorBoundary>} />,
     <Route key="indica" path="/indica" element={<FeatureErrorBoundary title="VANT Indica"><IndicaPage /></FeatureErrorBoundary>} />,
     <Route key="indica-kit" path="/indica/kit" element={<FeatureErrorBoundary title="Kit de divulgação"><IndicaKitPage /></FeatureErrorBoundary>} />,

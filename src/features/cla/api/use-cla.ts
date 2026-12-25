@@ -9,7 +9,7 @@ export const claKeys = createQueryKeys("cla");
 type Rpc = (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
 export const rpc: Rpc = (fn, args) => (supabase as unknown as { rpc: Rpc }).rpc(fn, args);
 
-async function ler<S extends ZodTypeAny>(schema: S, fn: string, args?: Record<string, unknown>): Promise<Infer<S> | null> {
+export async function ler<S extends ZodTypeAny>(schema: S, fn: string, args?: Record<string, unknown>): Promise<Infer<S> | null> {
   const { data, error } = await rpc(fn, args);
   if (error) throw error;
   return data === null || data === undefined ? null : (schema.parse(data) as Infer<S>);

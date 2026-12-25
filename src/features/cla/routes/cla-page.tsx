@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useClaAoVivo, useClaEstado, useClaPainel, useClaRanking } from "../api/use-cla";
 import { Brasao } from "../components/brasao";
+import { BotaoChat } from "../components/botao-chat";
 import { ConviteCard } from "../components/convite-card";
 import { DisputasCard, disputaDoMes } from "../components/disputas-card";
 import { GerirCla } from "../components/gerir-cla";
@@ -63,7 +64,7 @@ export default function ClaPage() {
 
   const p = painel.data;
   return (
-    <Tela titulo="Meu clã" voltar="/" direita={<button type="button" onClick={() => setGerir(true)} className="h-11 px-2 text-[13px] font-extrabold" style={{ color: OURO }}>Gerir</button>}
+    <Tela titulo="Meu clã" voltar="/" direita={<>{p.membros.length >= 2 && <BotaoChat />}<button type="button" onClick={() => setGerir(true)} className="h-11 px-2 text-[13px] font-extrabold" style={{ color: OURO }}>Gerir</button></>}
       rodape={<button type="button" className="x1-btn vermelho" onClick={() => navigate("/daily-goals")}><Flame className="w-5 h-5" />VENDER E SOMAR PRO CLÃ</button>}>
       <SemanaCard painel={p} />
       {p.membros.length < 2 && (

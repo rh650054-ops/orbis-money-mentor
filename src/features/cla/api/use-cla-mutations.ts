@@ -12,7 +12,7 @@ export function fraseDoErro(msg: string | undefined): string {
   return f.charAt(0).toUpperCase() + f.slice(1);
 }
 
-function useAcao<A>(fn: string, args: (a: A) => Record<string, unknown>) {
+export function useAcao<A>(fn: string, args: (a: A) => Record<string, unknown>) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (a: A) => {

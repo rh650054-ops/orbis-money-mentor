@@ -54,3 +54,12 @@ export type Selo = z.infer<typeof selosSchema>[number];
 /** Today, person by person, only inside my clan (cla_ao_vivo). */
 export const aoVivoSchema = z.array(z.object({ user_id: z.string(), nome: z.string(), avatar: z.string().nullable(), eu: z.boolean(), na_rua: z.boolean(), total: z.coerce.number() }));
 export type Vendedor = z.infer<typeof aoVivoSchema>[number];
+
+/** The chat: messages, and game notices worked out by the server (who, what and when; never an amount). */
+export const chatSchema = z.object({
+  mensagens: z.array(z.object({ id: z.number(), user_id: z.string(), nome: z.string(), avatar: z.string().nullable(), eu: z.boolean(), denunciada: z.boolean(), texto: z.string(), em: z.string() })),
+  avisos: z.array(z.object({ id: z.string(), tipo: z.string(), nome: z.string().nullable(), em: z.string() })),
+  bloqueados: z.array(z.object({ user_id: z.string(), nome: z.string() })),
+});
+export type Chat = z.infer<typeof chatSchema>;
+export type Mensagem = Chat["mensagens"][number];
