@@ -7,8 +7,8 @@ import { Cartao, OURO, Rotulo, SUAVE } from "./pecas";
 
 /** In a clan of 2 the total minus mine is the other's: say it before they join. */
 export const avisoPrivacidade = (membros: number) => membros <= 1
-  ? "Vendo só os dois, dá pra saber quanto o outro vendeu pelo total do clã."
-  : "O clã vê o total de todos juntos e em quais dias você vendeu, nunca o seu valor.";
+  ? "O clã vê quanto você vendeu hoje. Com só 2 pessoas, o total da semana também mostra."
+  : "O clã vê quanto você vendeu hoje. Dos outros dias, vê só se você saiu, sem o valor.";
 
 export function ConviteCard({ convite }: { convite: Convite }) {
   const navigate = useNavigate();

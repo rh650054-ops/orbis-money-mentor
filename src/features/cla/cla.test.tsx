@@ -191,11 +191,11 @@ describe("Home, Foco e nome no ranking", () => {
     expect(screen.queryByText("Competição de hoje")).toBeNull();
     expect(screen.getByTestId("onde")).toHaveTextContent("/cla");
   });
-  it("convite: aceitar manda pro banco e abre o clã; avisa que em 2 dá pra saber o valor", async () => {
+  it("convite: aceitar manda pro banco e abre o clã; avisa o que o clã vai ver", async () => {
     banco.respostas.cla_estado = estado({ convites: [{ id: "k1", nome: "Águias", brasao, nivel: 1, por: "Alan", membros: 1 }] });
     abrir(<ClaAvisoHome userId="eu" />);
     expect(await screen.findByText("Alan te chamou pro clã Águias")).toBeInTheDocument();
-    expect(screen.getByText(/dá pra saber quanto o outro vendeu/)).toBeInTheDocument();
+    expect(screen.getByText(/O clã vê quanto você vendeu hoje. Com só 2/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "ENTRAR NO CLÃ" }));
     await waitFor(() => expect(screen.getByTestId("onde")).toHaveTextContent("/cla"));
     expect(banco.chamadas).toContainEqual(["cla_responder", { p_convite: "k1", p_aceita: true }]);
