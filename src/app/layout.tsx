@@ -21,6 +21,7 @@ import MorningCommitModal from "@/components/MorningCommitModal";
 import AceiteTermosModal from "@/components/AceiteTermosModal";
 import BackButton from "@/shared/components/back-button";
 import { PageTransition } from "@/shared/motion";
+import { useAbrirNoTopo } from "@/shared/hooks/use-abrir-no-topo";
 import { useIosViewportFix } from "@/shared/hooks/use-ios-viewport-fix";
 import {
   DropdownMenu,
@@ -51,6 +52,7 @@ export default function Layout({ children }: LayoutProps) {
   const location = useLocation();
   // iPhone: a barra de baixo ficava no meio da tela depois do teclado (11/10)
   useIosViewportFix();
+  useAbrirNoTopo();
   const navActiveIndex = navigation.findIndex((i) => i.href === location.pathname);
   const navigate = useNavigate();
   const { user, signOut, loading } = useAuth();
@@ -244,7 +246,7 @@ export default function Layout({ children }: LayoutProps) {
         style={{ paddingTop: 'max(env(safe-area-inset-top), 0.5rem)' }}
       >
         {/* Back button - hidden on the bottom-nav tabs (a tab has nowhere to go back to) and on pages that already have their own */}
-        {!["/", "/my-account", "/settings", "/products", "/rewards", "/benefits", "/competitions", "/x1", "/tributario", "/meu-extrato", "/verificar", "/daily-goals", "/insights"].includes(location.pathname) && (
+        {!["/", "/my-account", "/settings", "/products", "/rewards", "/benefits", "/competitions", "/x1", "/tributario", "/meu-extrato", "/verificar", "/daily-goals", "/insights"].includes(location.pathname) && !/^\/cla(\/|$)/.test(location.pathname) && (
           <div className="mb-2 md:hidden">
             <BackButton to={location.pathname === "/profile" ? "/" : undefined} />
           </div>
@@ -313,8 +315,8 @@ export default function Layout({ children }: LayoutProps) {
         </div>
       </nav>
 
-      {/* Floating Chat Button */}
-      <FloatingChatButton />
+      {/* Floating Chat Button. Not on the clan chat: it would sit right on top of the send button. */}
+      {location.pathname !== "/cla/chat" && <FloatingChatButton />}
 
       {/* Missao de Boas-Vindas (onboarding gamificado): overlay sobre o app real */}
       {/* DESLIGADO (31/08): a missão antiga travava o dashboard ("Fase 2 de 2") e foi

@@ -107,7 +107,8 @@ describe("consentimento de IA no servidor (por versão)", () => {
       expect(linha(arq, "Mentor (chat e voz)"), arq).toMatch(/Anthropic \(texto\) e OpenAI \(ouvir e falar\)/);
       expect(linha(arq, "Estúdio de Marca"), arq).toMatch(/OpenAI/);
       expect(linha(arq, "Estúdio de Marca"), arq).not.toMatch(/Anthropic/);
-      for (const f of ["nota fiscal", "X1"]) { expect(linha(arq, f), `${arq} · ${f}`).toMatch(/Anthropic/); expect(linha(arq, f), `${arq} · ${f}`).not.toMatch(/OpenAI/); }
+      for (const f of ["nota fiscal"]) { expect(linha(arq, f), `${arq} · ${f}`).toMatch(/Anthropic/); expect(linha(arq, f), `${arq} · ${f}`).not.toMatch(/OpenAI/); }
+      expect(linha(arq, "X1"), arq).toBe(""); // the X1 wallet is gone (25/12/2026)
       // the mission prompt carries the nickname: the row says so
       expect(linha(arq, "Objetivo de lucro"), arq).toContain("seu apelido");
     }

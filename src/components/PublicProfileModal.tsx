@@ -12,7 +12,7 @@ import { SeloVerificado } from "@/components/ranking/AvatarRanking";
 import { useToast } from "@/shared/hooks/use-toast";
 import { abrirLinkExterno } from "@/shared/lib/link-externo";
 import { linkWhatsappLead, useEquipeComercialQuery, useWhatsappLeadMutation } from "@/features/equipe-comercial";
-import { TEM_X1 } from "@/app/so-web";
+import { ClaSeloDe, TEM_X1 } from "@/app/so-web";
 
 const EXCLUSIVE_EMOJIS = ["🦁", "🐺", "🦅", "🔥", "⚡", "💎", "🚀", "👑", "🎯", "💪", "🏆", "⭐", "🐉", "🦈", "🐯", "🦊"];
 const isEmojiAvatar = (a: string | null) => !!a && EXCLUSIVE_EMOJIS.includes(a);
@@ -69,7 +69,7 @@ export default function PublicProfileModal({ open, onOpenChange, userId }: Props
     });
   };
   const [winTotal, setWinTotal] = useState<number | null>(null);
-  const [x1Hist, setX1Hist] = useState<Array<{ id: string; otherName: string; won: boolean; prize: number }>>([]);
+  const [x1Hist, setX1Hist] = useState<Array<{ id: string; otherName: string; won: boolean }>>([]);
   const [compWins, setCompWins] = useState<Array<{ id: string; label: string; value: number }>>([]);
 
   useEffect(() => {
@@ -117,7 +117,7 @@ export default function PublicProfileModal({ open, onOpenChange, userId }: Props
         TEM_X1
           ? supabase
             .from("x1_challenges" as any)
-            .select("id, challenger_id, opponent_id, winner_user_id, prize_amount, created_at")
+            .select("id, challenger_id, opponent_id, winner_user_id, created_at")
             .eq("status", "finished")
             .or(`challenger_id.eq.${userId},opponent_id.eq.${userId}`)
             .order("created_at", { ascending: false })
@@ -136,7 +136,6 @@ export default function PublicProfileModal({ open, onOpenChange, userId }: Props
         id: r.id as string,
         other: (r.challenger_id === userId ? r.opponent_id : r.challenger_id) as string,
         won: r.winner_user_id === userId,
-        prize: (r.prize_amount as number) || 0,
       }));
       const otherIds = Array.from(new Set(raw.map((h) => h.other)));
       let nameMap = new Map<string, string>();
@@ -145,7 +144,7 @@ export default function PublicProfileModal({ open, onOpenChange, userId }: Props
         nameMap = new Map(((ps as any[]) || []).map((p) => [p.user_id, p.nickname || "Vendedor"]));
       }
       if (!active) return;
-      setX1Hist(raw.map((h) => ({ id: h.id, otherName: nameMap.get(h.other) || "Vendedor", won: h.won, prize: h.prize })));
+      setX1Hist(raw.map((h) => ({ id: h.id, otherName: nameMap.get(h.other) || "Vendedor", won: h.won })));
       setCompWins(((cw as any[]) || []).map((r) => ({ id: r.id, label: r.prize_label, value: r.prize_value || 0 })));
     })().catch((e) => avisar.erro("PublicProfileModal: carregar histórico", e));
     return () => {
@@ -221,6 +220,7 @@ export default function PublicProfileModal({ open, onOpenChange, userId }: Props
                   {profile.nickname || "Usuário Vant"}
                   {profile.verificado && <SeloVerificado className="ml-1.5" size={18} />}
                 </h2>
+                {userId && <div className="flex justify-center mt-1.5 empty:hidden"><ClaSeloDe userId={userId} tamanho={24} comNome /></div>}
                 {pres.label && (
                   <div className="flex items-center justify-center gap-1.5 mt-1.5 text-xs font-semibold" style={{ color: pres.online ? "#22c55e" : "#9ca3af" }}>
                     <span className="inline-block h-2 w-2 rounded-full" style={{ background: pres.online ? "#22c55e" : "#6b7280" }} />
@@ -320,7 +320,7 @@ export default function PublicProfileModal({ open, onOpenChange, userId }: Props
                               X1 vs {h.otherName}
                             </span>
                             <span className={h.won ? "text-green-400 font-semibold" : "text-muted-foreground"}>
-                              {h.won ? `+${formatCurrency(h.prize)}` : "perdeu"}
+                              {h.won ? "venceu" : "perdeu"}
                             </span>
                           </div>
                         ))}

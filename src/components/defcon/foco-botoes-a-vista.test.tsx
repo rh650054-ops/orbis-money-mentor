@@ -12,7 +12,8 @@ vi.mock("@/integrations/supabase/client", () => {
   q.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok);
   return { supabase: { from: () => q } };
 });
-vi.mock("@/app/so-web", async () => ({ DefconX1Live: (await import("./DefconX1Live")).DefconX1Live }));
+const cla = vi.hoisted(() => ({ ligado: false }));
+vi.mock("@/app/so-web", async () => ({ DefconX1Live: (await import("./DefconX1Live")).DefconX1Live, useClaNoFoco: () => cla.ligado, ClaFaixaFoco: () => (cla.ligado ? <ol data-testid="cla" /> : null) }));
 vi.mock("@/components/conectar/banco-pix", () => ({ usePixDoBanco: () => ({ pix: { temBanco: true, total: 10, ultimaSync: null } }), horaDaLeitura: () => "" }));
 vi.mock("@/hooks/useDefconLoadout", () => { const v = { loadout: [], products: [], reload: () => {} }; return { useDefconLoadout: () => v }; });
 vi.mock("@/components/QuickExpenseButton", () => ({ default: () => null }));
@@ -20,7 +21,7 @@ vi.mock("./DefconSmartNotification", () => ({ DefconSmartNotification: () => nul
 import { DefconRunning } from "./DefconRunning";
 
 const x1 = (n: number): X1LiveState => ({
-  hasDuel: true, oppName: "Pessoa1", oppAvatar: null, myAvatar: null, myName: "Eu", my: 10, opp: 20, stakes: 0, lead: "opp", event: null, dismissEvent: () => {},
+  hasDuel: true, oppName: "Pessoa1", oppAvatar: null, myAvatar: null, myName: "Eu", my: 10, opp: 20, lead: "opp", event: null, dismissEvent: () => {},
   grupo: Array.from({ length: n }, (_, i) => ({ id: `p${i}`, nome: `Pessoa${i + 1}`, avatar: null, total: (n - i) * 10, eu: i === n - 1, pos: i + 1, subindo: false })),
 });
 const noop = () => {};
@@ -42,5 +43,16 @@ describe("running screen: the pause button is always on screen", () => {
     for (const nome of [/Pausar/, /Encerrar/, /Ocorrência/, /^Venda$/, /Abordagem/, /Gorjeta/]) {
       expect(miolo).not.toContainElement(screen.getByRole("button", { name: nome }));
     }
+  });
+  it("clan board, no X1 (iPhone): same rule, and the clock shrinks", () => {
+    cla.ligado = true;
+    render(<MemoryRouter><DefconRunning userId="u" dailyGoal={500} totalSold={100} currentBlock={null} currentBlockIndex={2} totalBlocks={6}
+      remainingSeconds={1800} blockStartedAt={new Date()} blockEndTime={new Date()} lunchPauseUsed={false} blockApproaches={7}
+      totalApproaches={7} totalSalesCount={4} blockSalesCount={4} onAddSale={noop} onAddApproach={noop} onAddOccurrence={noop}
+      onEnd={noop} onLunchPause={noop} x1Live={undefined} /></MemoryRouter>);
+    const miolo = screen.getByTestId("foco-miolo");
+    expect(miolo).toContainElement(screen.getByTestId("cla"));
+    expect(miolo.innerHTML).toContain("9vh");
+    for (const nome of [/Pausar/, /Encerrar/]) expect(miolo).not.toContainElement(screen.getByRole("button", { name: nome }));
   });
 });
