@@ -21,7 +21,7 @@ export function BarraTeste() {
   if (!testeLigado() || !m) return null;
   return (
     <>
-      <button type="button" onClick={() => setAberto(true)} className="sticky z-30 w-full min-h-11 mb-1 rounded-[13px] px-3 flex items-center gap-2 text-[13px] font-extrabold" style={{ top: "env(safe-area-inset-top)", background: "#F5B800", color: "#1a1305" }}>
+      <button type="button" onClick={() => setAberto(true)} className="cla-so-teste sticky z-30 w-full min-h-11 mb-1 rounded-[13px] px-3 flex items-center gap-2 text-[13px] font-extrabold" style={{ top: "env(safe-area-inset-top)", background: "#F5B800", color: "#1a1305" }}>
         <FlaskConical className="w-[18px] h-[18px]" /><span className="flex-1 text-left">Teste · {NOME[diaDaSemana(m.hoje) - 1]}, dia {Number(m.hoje.slice(8))}</span>Controle<SlidersHorizontal className="w-[18px] h-[18px]" />
       </button>
       <ControleTeste aberto={aberto} onFechar={() => setAberto(false)} />

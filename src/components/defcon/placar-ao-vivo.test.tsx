@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {} })); // X1Avatar reaches the client
 import { janelaDoPlacar, type PlacarPessoa } from "./placar-janela";
 import { PlacarAoVivo } from "./placar-ao-vivo";
 

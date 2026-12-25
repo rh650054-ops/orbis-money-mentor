@@ -39,7 +39,7 @@ export function ClaFaixaFoco({ userId, vendido }: { userId: string | undefined; 
     <div>
       <PlacarAoVivo titulo={cla.nome.toUpperCase()} grupo={l.map((v) => ({ ...v, id: v.user_id, subindo: subindo.includes(v.user_id) }))}
         status={f?.texto} statusBom={f?.bom} aoTocar={() => navigate("/cla")} rotuloToque={`Abrir o clã ${cla.nome}`} />
-      {teste && <p className="mt-1 text-center text-[11px]" style={{ color: "#a9a294" }}>Clã de teste. A venda daqui é de verdade.</p>}
+      {teste && <p className="cla-so-teste mt-1 text-center text-[11px]" style={{ color: "#a9a294" }}>Clã de teste. A venda daqui é de verdade.</p>}
     </div>
   );
 }
