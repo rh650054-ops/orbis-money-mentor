@@ -19,7 +19,7 @@ describe("notificar: phone notification with the VANT icon", () => {
     notificar("Venda aprovada!", "R$ 20,00 caiu no banco.");
     await new Promise((r) => setTimeout(r, 0));
     expect(showNotification).toHaveBeenCalledTimes(1);
-    const [titulo, op] = showNotification.mock.calls[0];
+    const [titulo, op] = showNotification.mock.calls[0] as [string, NotificationOptions];
     expect(titulo).toBe("Venda aprovada!");
     expect(op).toMatchObject({ body: "R$ 20,00 caiu no banco.", icon: "/vant-icon-192.png", badge: "/vant-icon-192.png" });
   });
