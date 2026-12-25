@@ -27,6 +27,9 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: [
         ...(IOS ? [{ find: /^@\/app\/so-web$/, replacement: path.resolve(__dirname, "./src/app/so-web/index.ios.ts") }] : []),
+        { find: "@/integrations/supabase/client", replacement: path.resolve(__dirname, "./src/teste-foco/supabase.ts") },
+        { find: "@/components/conectar/banco-pix", replacement: path.resolve(__dirname, "./src/teste-foco/pix.ts") },
+        { find: "@/app/so-web", replacement: path.resolve(__dirname, "./src/teste-foco/so-web.ts") },
         { find: "@", replacement: path.resolve(__dirname, "./src") },
       ],
     },
