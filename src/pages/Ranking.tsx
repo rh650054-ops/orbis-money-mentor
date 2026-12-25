@@ -12,6 +12,7 @@ import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { Skeleton } from "@/shared/ui/skeleton";
 import PublicProfileModal from "@/components/PublicProfileModal";
 import { RankingShareCard } from "@/components/RankingShareCard";
+import { DesafiarX1 } from "@/components/ranking/DesafiarX1";
 import { RankingChase } from "@/components/ranking/RankingChase";
 import { RankingPodium } from "@/components/ranking/RankingPodium";
 import { leagueRank } from "@/components/ranking/tier";
@@ -31,7 +32,7 @@ import { ConviteProduto } from "@/features/produtos";
 import { OcultarResultado, useRankingOculto } from "@/components/ranking/OcultarResultado";
 import { blobDeDataUrl } from "@/shared/lib/blob-de-data-url";
 import { compartilharArquivo } from "@/shared/lib/compartilhar";
-import { RankingAbas, TEM_PREMIO } from "@/app/so-web";
+import { ClaSelosProvider, RankingAbas, TEM_PREMIO } from "@/app/so-web";
 
 const motivationalPhrases = [
   "Dominando o jogo com excelência!",
@@ -326,6 +327,8 @@ export default function Ranking() {
         lider={(() => { const lista = faturamentoRanking; if (lista.length === 0) return undefined; const l = liderDoPremio(lista); return l ? { nome: l.entry.nome_usuario || "Vendedor", pos: l.pos, eu: l.entry.user_id === user?.id } : null; })()}
         faltaPro1={(() => { const top = faturamentoRanking[0]; return top && currentUserStats ? Number(top.faturamento_total_mes) - Number(currentUserStats.faturamento_total_mes) : null; })()} />
 
+      <DesafiarX1 />
+
       {/* Primeira visita: convida a colocar foto + Instagram (os concorrentes te veem) */}
       {user && perfilCarregado && (
         <ConviteRanking
@@ -483,6 +486,7 @@ function FaturamentoLeague({ ranking, currentUserStats, hasParticipated, formatC
   }
 
   return (
+    <ClaSelosProvider ids={ranking.map((e) => e.user_id)}>
     <div className="space-y-4">
       <RankingPodium top1={top1} top2={top2} top3={top3} formatCurrency={formatCurrency} onOpenProfile={onOpenProfile} variant={variant}
         premioPara={TEM_PREMIO ? liderDoPremio(ranking)?.entry.user_id ?? null : null}
@@ -499,6 +503,7 @@ function FaturamentoLeague({ ranking, currentUserStats, hasParticipated, formatC
         <PonteFinancas faturamento={Number(currentUserStats.faturamento_total_mes) || 0} formatCurrency={formatCurrency} />
       )}
     </div>
+    </ClaSelosProvider>
   );
 }
 

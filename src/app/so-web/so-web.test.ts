@@ -17,11 +17,13 @@ describe("so-web (web-only modules)", () => {
     expect(ios.X1ConviteGlobal()).toBeNull();
     expect(ios.IndicaAtalho()).toBeNull();
     expect(ios.useX1DefconAlert("u", true)).toBeUndefined();
+    expect(ios.TEM_CLA).toBe(false);
+    expect([ios.ClaAvisoHome({ userId: "u" }), ios.ClaFaixaFoco({ userId: "u", vendido: 0 }), ios.ClaLinkPendente(), ios.ClaSelo({ userId: "u" })]).toEqual([null, null, null, null]);
   });
 
   it("the web keeps the X1, the Competitions page and Indica routes", () => {
     expect(web.TEM_X1).toBe(true);
     const paths = web.rotasSoWeb().map((r) => (r.props as { path: string }).path);
-    expect(paths).toEqual(expect.arrayContaining(["/x1", "/x1/carteira", "/competitions", "/indica"]));
+    expect(paths).toEqual(expect.arrayContaining(["/x1", "/x1/carteira", "/competitions", "/indica", "/cla", "/cla/ranking"]));
   });
 });

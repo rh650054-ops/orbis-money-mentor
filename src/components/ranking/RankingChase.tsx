@@ -5,7 +5,7 @@ import { presenceInfo } from "@/shared/lib/presence";
 import { useNavigate } from "react-router-dom";
 import { Zap, Crown, Swords, TrendingUp, Clock, Target } from "lucide-react";
 import { AvatarRanking, NomeComSelo } from "./AvatarRanking";
-import { TEM_X1 } from "@/app/so-web";
+import { ClaSelo, TEM_X1 } from "@/app/so-web";
 
 interface Props {
   ranking: LeaderboardEntry[];
@@ -57,7 +57,7 @@ function DuelSide({
           style={{ bottom: 2, right: 6, borderColor: "#070707", background: presenceInfo(entry.last_active_at).online ? "#22c55e" : "#6b7280" }}
         />
       </div>
-      <NomeComSelo nome={entry.nome_usuario} verificado={entry.verificado} curto centro className="text-[14px] font-black mt-2 px-1" style={{ color: tier.color }} />
+      <NomeComSelo nome={entry.nome_usuario} verificado={entry.verificado} curto centro className="text-[14px] font-black mt-2 px-1" style={{ color: tier.color }}><ClaSelo userId={entry.user_id} /></NomeComSelo>
       <p className="text-[11px] text-muted-foreground">
         #{position} · <span className="font-black tracking-wider" style={{ color: tier.color }}>{tier.label}</span>
       </p>

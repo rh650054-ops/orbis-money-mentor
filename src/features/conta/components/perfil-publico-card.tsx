@@ -3,6 +3,7 @@ import { Instagram, MapPin, MessageCircle, Package, Store } from "lucide-react";
 import type { Conta } from "../types";
 import { Botao, COR, Secao } from "@/shared/components/vant-ui";
 import { FotoConta } from "./foto-conta";
+import { ClaSeloDe } from "@/app/so-web";
 
 export function PerfilPublicoCard({ conta, onVer, onEditar }: { conta: Conta; onVer: () => void; onEditar: () => void }) {
   const cidade = conta.show_city ? [conta.city, conta.state].filter(Boolean).join(" · ") : "";
@@ -15,7 +16,7 @@ export function PerfilPublicoCard({ conta, onVer, onEditar }: { conta: Conta; on
         <div className="flex items-center gap-3">
           <FotoConta url={conta.avatar_url} nome={conta.nickname} tamanho={48} />
           <div className="min-w-0 flex-1">
-            <p className="text-[16px] font-black truncate">{conta.nickname || "Vendedor"}</p>
+            <p className="text-[16px] font-black flex items-center min-w-0"><span className="truncate">{conta.nickname || "Vendedor"}</span><ClaSeloDe userId={conta.user_id} /></p>
             {cidade && <p className="text-[12px] flex items-center gap-1" style={{ color: COR.suave }}><MapPin className="w-3 h-3" />{cidade}</p>}
           </div>
         </div>

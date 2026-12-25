@@ -10,7 +10,7 @@ import { DefconX1Grupo } from "./defcon-x1-grupo";
 // Widget do X1 DENTRO do DEFCON — 2 peças (fotos reais, sem emoji):
 //
 // 1) FAIXA DE PLACAR (sempre visível quando há duelo hoje):
-//    [foto VC][foto ELE] "+R$ 42 na frente do Yan" · POTE 40
+//    [foto VC][foto ELE] "+R$ 42 na frente do Yan"
 //    Na frente = verde/dourado; atrás = vermelho pulsando; empate = neutro.
 //    Toca → abre a arena.
 //
@@ -60,7 +60,7 @@ export function DefconX1Live({ x1 }: { x1: X1LiveState }) {
             {ahead ? `+${formatCurrency(diff)} na frente de ${nome}` : behind ? `${nome} tá ${formatCurrency(diff)} na frente` : `Empate com ${nome}`}
           </span>
           <span className="block text-[9.5px] font-bold leading-tight tabular-nums" style={{ color: "#8a8378" }}>
-            {formatCurrency(x1.my)} × {formatCurrency(x1.opp)}{x1.stakes > 0 ? ` · pote ${formatCurrency(x1.stakes * 2)}` : " · amistoso"}
+            {formatCurrency(x1.my)} × {formatCurrency(x1.opp)} · amistoso
           </span>
         </span>
       </button>

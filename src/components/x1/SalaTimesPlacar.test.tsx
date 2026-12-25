@@ -8,8 +8,8 @@ vi.mock("./x1-sala-lib", async (orig) => ({ ...(await orig<typeof import("./x1-s
 import { SalaTimesPlacar } from "./SalaTimesPlacar";
 import type { Sala, SalaTime } from "./x1-sala-lib";
 
-const pessoa = (id: string) => ({ user_id: id, status: "dentro" as const, nome: id, avatar: null, patente: "NOVATO", total: 0, posicao: null, premio: 0, convidado_por: null });
-const sala: Sala = { id: "s1", dono: "rick", nome: "Desafio entre estados", scheduled_date: "2026-12-19", stakes_amount: 0, apostaReal: 0, vagas: 6, status: "open", pote: 0, fee_amount: 0, result_notes: null, created_at: "", lutadores: ["rick", "ana", "yan", "mohamed"].map(pessoa) };
+const pessoa = (id: string) => ({ user_id: id, status: "dentro" as const, nome: id, avatar: null, patente: "NOVATO", total: 0, posicao: null, convidado_por: null });
+const sala: Sala = { id: "s1", dono: "rick", nome: "Desafio entre estados", scheduled_date: "2026-12-19", vagas: 6, status: "open", result_notes: null, created_at: "", lutadores: ["rick", "ana", "yan", "mohamed"].map(pessoa) };
 const time = (id: string, nome: string, ordem: number, total: number, posicao: number, dentro: string[], convidados: string[] = []): SalaTime => ({ id, nome, ordem, porTime: 2, total, posicao, dentro, convidados });
 
 describe("SalaTimesPlacar (versus)", () => {

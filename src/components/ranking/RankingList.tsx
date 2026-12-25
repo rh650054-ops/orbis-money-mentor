@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { avisar } from "@/shared/lib/avisar";
 import { ChevronRight, ChevronUp, Swords } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { TEM_X1 } from "@/app/so-web";
+import { ClaSelo, TEM_X1 } from "@/app/so-web";
 
 interface Props {
   ranking: LeaderboardEntry[];
@@ -77,6 +77,7 @@ function Row({ entry, position, isMe, subtitle, suspect, formatCurrency, onOpenP
         <RowAvatar url={entry.avatar_url} name={entry.nome_usuario} color={tier.color} icon={tier.icon} pres={pres} />
         <div className="flex-1 min-w-0">
           <NomeComSelo nome={entry.nome_usuario} verificado={entry.verificado} curto className="text-sm text-white">
+            <ClaSelo userId={entry.user_id} />
             {pres.online && <span className="ml-1.5 shrink-0 text-[9px] font-black text-green-400">no DEFCON</span>}
             {isMe && <span className="ml-1.5 shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded" style={{ background: tier.color, color: "#1a1305" }}>VOCÊ</span>}
             {lider && <span className="ml-1.5 shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded" style={{ background: "#F5B800", color: "#1a1305" }}>LEVA O PRÊMIO</span>}
