@@ -15,7 +15,7 @@ export const IndicaAtalho = (): null => null;
 /** TEST BUILD (branch teste/cla-iphone, never merged): the clan is on so Rick can try it on his iPhone.
  *  In main it stays out of the iPhone app until reporting and blocking exist (App Store 1.2). */
 export const TEM_CLA = true;
-export { ClaLinhaHome, ClaAvisoHome, ClaFaixaFoco, ClaLinkPendente, ClaSelo, ClaSeloDe, ClaSelosProvider } from "@/features/cla";
+export { ClaLinhaHome, ClaAvisoHome, ClaFaixaFoco, useClaNoFoco, ClaLinkPendente, ClaSelo, ClaSeloDe, ClaSelosProvider } from "@/features/cla";
 export { rotasCla as rotasSoWeb } from "./rotas-cla";
 /** No prize contest in the iPhone app (App Store 5.3, 09/12): the ranking is the plain leaderboard. */
 export const TEM_PREMIO = false;

@@ -19,7 +19,7 @@ vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
 
 import { ClaAvisoHome, ClaFaixaFoco, ClaLinhaHome, ClaSelo, ClaSelosProvider } from "./index";
 import { fraseDoErro } from "./api/use-cla-mutations";
-import { frase, linhasDoFoco, lugares } from "./lib/ao-vivo";
+import { frase, lugares } from "./lib/ao-vivo";
 import { desenharBrasao, LISTA_CAMPOS, LISTA_CORES, SIMBOLOS, sortearBrasao } from "./lib/brasao";
 import { mensagemConvite } from "./lib/convite";
 import { diasNoMes, ligaDe, linhasDaLista, progressoTrilha, proximaLiga } from "./lib/liga";
@@ -107,12 +107,6 @@ describe("ligas e ranking", () => {
     const l = lugares([vende("Bia", 240), vende("eu", 180), vende("Caio", 90)], 250);
     expect(l.map((v) => [v.pos, v.nome, v.total])).toEqual([[1, "eu", 250], [2, "Bia", 240], [3, "Caio", 90]]);
     expect(lugares([vende("eu", 180)], 0)[0]!.total).toBe(180); // the server is ahead of this screen
-  });
-  it("clã de 8 no Foco: 3 linhas no celular comum (líder, quem está logo acima e eu), 5 no alto", () => {
-    const l = lugares([800, 700, 600, 500, 400, 300, 200].map((v, i) => vende(`p${i}`, v)).concat(vende("eu", 350)), 0);
-    const linhas = linhasDoFoco(l);
-    expect(linhas.filter((v) => !v.folga).map((v) => v.pos)).toEqual([1, 5, 6]);
-    expect(linhas).toHaveLength(5);
   });
   it("a frase diz quanto falta pra quem está na frente, empate e placar zerado", () => {
     const f = (l: Vendedor[]) => frase(lugares(l, 0), (v) => `R$ ${v}`)?.texto;
@@ -217,6 +211,17 @@ describe("Home, Foco e nome no ranking", () => {
     rerender(ui(280));
     expect(screen.getByText("Você lidera, R$ 40,00 na frente")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("Você");
+  });
+  it("Foco com 8 no clã: 3 linhas (líder, quem está na frente e eu), e 'ver os 8' abre todo mundo", async () => {
+    banco.respostas.cla_estado = estado({ cla: { ...MEU, membros: 8 } });
+    banco.respostas.cla_ao_vivo = [800, 700, 600, 500, 400, 300, 200].map((v, i) => vende(`Pessoa${i + 1}`, v)).concat(vende("eu", 350));
+    abrir(<ClaFaixaFoco userId="eu" vendido={0} />);
+    fireEvent.click(await screen.findByRole("button", { name: /ver os 8/ }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(8);
+    fireEvent.click(screen.getByRole("button", { name: /ver menos/ }));
+    expect(screen.getAllByRole("listitem").map((x) => x.textContent)).toEqual([expect.stringMatching(/^1.*Pessoa1/), expect.stringMatching(/^5.*Pessoa5/), expect.stringMatching(/^6.*Você/)]);
+    fireEvent.click(screen.getByRole("button", { name: "Abrir o clã Águias do Farol" }));
+    expect(screen.getByTestId("onde")).toHaveTextContent("/cla");
   });
   it("Foco: banco sem a lista ainda, ou sozinho no clã, nada aparece", async () => {
     banco.respostas.cla_estado = estado({ cla: MEU });

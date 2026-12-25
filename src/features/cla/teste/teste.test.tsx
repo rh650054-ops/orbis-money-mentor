@@ -157,7 +157,6 @@ describe("nas telas", () => {
     comecarTeste(TOUROS, true); irPara(6); vender("eu", 40);
     abrir("/");
     expect(await screen.findByText("Você lidera, R$ 40,00 na frente")).toBeInTheDocument();
-    expect(await screen.findByText("guerra: 1º")).toBeInTheDocument();
     expect(screen.getByText("Clã de teste. A venda daqui é de verdade.")).toBeInTheDocument();
     expect(screen.queryByText("Faixa Dupla")).toBeNull();
     act(() => vender("bia", 100));

@@ -10,14 +10,6 @@ export function lugares(lista: Vendedor[], vendido: number): Lugar[] {
     .map((v, i) => ({ ...v, pos: i + 1 }));
 }
 
-/** The rows that fit without pushing the Foco buttons away: always the leader, me and who is next to me.
- *  `folga` = the row only shows on a tall screen. Up to 5 rows, whatever the size of the clan. */
-export function linhasDoFoco(l: Lugar[]): (Lugar & { folga: boolean })[] {
-  const eu = l.findIndex((v) => v.eu);
-  const ordem = [...new Set([0, eu, eu - 1, eu + 1, ...l.keys()])].filter((i) => i >= 0 && i < l.length).slice(0, 5);
-  return ordem.map((i, n) => ({ ...l[i]!, folga: n > 2 })).sort((a, b) => a.pos - b.pos);
-}
-
 export function frase(l: Lugar[], reais: (v: number) => string): { texto: string; bom: boolean } | null {
   const i = l.findIndex((v) => v.eu), eu = l[i];
   if (!eu || l.length < 2) return null;
