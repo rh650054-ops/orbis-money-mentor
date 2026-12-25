@@ -10,7 +10,7 @@ export function MolduraCard({ brasao, nivel, semanas }: { brasao: TBrasao; nivel
   return (
     <Cartao>
       <div className="flex items-center justify-between"><Rotulo>Moldura do clã</Rotulo><p className="text-[12px]" style={{ color: SUAVE }}>{falta ? `${falta === 1 ? "falta 1 semana" : `faltam ${falta} semanas`}` : "completa"}</p></div>
-      <p className="text-[15px] font-extrabold mt-1.5">Ela cresce a cada pacto cumprido</p>
+      <p className="text-[15px] font-extrabold mt-1.5">Cresce a cada semana de foco cumprida</p>
       <div className="grid grid-cols-4 gap-1 mt-3 text-center">
         {MARCOS.map((m, i) => (
           <div key={m} style={{ opacity: i + 1 <= nivel ? 1 : 0.55 }}>

@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "@/shared/hooks/use-toast";
 import { Botao, Folha, LinhaToggle } from "@/shared/components/vant-ui";
 import { diaDaSemana } from "./mundo";
-import { alguemFalta, comecarTeste, entrarGente, irPara, mundo, rivalVende, sairDoTeste, timeVende, timeVota, useTeste, vender } from "./simulador";
+import { alguemFalta, automatico, comecarTeste, entrarGente, estaAutomatico, irPara, mundo, rivalVende, sairDoTeste, timeVende, timeVota, useTeste, vender } from "./simulador";
 
 function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
   return <section><h3 className="text-[11px] font-black tracking-[.13em] uppercase mb-2" style={{ color: "#8f887c" }}>{titulo}</h3><div className="grid grid-cols-2 gap-2">{children}</div></section>;
@@ -39,7 +39,8 @@ export function ControleTeste({ aberto, onFechar }: { aberto: boolean; onFechar:
           <Botao className={G} onClick={() => vai(1, "/cla")}>Próxima segunda</Botao>
           <Botao className={G} onClick={() => vai(undefined, "/cla")}>Dia seguinte</Botao>
         </Grupo>
-        <LinhaToggle titulo="Uma pessoa falta no pacto" sub="Quando o dia passa, a última que entrou não sai pra vender." ligado={m.faltoso} onChange={alguemFalta} />
+        <LinhaToggle titulo="O time vende sozinho" sub="Ligue e abra o Foco: a lista do clã muda de posição ao vivo." ligado={estaAutomatico()} onChange={automatico} />
+        <LinhaToggle titulo="Uma pessoa falta num dia combinado" sub="Quando o dia passa, a última que entrou não sai pra vender." ligado={m.faltoso} onChange={alguemFalta} />
         {recomeca ? (
           <Grupo titulo="Recomeçar como?"><Botao className={G} onClick={() => refaz(true)}>Com time pronto</Botao><Botao className={G} onClick={() => refaz(false)}>Só eu, do zero</Botao></Grupo>
         ) : (

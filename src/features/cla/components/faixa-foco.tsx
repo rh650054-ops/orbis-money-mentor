@@ -1,49 +1,67 @@
-/* The clan inside the Foco, in the place of the X1 strip (which wins when there is a duel today).
-   Shows the month: total, place, how much to pass the next clan and the league bar. */
-import { useRef } from "react";
+/* My clan inside the Foco, in the look of the group X1: who sold how much today, only people of the clan. The X1
+   wins when there is a duel today. 3 rows on a common phone (5 on a tall one), so the buttons below never move away. */
+import { useEffect, useRef, useState } from "react";
+import { Crown, TrendingUp } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useClaEstado, useClaGuerra, useClaRanking } from "../api/use-cla";
+import { X1Avatar } from "@/components/x1/X1Avatar";
+import { formatCurrency } from "@/shared/lib/utils";
+import { useClaAoVivo, useClaEstado, useClaGuerra } from "../api/use-cla";
+import { frase, linhasDoFoco, lugares, type Lugar } from "../lib/ao-vivo";
+import { useAtualizar } from "../teste/barra-teste";
 import { testeLigado } from "../teste/simulador";
-import { somarMinhaVenda } from "../lib/ao-vivo";
-import { ligaDe, progressoLiga, proximaLiga } from "../lib/liga";
-import { Brasao } from "./brasao";
-import { FaixaGuerra } from "./faixa-guerra";
-import { Barra, CORAL, Etiqueta, OK, OURO, reais } from "./pecas";
+import { OK, OURO } from "./pecas";
+
+/** Who gained a place since the last read, for 4 seconds. */
+function useSubindo(l: Lugar[]) {
+  const antes = useRef<Record<string, number>>({});
+  const [subiu, setSubiu] = useState<string[]>([]);
+  const chave = l.map((v) => v.user_id).join();
+  useEffect(() => {
+    const novos = l.filter((v) => (antes.current[v.user_id] ?? 0) > v.pos).map((v) => v.user_id);
+    antes.current = Object.fromEntries(l.map((v) => [v.user_id, v.pos]));
+    if (!novos.length) return;
+    setSubiu(novos);
+    const t = setTimeout(() => setSubiu([]), 4000);
+    return () => clearTimeout(t);
+  }, [chave]); // eslint-disable-line react-hooks/exhaustive-deps -- only when the order changes
+  return subiu;
+}
 
 export function ClaFaixaFoco({ userId, vendido }: { userId: string | undefined; vendido: number }) {
   const navigate = useNavigate();
-  const estado = useClaEstado(userId);
-  const cla = estado.data?.cla;
-  const ranking = useClaRanking(!!cla && cla.membros >= 2);
-  const guerra = useClaGuerra(!!cla).data;
-  const teste = testeLigado();
-  // how much I had sold when this list was read: the difference is what the server did not count yet
-  const base = useRef({ lido: 0, vendido });
-  if (base.current.lido !== ranking.dataUpdatedAt) base.current = { lido: ranking.dataUpdatedAt, vendido };
-  if (!cla || !ranking.data) return null;
-  if (guerra?.fase === "vivo") return <FaixaGuerra guerra={guerra} />;
-  const r = somarMinhaVenda(ranking.data, teste ? 0 : vendido - base.current.vendido); // a real sale never enters the test
-  const i = r.findIndex((c) => c.meu), eu = r[i], alvo = r[i - 1];
-  if (!eu) return null;
-  const liga = ligaDe(eu.total), prox = proximaLiga(eu.total);
+  const cla = useClaEstado(userId).data?.cla;
+  const lista = useClaAoVivo(!!cla && cla.membros >= 2).data;
+  useAtualizar();
+  const teste = testeLigado(), guerra = useClaGuerra(!!cla).data, naGuerra = guerra?.fase === "vivo" ? guerra.clas.find((c) => c.meu)?.posicao : undefined;
+  // in the test my line is the pretend total plus what is really sold while this screen is open
+  const inicio = useRef(vendido), meu = lista?.find((v) => v.eu)?.total ?? 0;
+  const l = lugares(lista ?? [], teste ? meu + Math.max(0, vendido - inicio.current) : vendido), subindo = useSubindo(l), f = frase(l, formatCurrency);
+  if (!cla || l.length < 2) return null;
   return (
-    <button type="button" onClick={() => navigate("/cla/ranking")} aria-label={`Clã ${eu.nome}: ${reais(eu.total)} no mês, ${eu.posicao}º lugar. Abrir o ranking`}
-      className="mx-auto w-[min(340px,92vw)] rounded-[18px] border px-3 py-2.5 text-left text-white active:scale-[.98] transition-transform"
-      style={{ background: "radial-gradient(120% 90% at 50% 0%,#1a1306,#0b0b0d 70%)", borderColor: "rgba(245,184,0,.4)", boxShadow: "0 0 16px rgba(245,184,0,.14)" }}>
-      <span className="flex items-center gap-2.5">
-        <Brasao brasao={eu.brasao} nivel={eu.nivel} tamanho={46} />
-        <span className="flex-1 min-w-0">
-          <b key={eu.total} className="x1-pop block text-[19px] leading-tight font-black tabular-nums" style={{ color: OURO }}>{reais(eu.total)}</b>
-          <span className="block text-[12.5px] leading-snug mt-0.5 text-[#e9e4d8]">{alvo ? alvo.total > eu.total ? <>Faltam <b style={{ color: CORAL }}>{reais(Math.max(1, Math.ceil(alvo.total - eu.total)))}</b> pra passar {alvo.nome}</> : `Empate com ${alvo.nome}` : <b style={{ color: OK }}>{r.length > 1 ? "Na frente de todos" : "Seu clã no mês"}</b>}</span>
-        </span>
-        <Etiqueta cor={OURO}>{eu.posicao}º no mês</Etiqueta>
+    <button type="button" onClick={() => navigate("/cla")} aria-label={`Clã ${cla.nome} ao vivo. ${f?.texto ?? ""}. Abrir o clã`}
+      className="mx-auto w-[min(340px,92vw)] rounded-[18px] border px-3 pt-2 pb-2 text-left active:scale-[.98] transition-transform"
+      style={{ background: "radial-gradient(120% 90% at 50% 0%, #1a1306, #0b0b0d 70%)", borderColor: "rgba(245,184,0,.35)", boxShadow: "0 0 16px rgba(245,184,0,.14)" }}>
+      <span className="flex items-center justify-between gap-2 text-[10px] font-black tracking-[.14em] uppercase" style={{ color: "#a39b8d" }}>
+        <span className="flex items-center gap-1.5 min-w-0"><i className="w-1.5 h-1.5 rounded-full animate-pulse shrink-0" style={{ background: "#F2465A" }} /><span className="truncate">{cla.nome}</span></span>
+        <span className="shrink-0">{naGuerra ? `guerra: ${naGuerra}º` : `${l.length} no clã · hoje`}</span>
       </span>
-      <span className="flex items-center gap-2 mt-2">
-        <img src={liga.icone} alt="" className="w-7 h-7 object-contain" />
-        <Barra pct={progressoLiga(eu.total)} />
-        {prox && <img src={prox.icone} alt="" className="w-7 h-7 object-contain" style={{ filter: "grayscale(1) brightness(.6)" }} />}
+      <span className="block mt-1" role="list">
+        {linhasDoFoco(l).map((v) => {
+          const lidera = v.pos === 1 && v.total > 0;
+          return (
+            <span key={v.user_id} role="listitem" className={`items-center gap-2 h-7 rounded-[10px] px-1.5 ${v.folga ? "hidden [@media(min-height:900px)]:flex" : "flex"}`}
+              style={v.eu ? { background: "rgba(245,184,0,.1)", boxShadow: "inset 0 0 0 1px rgba(245,184,0,.45)" } : undefined}>
+              <b className="w-4 text-center text-[12px] font-black tabular-nums" style={{ color: lidera ? OURO : "#a39b8d" }}>{v.pos}</b>
+              <span className="relative"><X1Avatar url={v.avatar} nome={v.nome} size={22} cor={lidera || v.eu ? OURO : "#3a3833"} />{lidera && <Crown className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-3" style={{ color: OURO }} fill={OURO} strokeWidth={1} />}</span>
+              <b className="flex-1 min-w-0 truncate text-[12.5px] font-black" style={{ color: v.eu ? "#fff" : "#e9e4d8" }}>{v.eu ? "Você" : v.nome.split(" ")[0]}</b>
+              {subindo.includes(v.user_id) && <TrendingUp className="w-3.5 h-3.5 shrink-0" style={{ color: OK }} aria-label="subiu" />}
+              <b className="shrink-0 text-[12.5px] font-black tabular-nums" style={{ color: lidera ? OURO : "#e9e4d8" }}>{formatCurrency(v.total)}</b>
+            </span>
+          );
+        })}
       </span>
-      <span className="block text-[12px] mt-1" style={{ color: "#a9a294" }}>{teste ? "Clã de teste. A venda daqui é de verdade." : `O clã vendeu ${reais(eu.hoje)} hoje`}</span>
+      {f && <span className="block mt-1 text-center text-[11.5px] font-bold" style={{ color: f.bom ? OK : "#ff9aa6" }}>{f.texto}</span>}
+      {teste && <span className="block text-center text-[11px]" style={{ color: "#a9a294" }}>Clã de teste. A venda daqui é de verdade.</span>}
     </button>
   );
 }

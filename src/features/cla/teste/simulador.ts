@@ -76,11 +76,10 @@ const FN: Record<string, (a: A) => unknown> = {
     const naRua = (d: string) => new Set(v.filter((x) => x.dia === d).map((x) => x.quem)).size, gente = (d: string) => c.membros.filter((x) => x.entrou <= d).length;
     return { todos_na_rua: dias.find((d) => gente(d) >= 2 && naRua(d) === gente(d)) ?? null, pactos: c.semanas.filter((s) => somaDias(s, 4) >= ini).length, dias_rua: new Set(v.map((x) => x.quem + x.dia)).size, dias_meta: c.membros.length * 8 };
   },
-  cla_guerra: () => {
-    const s = sabado(), c = m!.cla;
-    return { fase: fase(), sabado: s, clas: placar(s, s),
-      golpes: vendasDoMeu(s, s).slice(-4).reverse().map((v) => ({ nome: nomeDe(v.quem), eu: v.quem === "eu", valor: v.quem === "eu" ? v.valor : null, em: new Date(v.em).toISOString() })),
-      time: (c?.membros ?? []).map(({ id }) => ({ user_id: id, nome: nomeDe(id), eu: id === "eu", saiu: vendasDoMeu(s, s).some((v) => v.quem === id) })) };
+  cla_guerra: () => ({ fase: fase(), sabado: sabado(), clas: placar(sabado(), sabado()) }),
+  cla_ao_vivo: () => {
+    const hj = vendasDoMeu(m!.hoje, m!.hoje);
+    return (m!.cla?.membros ?? []).map(({ id }) => ({ user_id: id, nome: nomeDe(id), avatar: null, eu: id === "eu", na_rua: hj.some((v) => v.quem === id), total: soma(hj.filter((v) => v.quem === id)) }));
   },
   cla_sugestoes: (a) => PESSOAS.filter((p) => p.id !== "eu" && !m!.cla?.membros.some((x) => x.id === p.id) && p.nome.toLowerCase().includes((a.p_busca ?? "").toLowerCase())).map((p, i) => ({ user_id: p.id, nome: p.nome, avatar: null, dias: 19 - i * 2 })),
   cla_por_codigo: () => null,
@@ -90,7 +89,7 @@ const FN: Record<string, (a: A) => unknown> = {
   cla_convidar: (a) => { const c = meu(), id = a.p_user!; if (!c.chamados.includes(id)) c.chamados.push(id); setTimeout(() => { if (m?.cla?.id === c.id && c.chamados.includes(id)) entrarGente(id); }, 3000); },
   cla_sair: () => { m!.cla = null; },
   cla_remover: (a) => { const c = meu(); c.membros = c.membros.filter((x) => x.id !== a.p_user); },
-  // the others answer right after me, so the pact closes in front of whoever is testing
+  // the others answer right after me, so the week closes in front of whoever is testing
   cla_votar: (a) => {
     const s = a.p_semana!, antes = m!.votos[s]?.eu ?? [];
     m!.votos[s] = { ...m!.votos[s], eu: [1, 2, 3, 4, 5].filter((n) => (somaDias(s, n - 1) <= m!.hoje ? antes : a.p_dias!).includes(n)) };
@@ -131,10 +130,11 @@ const um = <T,>(l: T[]) => l[Math.floor(Math.random() * l.length)];
 export function timeVende() { const x = um((m?.cla?.membros ?? []).filter((y) => y.id !== "eu")); if (x) vender(x.id, um([20, 30, 40, 50])!); return x ? nomeDe(x.id) : null; }
 export function rivalVende() { const x = um(RIVAIS)!; vender(x.id, um([20, 40, 60, 80])!); return x.nome; }
 export const estaAutomatico = () => relogio !== null;
-/** Everybody sells by themselves, one sale at a time, until the war ends or the button is pressed again. */
+/** Everybody sells by themselves, one sale at a time, until the day changes or the button is pressed again.
+ *  On a common day only my clan sells, so the list of the Foco moves. */
 export function automatico(ligar: boolean) {
   if (relogio) clearInterval(relogio);
-  relogio = ligar ? setInterval(() => { if (document.hidden) return; if (Math.random() < 0.17) { if (!timeVende()) rivalVende(); } else rivalVende(); }, 1100) : null;
+  relogio = ligar ? setInterval(() => { if (document.hidden) return; const guerra = !!m && diaDaSemana(m.hoje) === 6; if (Math.random() < (guerra ? 0.17 : 0.4)) { if (!timeVende()) rivalVende(); } else if (guerra) rivalVende(); }, 1100) : null;
   versao++; ouvintes.forEach((f) => f());
 }
 /** Moves on to the next 1 = Monday .. 7 = Sunday. The days in between happen; on a Monday the week before is closed. */

@@ -15,16 +15,16 @@ import { alturas, faixas, janela } from "../lib/guerra";
 import ChamarPage from "../routes/chamar-page";
 import ClaPage from "../routes/cla-page";
 import GuerraPage from "../routes/guerra-page";
-import PactoPage from "../routes/pacto-page";
+import FocoSemanaPage from "../routes/foco-semana-page";
 import RankingClasPage from "../routes/ranking-clas-page";
-import { guerraSchema, missoesSchema, painelSchema, rankingSchema, type ClaGuerra } from "../types";
+import { aoVivoSchema, guerraSchema, missoesSchema, painelSchema, rankingSchema, type ClaGuerra } from "../types";
 import { alguemFalta, automatico, comecarTeste, entrarGente, irPara, mundo, sairDoTeste, simular, testeLigado, timeVende, timeVota, vender } from "./simulador";
 
 const brasao = { forma: 0, simb: "touro", cor: "noite", campo: "metade" };
 const TOUROS = { nome: "Touros Negros", brasao };
 const abrir = (rota: string) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={[rota]}><Routes>
-    <Route path="/cla" element={<ClaPage />} /><Route path="/cla/guerra" element={<GuerraPage />} /><Route path="/cla/pacto" element={<PactoPage />} /><Route path="/cla/chamar" element={<ChamarPage />} /><Route path="/cla/ranking" element={<RankingClasPage />} />
+    <Route path="/cla" element={<ClaPage />} /><Route path="/cla/guerra" element={<GuerraPage />} /><Route path="/cla/foco" element={<FocoSemanaPage />} /><Route path="/cla/chamar" element={<ChamarPage />} /><Route path="/cla/ranking" element={<RankingClasPage />} />
     <Route path="/" element={<><ClaLinhaHome userId="rick" padrao={null} /><ClaFaixaFoco userId="rick" vendido={500} /></>} />
   </Routes></MemoryRouter></QueryClientProvider>);
 const guerra = async () => guerraSchema.parse((await simular("cla_guerra")).data);
@@ -41,10 +41,13 @@ describe("o mundo do teste", () => {
     expect(r.map((c) => c.total)).toEqual([...r].map((c) => c.total).sort((a, b) => b - a));
     expect(missoesSchema.parse((await simular("cla_missoes")).data).dias_meta).toBe(40);
   });
-  it("o valor vendido por outra pessoa nunca aparece, como no servidor", async () => {
+  it("como no servidor: o total de hoje de cada um aparece só na lista do dia; dia passado, nunca", async () => {
+    const lista = async () => aoVivoSchema.parse((await simular("cla_ao_vivo")).data).find((v) => v.user_id === "bia")!.total;
     comecarTeste(TOUROS, true); irPara(6); vender("bia", 777);
-    expect((await guerra()).golpes[0]).toMatchObject({ nome: "Bia", valor: null });
+    expect(await lista()).toBe(777);
     expect(JSON.stringify((await painel()).membros)).not.toContain("777");
+    irPara(1);
+    expect(await lista()).toBe(0);
   });
   it("sozinho, a guerra não conta o meu clã; com mais 1, conta", async () => {
     comecarTeste(TOUROS, false); irPara(6); vender("eu", 40);
@@ -63,13 +66,20 @@ describe("o mundo do teste", () => {
     const g = await guerra();
     expect([g.fase, g.clas[0]!.nome, g.clas[0]!.total]).toEqual(["fim", "Touros Negros", 330]);
   });
-  it("pacto cumprido soma uma semana; com alguém faltando, não", async () => {
+  it("foco cumprido soma uma semana; com alguém faltando, não", async () => {
     comecarTeste(TOUROS, false); entrarGente("bia"); irPara(1);
     await simular("cla_votar", { p_semana: "2026-12-28", p_dias: [2, 3] }); timeVota("2026-12-28"); irPara(1);
     expect(mundo()!.cla!.semanas).toEqual(["2026-12-28"]);
     alguemFalta(true);
     await simular("cla_votar", { p_semana: "2027-01-04", p_dias: [2, 3] }); timeVota("2027-01-04"); irPara(1);
     expect(mundo()!.cla!.semanas).toEqual(["2026-12-28"]);
+  });
+  it("em dia comum, sozinho só o time vende, pra lista do Foco andar", () => {
+    vi.useFakeTimers(); comecarTeste(TOUROS, true); automatico(true);
+    vi.advanceTimersByTime(60_000);
+    const hoje = mundo()!.vendas.filter((v) => v.dia === "2026-12-25");
+    expect(hoje.length).toBeGreaterThan(5);
+    expect(hoje.every((v) => v.cla === mundo()!.cla!.id && v.quem !== "eu")).toBe(true);
   });
   it("sozinho: todo mundo vende até a guerra acabar", () => {
     vi.useFakeTimers(); comecarTeste(TOUROS, true); irPara(6); automatico(true);
@@ -103,7 +113,7 @@ describe("nas telas", () => {
     real.estado = { pode_criar: true, cla: null, aviso: null, convites: [] };
     abrir("/cla");
     fireEvent.click(await screen.findByRole("button", { name: /Testar com time de mentira/ }));
-    expect(await screen.findByText("Pacto da semana que vem")).toBeInTheDocument();
+    expect(await screen.findByText("Escolher os dias da semana que vem")).toBeInTheDocument();
     real.chamadas = [];
     fireEvent.click(await screen.findByRole("button", { name: /VENDER E SOMAR/ }));
     await waitFor(() => expect(mundo()!.vendas.at(-1)).toMatchObject({ quem: "eu", valor: 40, dia: "2026-12-25" }));
@@ -129,6 +139,7 @@ describe("nas telas", () => {
     comecarTeste(TOUROS, true);
     abrir("/cla/guerra");
     expect(await screen.findByText("8 clãs na largada")).toBeInTheDocument();
+    expect(screen.getByText("A definir")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /COMEÇAR A GUERRA/ }));
     expect(await screen.findByText("Guerra ao vivo")).toBeInTheDocument();
     act(() => vender("r1", 60));
@@ -139,15 +150,18 @@ describe("nas telas", () => {
     act(() => { timeVende(); });
     fireEvent.click(screen.getByRole("button", { name: "Acabar" }));
     expect(await screen.findByText("Seu clã venceu a guerra!")).toBeInTheDocument();
-    expect(screen.getByText("A definir")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "COMEÇAR OUTRA SEMANA" }));
-    expect(await screen.findByText("Faltam 5 dias")).toBeInTheDocument();
+    expect(await screen.findByText("faltam 5 dias")).toBeInTheDocument();
   });
-  it("no Foco, a faixa vira a da guerra no sábado e a venda de verdade não entra no teste", async () => {
+  it("no Foco, só o meu clã disputa, também no sábado; quem vende sobe na hora", async () => {
     comecarTeste(TOUROS, true); irPara(6); vender("eu", 40);
     abrir("/");
-    expect(await screen.findByText("1º na guerra")).toBeInTheDocument();
+    expect(await screen.findByText("Você lidera, R$ 40,00 na frente")).toBeInTheDocument();
+    expect(await screen.findByText("guerra: 1º")).toBeInTheDocument();
     expect(screen.getByText("Clã de teste. A venda daqui é de verdade.")).toBeInTheDocument();
+    expect(screen.queryByText("Faixa Dupla")).toBeNull();
+    act(() => vender("bia", 100));
+    expect(await screen.findByText("Bia tá R$ 60,00 na sua frente")).toBeInTheDocument();
     expect(await screen.findByText("Teste · Guerra ao vivo · 1º lugar")).toBeInTheDocument();
   });
   it("sair do teste volta pro clã de verdade", async () => {

@@ -9,13 +9,9 @@
 .cla-nitro { opacity: 0; transform-box: fill-box; transform-origin: 50% 0; animation: cla-nitro 1.5s ease-out; }
 .cla-aceso { animation: cla-aceso 1.6s ease-in-out infinite; }
 .cla-vivo { width: 8px; height: 8px; border-radius: 99px; background: #f2465a; animation: cla-aceso 1.2s ease-in-out infinite; }
-.cla-pista { position: relative; display: block; height: 72px; margin: 9px -12px 0; border-block: 1.5px solid #4a4d58; overflow: hidden; background: repeating-linear-gradient(90deg,#5b5e69 0 14px,transparent 14px 28px) 0 25px/100% 2px no-repeat, #24262e; }
-.cla-pista > i { position: absolute; left: 0; top: 4px; display: block; height: 64px; font-style: normal; transition: width .8s cubic-bezier(.3,1.25,.5,1); }
-.cla-pista > i > span { position: absolute; right: -34px; width: 68px; display: grid; justify-items: center; gap: 1px; }
-.cla-pista > u { position: absolute; right: 0; top: 0; bottom: 0; width: 10px; background: conic-gradient(#fff 25%,#15151a 0 50%,#fff 0 75%,#15151a 0) 0 0/10px 10px; }
 @keyframes cla-rua { to { transform: translateY(50%); } }
 @keyframes cla-carro { 0% { transform: translate(-1.5px,6px) rotate(-.7deg); } 50% { transform: translate(1px,-3px); } 100% { transform: translate(1.5px,-7px) rotate(.7deg); } }
 @keyframes cla-fumo { 0% { opacity: .55; transform: translateY(0); } 100% { opacity: 0; transform: translateY(26px); } }
 @keyframes cla-nitro { 0% { opacity: 0; } 15%, 70% { opacity: 1; transform: scaleY(1.5); } 30% { transform: scaleY(1.15); } 50% { transform: scaleY(1.7); } 100% { opacity: 0; } }
 @keyframes cla-aceso { 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .cla-rua, .cla-carro, .cla-fumo, .cla-aceso, .cla-vivo { animation: none; } .cla-lugar, .cla-pista > i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .cla-rua, .cla-carro, .cla-fumo, .cla-aceso, .cla-vivo { animation: none; } .cla-lugar { transition: none; } }

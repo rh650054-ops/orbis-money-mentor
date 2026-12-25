@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { toast } from "@/shared/hooks/use-toast";
 import { useClaGuerra } from "../api/use-cla";
 import { Corrida } from "../components/corrida";
-import { ListaGuerra, MeuLugar, PodioGuerra, PremioADefinir, TimeNaGuerra } from "../components/guerra-corpo";
+import { ListaGuerra, MeuLugar, PodioGuerra, PremioADefinir } from "../components/guerra-corpo";
 import { Carregando, Cartao, Etiqueta, Falhou, SUAVE, Tela } from "../components/pecas";
 import { diasPraGuerra, resumoGuerra } from "../lib/guerra";
 import { ComandosGuerra } from "../teste/comandos-guerra";
@@ -30,16 +30,13 @@ export default function GuerraPage() {
     <Tela titulo="Guerra ao vivo" voltar="/cla" direita={<Etiqueta cor="#ff7d8c"><i className="cla-vivo" />até 23:59</Etiqueta>} rodape={comandos}>
       <MeuLugar guerra={g} />
       <Corrida clas={g.clas} />
-      <TimeNaGuerra guerra={g} />
       <ListaGuerra clas={g.clas} />
-      <PremioADefinir />
     </Tela>
   );
   if (g.fase === "fim") return (
     <Tela titulo="Resultado da guerra" voltar="/cla" rodape={comandos}>
       <div className="text-center"><p className="text-[26px] font-black leading-tight">{eu.posicao === 1 ? "Seu clã venceu a guerra!" : `${g.clas[0]?.nome} venceu`}</p><p className="text-[14px] mt-1" style={{ color: SUAVE }}>{eu.posicao === 1 ? "O maior total vendido no sábado foi de vocês." : `Vocês fecharam em ${eu.posicao}º. Sábado que vem tem mais.`}</p></div>
       <PodioGuerra clas={g.clas} />
-      <PremioADefinir />
       <ListaGuerra clas={g.clas} />
     </Tela>
   );

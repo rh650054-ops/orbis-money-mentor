@@ -1,10 +1,11 @@
-/* Top of the clan page: crest, how much the clan sold this week, and the pact day by day. */
-import { Check, ChevronRight, Crown, Minus, Moon, Plus } from "lucide-react";
+/* Top of the clan page: crest, how much the clan sold this week, and the focus of the week in one line. */
+import { Check, ChevronRight, Minus, Moon, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { bolasDaSemana, segundaDe, semanaDoPacto, type Bola } from "../lib/semana";
+import { useClaPainel } from "../api/use-cla";
+import { aindaRepoe, bolasDaSemana, diasTexto, faltasDe, segundaDe, semanaDoFoco, type Bola } from "../lib/semana";
 import type { Painel } from "../types";
 import { Brasao } from "./brasao";
-import { Cartao, Etiqueta, OURO, reais, Rotulo, SUAVE } from "./pecas";
+import { Cartao, CORAL, OURO, reais, SUAVE } from "./pecas";
 
 const ESTILO: Record<Bola["tipo"], React.CSSProperties> = {
   feito: { background: "linear-gradient(180deg,#ffc63a,#f5b800)", color: "#1a1200" },
@@ -16,30 +17,37 @@ const ESTILO: Record<Bola["tipo"], React.CSSProperties> = {
   meu: { border: `1.8px dashed ${OURO}`, color: OURO },
   sabado: { border: "1.6px solid #3a3833", color: "#8f887c" },
 };
-const FALA: Record<Bola["tipo"], string> = { feito: "todos saíram", faltou: "faltou gente", hoje: "hoje", folga: "folga", futuro: "ainda vem", vazio: "sem pacto", meu: "você escolheu", sabado: "soma no mês, fora do pacto" };
+const FALA: Record<Bola["tipo"], string> = { feito: "todos saíram", faltou: "faltou gente", hoje: "hoje", folga: "folga", futuro: "ainda vem", vazio: "nada combinado", meu: "você escolheu", sabado: "soma no mês, fora do foco da semana" };
 const ICONE: Partial<Record<Bola["tipo"], typeof Check>> = { feito: Check, folga: Moon, vazio: Minus, meu: Check };
+
+/** The one thing to know about the days, for the week that can still be chosen (the next one from Friday on). */
+function useFrase(painel: Painel): { texto: string; cor: string } {
+  const semana = semanaDoFoco(painel.hoje), proxima = semana !== segundaDe(painel.hoje);
+  const outra = useClaPainel(proxima, semana, false).data;
+  const eu = painel.membros.find((m) => m.eu), faltas = eu ? faltasDe(eu, painel) : 0;
+  if (eu && faltas && aindaRepoe(eu, painel)) return { texto: `Você faltou ${faltas === 1 ? "1 dia" : `${faltas} dias`}. Um dia extra até sexta repõe`, cor: CORAL };
+  const p = proxima ? outra : painel, meus = p?.membros.find((m) => m.eu)?.votou, falta = p?.membros.filter((m) => !m.votou).length ?? 0;
+  if (!p || !meus) return { texto: proxima ? "Escolher os dias da semana que vem" : "Escolher meus dias", cor: OURO };
+  if (p.membros.length > 1 && falta) return { texto: `${falta === 1 ? "Falta 1 pessoa" : `Faltam ${falta} pessoas`} escolher os dias`, cor: OURO };
+  return { texto: `${proxima ? "Semana que vem" : "Foco da semana"}: ${diasTexto(p.membros.length > 1 ? p.dias.flatMap((d, i) => (d.no_pacto ? [i + 1] : [])) : meus) || "nenhum dia"}`, cor: SUAVE };
+}
 
 export function SemanaCard({ painel }: { painel: Painel }) {
   const { cla, membros } = painel;
   const navigate = useNavigate();
-  const proxima = semanaDoPacto(painel.hoje) !== segundaDe(painel.hoje);
-  const capitao = membros.find((m) => m.capitao);
+  const f = useFrase(painel);
   return (
-    <Cartao tom="ouro" style={{ padding: 16 }}>
-      <div className="flex items-center gap-3">
-        <Brasao brasao={cla.brasao} nivel={cla.nivel} tamanho={66} nome={cla.nome} />
+    <Cartao tom="ouro" style={{ padding: 16, paddingBottom: 6 }}>
+      <div className="flex items-center gap-3.5">
+        <Brasao brasao={cla.brasao} nivel={cla.nivel} tamanho={72} nome={cla.nome} />
         <div className="flex-1 min-w-0">
-          <p className="text-[20px] font-black leading-tight">{cla.nome}</p>
-          <div className="flex flex-wrap gap-1.5 mt-1.5">
-            {capitao && <Etiqueta cor={OURO}><Crown className="w-3 h-3" />{capitao.eu ? "Você" : capitao.nome}</Etiqueta>}
-            <Etiqueta>{membros.length} de 8</Etiqueta>
-          </div>
+          <p className="text-[15px] font-extrabold leading-tight truncate">{cla.nome} <span className="font-semibold" style={{ color: SUAVE }}>· {membros.length} de 8</span></p>
+          <p key={painel.total} className="x1-pop text-[32px] leading-tight font-black tabular-nums tracking-tight" style={{ color: OURO }}>{reais(painel.total)}</p>
+          <p className="text-[13px]" style={{ color: SUAVE }}>o clã vendeu esta semana</p>
         </div>
       </div>
-      <Rotulo className="mt-4">O clã faturou esta semana</Rotulo>
-      <p key={painel.total} className="x1-pop text-[32px] leading-tight font-black tabular-nums tracking-tight" style={{ color: OURO }}>{reais(painel.total)}</p>
-      <button type="button" onClick={() => navigate("/cla/pacto")} className="block w-full text-left active:scale-[.98] transition-transform">
-        <span className="flex justify-between mt-3">
+      <button type="button" onClick={() => navigate("/cla/foco")} className="block w-full text-left active:scale-[.98] transition-transform">
+        <span className="flex justify-between mt-4">
           {bolasDaSemana(painel).map((b) => {
             const Icone = b.texto ? undefined : b.tipo === "sabado" ? Plus : ICONE[b.tipo];
             return (
@@ -49,7 +57,7 @@ export function SemanaCard({ painel }: { painel: Painel }) {
             );
           })}
         </span>
-        <span className="flex items-center justify-between min-h-11 mt-2 pt-1 border-t text-[13.5px] font-extrabold" style={{ borderColor: "rgba(245,184,0,.18)", color: OURO }}>{proxima ? "Escolher os dias da semana que vem" : "Escolher meus dias"}<ChevronRight className="w-[18px] h-[18px]" /></span>
+        <span className="flex items-center justify-between min-h-11 text-[13.5px] font-extrabold" style={{ color: f.cor }}>{f.texto}<ChevronRight className="w-[18px] h-[18px] shrink-0" /></span>
       </button>
     </Cartao>
   );

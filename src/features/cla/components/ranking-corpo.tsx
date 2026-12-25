@@ -46,13 +46,14 @@ export function AlvoCard({ ranking }: { ranking: LinhaRanking[] }) {
 export function MissoesCard({ m, mes }: { m: Missoes; mes: string }) {
   const lista = [
     { icone: Flame, titulo: "Todo o clã na rua no mesmo dia", feita: !!m.todos_na_rua, sub: m.todos_na_rua ? `feita dia ${Number(m.todos_na_rua.slice(8))}` : "ainda não rolou" },
-    { icone: CalendarCheck, titulo: "Fechar 3 pactos no mês", feita: m.pactos >= 3, sub: `${Math.min(3, m.pactos)} de 3` },
+    { icone: CalendarCheck, titulo: "Cumprir 3 focos da semana", feita: m.pactos >= 3, sub: `${Math.min(3, m.pactos)} de 3` },
     { icone: Footprints, titulo: "Somar 8 dias de rua por pessoa", feita: m.dias_meta > 0 && m.dias_rua >= m.dias_meta, sub: `${m.dias_rua} de ${m.dias_meta} dias` },
   ];
+  const [aberto, setAberto] = useState(false);
   return (
-    <Cartao>
-      <div className="flex items-center justify-between"><Rotulo>Missões de {mes}</Rotulo><Etiqueta cor={OURO}>{lista.filter((x) => x.feita).length} de 3</Etiqueta></div>
-      <ul className="mt-1.5">
+    <Cartao style={{ paddingBlock: 4 }}>
+      <button type="button" aria-expanded={aberto} onClick={() => setAberto((v) => !v)} className="w-full min-h-[48px] flex items-center gap-2 text-left"><b className="flex-1 text-[15px] font-extrabold">Missões de {mes}</b><Etiqueta cor={OURO}>{lista.filter((x) => x.feita).length} de 3</Etiqueta><ChevronDown className={`w-[18px] h-[18px] transition-transform ${aberto ? "rotate-180" : ""}`} style={{ color: SUAVE }} /></button>
+      {aberto && <ul>
         {lista.map(({ icone: Icone, ...x }, i) => (
           <li key={x.titulo} className="flex items-center gap-3 py-2.5" style={i ? { borderTop: "1px solid #22201a" } : undefined}>
             <span className="w-[42px] h-[42px] rounded-full grid place-items-center shrink-0" style={x.feita ? { background: "linear-gradient(160deg,#ffe58a,#f5b800 45%,#9a6d00)", border: "2px solid #ffe58a", color: "#3a2a00" } : { background: "#1b1c22", border: "2px dashed #4a463e", color: "#8f887c" }}><Icone className="w-5 h-5" /></span>
@@ -60,7 +61,7 @@ export function MissoesCard({ m, mes }: { m: Missoes; mes: string }) {
             {x.feita && <Check className="w-[18px] h-[18px]" strokeWidth={3} style={{ color: OK }} aria-label="feita" />}
           </li>
         ))}
-      </ul>
+      </ul>}
     </Cartao>
   );
 }

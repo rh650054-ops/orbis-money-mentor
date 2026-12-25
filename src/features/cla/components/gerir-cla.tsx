@@ -4,9 +4,11 @@ import { useNavigate } from "react-router-dom";
 import { Botao, Folha } from "@/shared/components/vant-ui";
 import { useRemoverDoCla, useSairDoCla } from "../api/use-cla-mutations";
 import type { Painel } from "../types";
+import { MolduraCard } from "./moldura-card";
 import { SUAVE } from "./pecas";
 
-export function GerirCla({ painel, aberta, onFechar }: { painel: Painel; aberta: boolean; onFechar: () => void }) {
+/** `arena` = a door to the X1 (web only), which left the clan page. */
+export function GerirCla({ painel, aberta, onFechar, arena }: { painel: Painel; aberta: boolean; onFechar: () => void; arena?: boolean }) {
   const navigate = useNavigate();
   const sair = useSairDoCla(), remover = useRemoverDoCla();
   const [confirma, setConfirma] = useState<string | null>(null);
@@ -15,6 +17,8 @@ export function GerirCla({ painel, aberta, onFechar }: { painel: Painel; aberta:
   const fechar = () => { setConfirma(null); onFechar(); };
   return (
     <Folha aberta={aberta} onFechar={fechar} titulo={painel.cla.nome} sub="Suas vendas até ontem continuam somando pro clã, mesmo se você sair.">
+      <MolduraCard brasao={painel.cla.brasao} nivel={painel.cla.nivel} semanas={painel.cla.semanas} />
+      {arena && <Botao className="w-full h-11" onClick={() => navigate("/competitions")}>Arena X1 e Competições</Botao>}
       {painel.cla.sou_capitao && (
         <>
           <Botao tipo="ouro" className="w-full h-11" onClick={() => navigate("/cla/editar")}>Mudar nome e brasão</Botao>

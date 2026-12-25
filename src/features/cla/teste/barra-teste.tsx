@@ -8,8 +8,8 @@ import { diaDaSemana } from "./mundo";
 import { comecarTeste, mundo, testeLigado, useTeste } from "./simulador";
 
 const NOME = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
-/** Every change of the test world refreshes what is on screen. Rendered inside `Tela`, so always mounted. */
-function useAtualizar() {
+/** Every change of the test world refreshes what is on screen. Used by `Tela` and by the Foco strip. */
+export function useAtualizar() {
   const qc = useQueryClient(), v = useTeste(), antes = useRef(v);
   useEffect(() => { if (antes.current !== v) { antes.current = v; void qc.invalidateQueries({ queryKey: ["cla"] }); } }, [v, qc]);
 }

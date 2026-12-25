@@ -19,18 +19,18 @@ vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
 
 import { ClaAvisoHome, ClaFaixaFoco, ClaLinhaHome, ClaSelo, ClaSelosProvider } from "./index";
 import { fraseDoErro } from "./api/use-cla-mutations";
-import { somarMinhaVenda } from "./lib/ao-vivo";
+import { frase, linhasDoFoco, lugares } from "./lib/ao-vivo";
 import { desenharBrasao, LISTA_CAMPOS, LISTA_CORES, SIMBOLOS, sortearBrasao } from "./lib/brasao";
 import { mensagemConvite } from "./lib/convite";
 import { diasNoMes, ligaDe, linhasDaLista, progressoTrilha, proximaLiga } from "./lib/liga";
 import { guardarLiga, ligaNova } from "./lib/liga-vista";
-import { aindaRepoe, bolasDaSemana, faltasDe, semanaDoPacto, semanaTexto, situacao } from "./lib/semana";
+import { aindaRepoe, bolasDaSemana, faltasDe, semanaDoFoco, semanaTexto, situacao } from "./lib/semana";
 import ClaPage from "./routes/cla-page";
 import CriarClaPage from "./routes/criar-page";
 import EntrarClaPage from "./routes/entrar-page";
-import PactoPage from "./routes/pacto-page";
+import FocoSemanaPage from "./routes/foco-semana-page";
 import RankingClasPage from "./routes/ranking-clas-page";
-import type { LinhaRanking, Membro, Painel } from "./types";
+import type { LinhaRanking, Membro, Painel, Vendedor } from "./types";
 
 const brasao = { forma: 0, simb: "aguia", cor: "verde", campo: "metade" };
 const membro = (user_id: string, p: Partial<Membro> = {}): Membro => ({ user_id, nome: user_id, avatar: null, eu: user_id === "eu", capitao: user_id === "eu", entrou_em: "2027-01-01", votou: [1, 2, 3], vendeu: [], na_rua: false, desde: null, ultima_venda: null, avisado: false, ...p });
@@ -43,6 +43,7 @@ const painel = (membros: Membro[], pacto = [1, 2, 3]): Painel => ({
 const linha = (nome: string, total: number, posicao: number, meu = false): LinhaRanking => ({ cla_id: nome, nome, brasao, nivel: 1, membros: 5, total, hoje: 100, posicao, ontem: posicao, meu });
 const RANKING = [linha("Faixa Dupla", 11_360, 1), linha("Hora do Rush", 9_020, 2), linha("Águias do Farol", 8_940, 3, true), linha("Giro Certo", 6_100, 4)];
 const estado = (p: object = {}) => ({ pode_criar: false, cla: null, aviso: null, convites: [], ...p });
+const vende = (nome: string, total: number): Vendedor => ({ user_id: nome, nome, avatar: null, eu: nome === "eu", na_rua: true, total });
 const MEU = { id: "c1", nome: "Águias do Farol", brasao, nivel: 1, sou_capitao: true, membros: 5, na_rua: 2 };
 
 const Onde = () => <p data-testid="onde">{useLocation().pathname}</p>;
@@ -58,7 +59,7 @@ describe("semana do clã", () => {
     const p = painel([membro("eu", { vendeu: DIAS.slice(0, 3) }), membro("bia", { vendeu: [DIAS[0]!] })], [1, 2, 3, 5]);
     expect(bolasDaSemana(p).map((b) => [b.tipo, b.texto])).toEqual([["feito", undefined], ["faltou", "1/2"], ["hoje", "1/2"], ["folga", undefined], ["futuro", undefined], ["sabado", undefined]]);
   });
-  it("sem pacto na semana, dia que passou fica vazio, nunca folga; o meu dia escolhido aparece", () => {
+  it("sem foco na semana, dia que passou fica vazio, nunca folga; o meu dia escolhido aparece", () => {
     const p = { ...painel([membro("eu", { votou: [4], vendeu: [DIAS[2]!] })], []) };
     expect(bolasDaSemana(p).map((b) => [b.tipo, b.texto])).toEqual([["vazio", undefined], ["vazio", undefined], ["hoje", "1/1"], ["meu", undefined], ["futuro", undefined], ["sabado", undefined]]);
   });
@@ -76,10 +77,10 @@ describe("semana do clã", () => {
     expect(aindaRepoe(faltou, p)).toBe(true);
     expect(faltasDe({ ...faltou, vendeu: [DIAS[0]!, DIAS[2]!] }, p)).toBe(0);
   });
-  it("na sexta, o pacto já abre na próxima semana", () => {
-    expect(semanaDoPacto("2027-01-14")).toBe("2027-01-11");
-    expect(semanaDoPacto("2027-01-15")).toBe("2027-01-18");
-    expect(semanaDoPacto("2027-01-17")).toBe("2027-01-18");
+  it("na sexta, o foco já abre na próxima semana", () => {
+    expect(semanaDoFoco("2027-01-14")).toBe("2027-01-11");
+    expect(semanaDoFoco("2027-01-15")).toBe("2027-01-18");
+    expect(semanaDoFoco("2027-01-17")).toBe("2027-01-18");
     expect(semanaTexto("2027-01-11")).toBe("11 jan a 15 jan");
   });
   it("situação de cada um", () => {
@@ -102,10 +103,24 @@ describe("ligas e ranking", () => {
     expect(linhasDaLista(r, false).map((c) => c.posicao)).toEqual([4, 5, 6, 10, 11, 12]);
     expect(linhasDaLista(r, true)).toHaveLength(25);
   });
-  it("a minha venda entra na hora e passa o clã da frente", () => {
-    const r = somarMinhaVenda(RANKING, 100);
-    expect(r.map((c) => c.nome)).toEqual(["Faixa Dupla", "Águias do Farol", "Hora do Rush", "Giro Certo"]);
-    expect(r[1]).toMatchObject({ total: 9_040, hoje: 200, posicao: 2 });
+  it("corrida do dia: a minha venda entra na hora e passa quem estava na frente", () => {
+    const l = lugares([vende("Bia", 240), vende("eu", 180), vende("Caio", 90)], 250);
+    expect(l.map((v) => [v.pos, v.nome, v.total])).toEqual([[1, "eu", 250], [2, "Bia", 240], [3, "Caio", 90]]);
+    expect(lugares([vende("eu", 180)], 0)[0]!.total).toBe(180); // the server is ahead of this screen
+  });
+  it("clã de 8 no Foco: 3 linhas no celular comum (líder, quem está logo acima e eu), 5 no alto", () => {
+    const l = lugares([800, 700, 600, 500, 400, 300, 200].map((v, i) => vende(`p${i}`, v)).concat(vende("eu", 350)), 0);
+    const linhas = linhasDoFoco(l);
+    expect(linhas.filter((v) => !v.folga).map((v) => v.pos)).toEqual([1, 5, 6]);
+    expect(linhas).toHaveLength(5);
+  });
+  it("a frase diz quanto falta pra quem está na frente, empate e placar zerado", () => {
+    const f = (l: Vendedor[]) => frase(lugares(l, 0), (v) => `R$ ${v}`)?.texto;
+    expect(f([vende("Bia Souza", 240), vende("eu", 180)])).toBe("Bia tá R$ 60 na sua frente");
+    expect(f([vende("Bia", 100), vende("eu", 180)])).toBe("Você lidera, R$ 80 na frente");
+    expect(f([vende("Bia", 180), vende("eu", 180)])).toContain("empatado");
+    expect(f([vende("Bia", 0), vende("eu", 0)])).toContain("Ninguém vendeu");
+    expect(f([vende("eu", 10)])).toBeUndefined();
   });
   it("festa de liga: não toca na primeira visita, toca uma vez ao subir, nunca ao descer", () => {
     expect(ligaNova("c", "2027-01", 4_000)).toBeNull();
@@ -134,24 +149,23 @@ describe("brasão", () => {
 
 describe("escolher os dias (bug achado pelo Rick na versão 53, 25/12)", () => {
   const so = (votou: number[] | null, hoje = "2027-01-15") => ({ ...painel([membro("eu", { votou })], []), hoje });
-  it("sozinho no clã também escolhe: os dias da semana abrem o pacto", async () => {
+  it("sozinho no clã também escolhe: os dias da semana abrem o foco", async () => {
     banco.respostas.cla_estado = estado({ cla: { ...MEU, membros: 1 } });
     banco.respostas.cla_painel = so(null, "2027-01-13");
     abrir(<ClaPage />, "/cla", "/cla");
     fireEvent.click(await screen.findByRole("button", { name: /Escolher meus dias/ }));
-    expect(screen.getByTestId("onde")).toHaveTextContent("/cla/pacto");
+    expect(screen.getByTestId("onde")).toHaveTextContent("/cla/foco");
   });
   it("na sexta, a tela do clã lê o voto da semana que vem, não o desta", async () => {
     banco.respostas.cla_estado = estado({ cla: { ...MEU, membros: 1 } });
     banco.respostas.cla_painel = so([1, 3]);
     abrir(<ClaPage />, "/cla", "/cla");
-    expect(await screen.findByText("Pacto da semana que vem")).toBeInTheDocument();
-    expect(await screen.findByText("Seg · Qua. Vale quando entrar mais 1")).toBeInTheDocument();
+    expect(await screen.findByText("Semana que vem: Seg · Qua")).toBeInTheDocument();
     expect(banco.chamadas).toContainEqual(["cla_painel", { p_semana: "2027-01-18" }]);
   });
   it("sem escolher nada não confirma; escolhendo, grava", async () => {
     banco.respostas.cla_painel = so(null, "2027-01-13");
-    abrir(<PactoPage />, "/cla/pacto");
+    abrir(<FocoSemanaPage />, "/cla/foco");
     expect(await screen.findByRole("button", { name: "ESCOLHA SEUS DIAS" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /^Sex/ }));
     fireEvent.click(screen.getByRole("button", { name: "CONFIRMAR MEU DIA" }));
@@ -192,17 +206,24 @@ describe("Home, Foco e nome no ranking", () => {
     await waitFor(() => expect(screen.getByTestId("onde")).toHaveTextContent("/cla"));
     expect(banco.chamadas).toContainEqual(["cla_responder", { p_convite: "k1", p_aceita: true }]);
   });
-  it("Foco: mostra o mês e soma a venda na hora", async () => {
+  it("Foco: a disputa do dia é só dentro do clã, com a minha venda na hora", async () => {
     banco.respostas.cla_estado = estado({ cla: MEU });
-    banco.respostas.cla_ranking = RANKING;
+    banco.respostas.cla_ao_vivo = [vende("Bia", 240), vende("eu", 180), vende("Caio", 0)];
     const qc = new QueryClient();
     const ui = (v: number) => <QueryClientProvider client={qc}><MemoryRouter><ClaFaixaFoco userId="eu" vendido={v} /></MemoryRouter></QueryClientProvider>;
     const { rerender } = render(ui(180));
-    expect(await screen.findByText("R$ 8.940")).toBeInTheDocument();
-    expect(screen.getByText("3º no mês")).toBeInTheDocument();
+    expect(await screen.findByText("Bia tá R$ 60,00 na sua frente")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem").map((x) => x.textContent)).toEqual([expect.stringContaining("Bia"), expect.stringContaining("Você"), expect.stringContaining("Caio")]);
     rerender(ui(280));
-    expect(screen.getByText("R$ 9.040")).toBeInTheDocument();
-    expect(screen.getByText("2º no mês")).toBeInTheDocument();
+    expect(screen.getByText("Você lidera, R$ 40,00 na frente")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("Você");
+  });
+  it("Foco: banco sem a lista ainda, ou sozinho no clã, nada aparece", async () => {
+    banco.respostas.cla_estado = estado({ cla: MEU });
+    banco.respostas.cla_ao_vivo = Object.assign(new Error("not found"), { code: "PGRST202" });
+    abrir(<ClaFaixaFoco userId="eu" vendido={0} />);
+    await waitFor(() => expect(banco.chamadas).toHaveLength(2));
+    expect(screen.queryByRole("button")).toBeNull();
   });
   it("Foco sem clã: nada aparece", async () => {
     banco.respostas.cla_estado = estado();
@@ -220,19 +241,33 @@ describe("Home, Foco e nome no ranking", () => {
 });
 
 describe("telas", () => {
-  it("meu clã: total, quem está na rua, só o meu valor, e chamar quem não saiu", async () => {
+  it("meu clã: total, quem está na rua, o valor de hoje de cada um, e chamar quem não saiu", async () => {
     banco.respostas.cla_estado = estado({ cla: MEU });
     banco.respostas.cla_painel = painel([membro("eu", { na_rua: true, vendeu: DIAS.slice(0, 3) }), membro("Bia", { na_rua: true, vendeu: DIAS.slice(0, 3) }), membro("Caio", { votou: null })]);
     banco.respostas.cla_ranking = RANKING;
+    banco.respostas.cla_ao_vivo = [vende("Bia", 240), vende("eu", 180), vende("Caio", 0)];
     abrir(<ClaPage />, "/cla");
     expect(await screen.findByText("R$ 1.800")).toBeInTheDocument();
     expect(screen.getByText("2 na rua agora")).toBeInTheDocument();
     expect(screen.getByText("R$ 180")).toBeInTheDocument();
-    expect(screen.getByText("Falta 1 pessoa escolher")).toBeInTheDocument();
+    expect(await screen.findByText("R$ 240")).toBeInTheDocument();
+    expect(screen.getByText("Falta 1 pessoa escolher os dias")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Chamar Caio" }));
     await waitFor(() => expect(banco.chamadas).toContainEqual(["cla_cutucar", { p_user: "Caio" }]));
-    fireEvent.click(screen.getByRole("button", { name: /Arena X1 e Competições/ }));
-    expect(screen.getByTestId("onde")).toHaveTextContent("/competitions");
+    fireEvent.click(screen.getByRole("button", { name: /Ranking de janeiro/ }));
+    expect(screen.getByTestId("onde")).toHaveTextContent("/cla/ranking");
+  });
+  it("sem a lista ao vivo no banco, o valor dos outros não aparece; a moldura e a Arena X1 ficam em Gerir", async () => {
+    banco.respostas.cla_estado = estado({ cla: MEU });
+    banco.respostas.cla_painel = painel([membro("eu", { vendeu: DIAS.slice(0, 3) }), membro("Bia", { vendeu: DIAS.slice(0, 3) })]);
+    banco.respostas.cla_ao_vivo = Object.assign(new Error("not found"), { code: "PGRST202" });
+    abrir(<ClaPage />, "/cla");
+    expect(await screen.findByText("R$ 180")).toBeInTheDocument();
+    expect(screen.getAllByText(/^R\$/)).toHaveLength(2);
+    expect(screen.queryByText(/Arena X1/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Gerir" }));
+    expect(await screen.findByText("Arena X1 e Competições")).toBeInTheDocument();
+    expect(screen.getByText(/semana de foco cumprida/)).toBeInTheDocument();
   });
   it("criar: nome curto trava, e o erro do banco aparece sem fechar a tela", async () => {
     banco.respostas.cla_estado = estado({ pode_criar: true });
@@ -253,15 +288,15 @@ describe("telas", () => {
     abrir(<CriarClaPage />, "/cla/novo", "/cla/novo");
     await waitFor(() => expect(screen.getByTestId("onde").textContent).toBe("/cla"));
   });
-  it("pacto: dia que já começou fica travado; o voto muda o placar antes de confirmar", async () => {
+  it("foco da semana: dia que já começou fica travado; o voto muda o placar antes de confirmar", async () => {
     const p = painel([membro("eu", { votou: [] }), membro("Bia"), membro("Caio")], []);
     p.dias[3] = { ...p.dias[3]!, votos: 1 };
     banco.respostas.cla_painel = p;
-    abrir(<PactoPage />, "/cla/pacto");
+    abrir(<FocoSemanaPage />, "/cla/foco");
     expect(await screen.findByRole("button", { name: /^Qua/ })).toBeDisabled();
     const qui = screen.getByRole("button", { name: "Qui, 1 voto" });
     fireEvent.click(qui);
-    expect(screen.getByRole("button", { name: "Qui, 2 votos, no pacto" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Qui, 2 votos, no foco da semana" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /CONFIRMAR MEU DIA/ }));
     await waitFor(() => expect(banco.chamadas).toContainEqual(["cla_votar", { p_semana: "2027-01-11", p_dias: [4] }]));
   });
@@ -272,7 +307,9 @@ describe("telas", () => {
     expect((await screen.findAllByText("Liga Platina")).length).toBeGreaterThan(0);
     expect(screen.getByText("PRÓXIMO ALVO · ULTRAPASSAGEM")).toBeInTheDocument();
     expect(screen.getByText("R$ 80")).toBeInTheDocument();
-    expect(await screen.findByText("2 de 3")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: /Missões de janeiro/ }));
+    expect(screen.getByText("Cumprir 3 focos da semana")).toBeInTheDocument();
+    expect(screen.getByText("2 de 3")).toBeInTheDocument();
   });
   it("link: entra; e quem já tem clã vê o motivo em vez do botão", async () => {
     banco.respostas.cla_estado = estado();

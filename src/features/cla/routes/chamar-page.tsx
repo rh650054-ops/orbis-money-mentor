@@ -21,7 +21,7 @@ export default function ChamarPage() {
   const vagas = [...membros.map((m) => ({ ...m, dentro: true })), ...chamados.map((c) => ({ ...c, dentro: false, eu: false }))].slice(0, 8);
   const cheio = membros.length >= 8;
   return (
-    <Tela titulo="Chamar pro clã" voltar="/cla" rodape={membros.length > 1 ? <button type="button" className="x1-btn ouro" onClick={() => navigate("/cla/pacto")}><CalendarCheck className="w-5 h-5" />COMBINAR OS DIAS</button> : undefined}>
+    <Tela titulo="Chamar pro clã" voltar="/cla" rodape={membros.length > 1 ? <button type="button" className="x1-btn ouro" onClick={() => navigate("/cla/foco")}><CalendarCheck className="w-5 h-5" />COMBINAR OS DIAS</button> : undefined}>
       <div className="flex items-center gap-3">
         <Brasao brasao={cla.brasao} nivel={cla.nivel} tamanho={56} />
         <div><p className="text-[20px] font-black leading-tight">{cla.nome}</p><p className="text-[13px]" style={{ color: SUAVE }}>{membros.length === 1 ? "Só você por enquanto. Com mais 1, já vale." : `${membros.length} de 8 no clã`}</p></div>

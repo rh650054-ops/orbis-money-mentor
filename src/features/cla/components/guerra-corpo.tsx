@@ -1,6 +1,5 @@
-/* Pieces of the war page: my place, the ranking of the day, who went out, last sales and Sunday's podium. */
-import { Check, Crown, Gift } from "lucide-react";
-import { X1Avatar } from "@/components/x1/X1Avatar";
+/* Pieces of the war page: my place, the ranking of the day and Sunday's podium. */
+import { Crown, Gift } from "lucide-react";
 import { resumoGuerra } from "../lib/guerra";
 import type { ClaGuerra, Guerra } from "../types";
 import { Brasao } from "./brasao";
@@ -33,19 +32,6 @@ export function ListaGuerra({ clas }: { clas: ClaGuerra[] }) {
           </li>
         ))}
       </ol>
-    </Cartao>
-  );
-}
-
-export function TimeNaGuerra({ guerra }: { guerra: Guerra }) {
-  if (guerra.time.length < 2) return null;
-  return (
-    <Cartao>
-      <div className="flex justify-between"><Rotulo>Seu time</Rotulo><span className="text-[12px]" style={{ color: "#8f887c" }}>{guerra.time.filter((t) => t.saiu).length} de {guerra.time.length} já venderam</span></div>
-      <ul className="grid grid-cols-4 gap-y-3 mt-3 text-center text-[12px] font-bold">
-        {guerra.time.map((t) => <li key={t.user_id} className="grid justify-items-center gap-1"><span className="relative"><X1Avatar url={null} nome={t.nome} size={46} cor={!t.saiu ? "#6b665c" : t.eu ? OURO : OK} />{t.saiu && <span className="absolute -right-1 -bottom-1 w-[18px] h-[18px] rounded-full grid place-items-center" style={{ background: OK, color: "#06200f" }}><Check className="w-3 h-3" strokeWidth={3.6} /></span>}</span>{t.nome}</li>)}
-      </ul>
-      {guerra.golpes.length > 0 && <ul className="mt-3">{guerra.golpes.map((g, i) => <li key={g.em + i} className="py-2 border-t text-[13.5px]" style={{ borderColor: "#22201a", color: SUAVE }}><b className="text-white">{g.nome}</b> {g.eu && g.valor ? <>vendeu <b style={{ color: OURO }}>{reais(g.valor)}</b></> : "vendeu pro clã"}</li>)}</ul>}
     </Cartao>
   );
 }
