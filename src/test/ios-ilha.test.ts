@@ -122,15 +122,17 @@ describe("Dynamic Island / lock screen wiring", () => {
     expect(plugin).toMatch(/fase: d\["fase"\] as\? String/);
   });
 
-  it("Pix da confiança (test build): the file is in both targets and in the Swift tests; a digit never waits for the server", () => {
+  it("Pix da confiança (test build): one tap opens the native keypad; no typing in the widget, nothing goes to the server", () => {
     const projeto = ler("ios/App/App.xcodeproj/project.pbxproj");
     expect(projeto.match(/QuickContato\.swift in Sources \*\/,/g)).toHaveLength(2);
+    expect(projeto.match(/ConfiancaTela\.swift in Sources \*\/,/g)).toHaveLength(1); // the app only
     expect(ci).toMatch(/VantQuickCompartilhado\/QuickContato\.swift/);
-    const widget = ler("ios/App/VantQuick/VendaRapidaWidget.swift");
-    const linhaDoTempo = widget.slice(widget.indexOf("func getTimeline"), widget.indexOf("private func linha"));
-    expect(linhaDoTempo.indexOf("teclado.ultimoToque")).toBeGreaterThan(0);
-    expect(linhaDoTempo.indexOf("teclado.ultimoToque")).toBeLessThan(linhaDoTempo.indexOf("QuickServidor.enviar"));
-    expect(ler("ios/App/VantQuickCompartilhado/QuickContato.swift")).not.toMatch(/URLSession|QuickServidor/);
+    expect(ler("ios/App/VantQuick/VendaRapidaWidget.swift")).toMatch(/Link\(destination: QuickConfianca\.endereco\)/);
+    // the lock screen: the card carries the address only while it shows the buttons
+    expect(atividade).toMatch(/\.widgetURL\(anotaContato\(ctx\.state, ctx\.isStale\) \? QuickConfianca\.endereco : nil\)/);
+    const cena = ler("ios/App/App/SceneDelegate.swift");
+    expect(cena.match(/ConfiancaTela\.abrir\(em: /g)).toHaveLength(3); // app closed, app open, and the simulator's picture
+    for (const f of ["ios/App/App/ConfiancaTela.swift", "ios/App/VantQuickCompartilhado/QuickContato.swift"]) expect(ler(f)).not.toMatch(/URLSession|QuickServidor/);
   });
 
   it("the CI check compiles and runs the Swift behaviour tests from the app's own files", () => {

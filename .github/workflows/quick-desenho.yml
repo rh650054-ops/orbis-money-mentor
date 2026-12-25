@@ -1,21 +1,57 @@
-# Test branch only (25/12/2026): draws the extra large widget with its real views and made-up numbers,
-# and prints the pictures in the log. No secret, no signing, no upload.
+# Test branch only (25/12/2026): pictures of the Quick and of the keypad in the iPhone simulator, with
+# made-up numbers, printed in the log. No secret, no signing, no upload.
 name: Quick maior (desenho)
 on:
   push:
     branches: [teste/quick-maior-pix-da-confianca]
-    paths: ["ios/App/VantQuick/VendaRapidaWidget.swift", "ios/VantQuickTestes/desenho.sh", ".github/workflows/quick-desenho.yml"]
+    paths: ["ios/**", ".github/workflows/quick-desenho.yml"]
 permissions:
   contents: read
+concurrency:
+  group: quick-desenho
+  cancel-in-progress: true
 jobs:
   desenho:
     runs-on: xcode-27
-    timeout-minutes: 10
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          D="$RUNNER_TEMP/desenho"; ios/VantQuickTestes/desenho.sh "$D"
-          for f in "$D"/*.png; do
-            sips -s format jpeg -s formatOptions 70 "$f" --out "$f.jpg" >/dev/null
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Swift rules
+        run: |
+          C=ios/App/VantQuickCompartilhado
+          xcrun swiftc -o "$RUNNER_TEMP/regras" $C/QuickServidor.swift $C/QuickArmazem.swift $C/QuickKeychain.swift $C/QuickContato.swift ios/VantQuickTestes/main.swift
+          "$RUNNER_TEMP/regras" | grep -E "FALHOU|18|19|ok$" | tail -30
+      - name: Boot an iPhone
+        run: |
+          U=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS-27' in k for x in d[k] if 'iPhone' in x['name'] and 'Pro' in x['name']))")
+          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b | tail -1; echo "U=$U" >> "$GITHUB_ENV"
+      - name: Widget and lock screen card
+        continue-on-error: true
+        run: ios/VantQuickTestes/desenho.sh "$RUNNER_TEMP/d"
+      - name: The app
+        run: |
+          npm ci >/dev/null
+          mkdir -p dist && echo '<!doctype html><body style="background:#123">VANT</body>' > dist/index.html && npx cap sync ios >/dev/null
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator -destination "id=$U" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGN_IDENTITY=- build > "$RUNNER_TEMP/b.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/b.log" | head -20; exit 1; }
+          xcrun simctl install "$U" "$(find "$RUNNER_TEMP/dd" -path '*iphonesimulator/App.app' -maxdepth 6 | head -1)"
+      - name: The keypad
+        run: |
+          D="$RUNNER_TEMP/d"; mkdir -p "$D"; B=app.vant.vendas
+          xcrun simctl launch "$U" $B -confianca; sleep 6; xcrun simctl io "$U" screenshot "$D/teclado-vazio.png"
+          xcrun simctl terminate "$U" $B; xcrun simctl launch "$U" $B -confianca -digitos 900001234; sleep 4; xcrun simctl io "$U" screenshot "$D/teclado-9.png"
+          xcrun simctl terminate "$U" $B; xcrun simctl openurl "$U" vant://confianca; sleep 5; xcrun simctl io "$U" screenshot "$D/pelo-endereco-fechado.png"
+          xcrun simctl terminate "$U" $B; xcrun simctl launch "$U" $B; sleep 4; xcrun simctl openurl "$U" vant://confianca; sleep 3; xcrun simctl io "$U" screenshot "$D/pelo-endereco-aberto.png"
+      - name: Pictures in the log
+        if: always()
+        run: |
+          for f in "$RUNNER_TEMP"/d/*.png; do
+            sips -Z 1000 -s format jpeg -s formatOptions 60 "$f" --out "$f.jpg" >/dev/null
             echo "IMG-INICIO $(basename "$f" .png)"; base64 -i "$f.jpg" -b 4000; echo; echo "IMG-FIM"
           done

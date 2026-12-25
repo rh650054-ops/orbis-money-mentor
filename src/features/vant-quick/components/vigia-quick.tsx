@@ -5,7 +5,6 @@ import { EVENTO_PREFERENCIAS, sonsLigados, usarVibracaoNativa, vibracaoLigada } 
 import { quick, temQuick } from "../api/ponte";
 import { revogarComToken } from "../api/credencial";
 import { useCredencialQuick } from "../hooks/use-credencial-quick";
-import { RetomarContato } from "./retomar-contato";
 import { useEspelhoMes } from "../hooks/use-espelho-mes";
 import { useFilaOffline } from "../hooks/use-fila-offline";
 import { esquecerConta, idDoAparelho, lerConfig } from "../lib/memoria";
@@ -55,5 +54,5 @@ export function VigiaQuick() {
     return () => { window.removeEventListener(EVENTO_PREFERENCIAS, enviar); usarVibracaoNativa(null); };
   }, []);
 
-  return temQuick() && conta ? <RetomarContato /> : null;
+  return null;
 }

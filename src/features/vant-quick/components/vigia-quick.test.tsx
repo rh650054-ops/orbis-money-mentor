@@ -21,7 +21,6 @@ vi.mock("../api/ponte", () => ({
     salvarConfig: async (v: number | null) => { chamadas.push(`config:${v}`); },
     preferencias: async (som: boolean, vibracao: boolean) => { prefs.push(`${som}/${vibracao}`); },
     vibrar: async (t: string) => { toques.push(t); },
-    retomarContato: async () => null,
   },
 }));
 const prefs: string[] = [], toques: string[] = [];

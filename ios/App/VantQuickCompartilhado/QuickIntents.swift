@@ -47,21 +47,6 @@ struct RegistrarAbordagemIntent: LiveActivityIntent {
     func perform() async throws -> some IntentResult { await QuickAcao.executar("abordagem", origem: origem); return .result() }
 }
 
-/// Pix da confiança (test build, 25/12/2026): one key of the widget's keypad. A plain AppIntent (not
-/// LiveActivityIntent): it runs in the widget's own process, writes one small file and returns, so
-/// the number shows as soon as iOS redraws the widget. It carries the key, never the number.
-@available(iOS 17.0, *)
-struct TeclaContatoIntent: AppIntent {
-    static var title: LocalizedStringResource = "Tecla do Pix da confiança"
-    static var isDiscoverable: Bool = false
-    static var openAppWhenRun: Bool = false
-    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
-    @Parameter(title: "Tecla") var tecla: String
-    init() { tecla = "" }
-    init(_ tecla: String) { self.tecla = tecla }
-    func perform() async throws -> some IntentResult { QuickConfianca.tocar(tecla); return .result() }
-}
-
 enum QuickAcao {
     static func executar(_ tipo: String, origem: String, opcao: String? = nil, valor: Double? = nil) async {
         let nome = tipo == "abordagem" ? "Abordagem" : "Venda"

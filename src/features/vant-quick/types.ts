@@ -86,13 +86,9 @@ export const ContatoConfiancaSchema = z.object({
   numero: z.string().regex(/^\d{11}$/),
   quando: z.number(),
   valor: z.number().optional(),
-  /** first digit → OK on the widget; absent when finished inside the app */
+  /** keypad on screen → OK */
   duracaoMs: z.number().optional(),
 });
 export type ContatoConfianca = z.infer<typeof ContatoConfiancaSchema>;
-export const ConfiancaSchema = z.object({
-  itens: z.array(ContatoConfiancaSchema),
-  /** times the app opened in the middle of the typing */
-  escapes: z.number(),
-});
+export const ConfiancaSchema = z.object({ itens: z.array(ContatoConfiancaSchema) });
 export type Confianca = z.infer<typeof ConfiancaSchema>;

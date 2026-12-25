@@ -1,89 +1,55 @@
 import Foundation
 
 /// "Pix da confiança" (Rick, 24-25/12/2026) — TEST BUILD ONLY: the customer took the product and pays
-/// later; the seller types the WhatsApp on the widget's own keypad and presses OK.
-/// Plain Swift (no WidgetKit), so the rules run as tests (ios/VantQuickTestes).
-/// Everything stays on this iPhone (App Group): nothing is sent to the server in this test.
+/// later; the seller writes down the WhatsApp. One tap on the Quick (home screen or lock screen) opens
+/// the VANT straight on a native keypad (ConfiancaTela).
+/// Build 52 had the keypad inside the widget: every digit made iOS run the button, rebuild and redraw
+/// the whole widget, and it was too slow on the street (Rick, 25/12). A widget cannot do better: it has
+/// no live view, only pictures redrawn by the system.
+/// Plain Swift, so the rules run as tests (ios/VantQuickTestes). Everything stays on this iPhone (App
+/// Group): nothing is sent to the server in this test.
 
-/// What is being typed. Each key is its own tap and carries only the key, never the whole number:
-/// taps that cross each other cannot erase one another.
-struct QuickTeclado: Codable, Equatable {
-    /// the area code already filled in; typing starts after "(11) 9"
+/// The number being typed. The field starts empty.
+struct QuickTeclado: Equatable {
+    /// completes a number typed without the area code
     static let dddPadrao = "11"
-    /// a draft left alone this long is forgotten (the next customer starts clean)
-    static let abandono: Double = 120_000
-    /// "Anotado, final 1234" stays this long
-    static let avisoDura: Double = 60_000
+    private(set) var digitos = ""
 
-    /// digits typed: 8 after "(11) 9", or all 11 when `completo` (another area code)
-    var digitos = ""
-    var completo = false
-    /// first digit of this number (ms): the test measures first digit → OK
-    var comecou: Double? = nil
-    var ultimoToque: Double = 0
-    var aviso: String? = nil
-    var avisoOk = false
+    mutating func digitar(_ c: Character) { if ("0"..."9").contains(c), digitos.count < 11 { digitos.append(c) } }
+    mutating func apagar() { if !digitos.isEmpty { digitos.removeLast() } }
+    mutating func limpar() { digitos = "" }
 
-    var faltam: Int { (completo ? 11 : 8) - digitos.count }
-    var numero: String { completo ? digitos : Self.dddPadrao + "9" + digitos }
-
-    enum Efeito: Equatable { case nada, anotar(numero: String, duracaoMs: Double) }
-
-    /// One key: "0"..."9", "apagar", "ddd", "ok".
-    mutating func tocar(_ tecla: String, agora: Double) -> Efeito {
-        if agora - ultimoToque > Self.abandono { digitos = ""; completo = false; comecou = nil; aviso = nil }
-        let anterior = ultimoToque
-        ultimoToque = agora
-        switch tecla {
-        case "apagar":
-            aviso = nil
-            if digitos.isEmpty { completo = false } else { digitos.removeLast() }
-            if digitos.isEmpty { comecou = nil }
-        case "ddd":
-            aviso = nil; digitos = ""; comecou = nil; completo.toggle()
-        case "ok":
-            // a second tap on OK right after a saved number is the same OK, not a new, empty one
-            if digitos.isEmpty, avisoOk, agora - anterior < 3_000 { return .nada }
-            guard faltam == 0 else {
-                aviso = faltam == 1 ? "Falta 1 número" : "Faltam \(faltam) números"; avisoOk = false
-                return .nada
-            }
-            guard Self.valido(numero) else { aviso = "Confira o número"; avisoOk = false; return .nada }
-            let n = numero, inicio = comecou ?? agora
-            digitos = ""; completo = false; comecou = nil
-            aviso = "Anotado, final \(n.suffix(4))"; avisoOk = true
-            return .anotar(numero: n, duracaoMs: max(0, agora - inicio))
-        default:
-            guard tecla.count == 1, let c = tecla.first, ("0"..."9").contains(c) else { return .nada }
-            aviso = nil
-            guard faltam > 0 else { return .nada }
-            if digitos.isEmpty { comecou = agora }
-            digitos.append(c)
+    /// The whole number (11 digits) that OK writes down; nil = not a complete mobile yet.
+    ///  - 11 digits: area code included;
+    ///  - 9 digits starting with 9: the area code is filled in;
+    ///  - 8 digits NOT starting with 9: the 9 and the area code are filled in. Starting with 9 it could
+    ///    be a nine-digit number with one digit missing: never guessed.
+    var completo: String? {
+        let n: String
+        switch digitos.count {
+        case 11: n = digitos
+        case 9 where digitos.hasPrefix("9"): n = Self.dddPadrao + digitos
+        case 8 where !digitos.hasPrefix("9"): n = Self.dddPadrao + "9" + digitos
+        default: return nil
         }
-        return .nada
+        return Self.valido(n) ? n : nil
     }
 
-    /// What the widget draws at `agora` (a draft left alone and an old notice are not shown).
-    func visto(_ agora: Double) -> QuickTeclado {
-        var t = self
-        if agora - ultimoToque >= Self.abandono { t.digitos = ""; t.completo = false; t.comecou = nil }
-        if agora - ultimoToque >= Self.avisoDura { t.aviso = nil }
-        return t
-    }
-
-    /// The VANT came to the front in the middle of the typing: iOS can open the app instead of
-    /// counting a fast tap on a widget. The app then goes on with the same digits.
-    func interrompido(_ agora: Double) -> Bool { !digitos.isEmpty && agora - ultimoToque < 15_000 }
-
-    /// the number's fixed part and typed part, drawn in two colours
-    var fixo: String { completo ? "" : "(\(Self.dddPadrao)) 9 " }
+    /// What is typed, spaced to be read back to the customer.
     var escrito: String {
         let d = Array(digitos)
-        guard completo else { return d.count > 4 ? String(d[0..<4]) + " " + String(d[4...]) : digitos }
-        if d.count <= 2 { return "(" + digitos }
-        let ddd = "(" + String(d[0..<2]) + ") "
-        if d.count <= 7 { return ddd + String(d[2...]) }
-        return ddd + String(d[2..<7]) + " " + String(d[7...])
+        func junta(_ a: ArraySlice<Character>, _ corte: Int) -> String {
+            a.count > corte ? String(a.prefix(corte)) + " " + String(a.dropFirst(corte)) : String(a)
+        }
+        if d.count > 9 { return "(" + String(d[0..<2]) + ") " + junta(d[2...], 5) }
+        return junta(d[...], digitos.hasPrefix("9") ? 5 : 4)
+    }
+
+    /// "(11) 90000 1234"
+    static func bonito(_ n: String) -> String {
+        let d = Array(n)
+        guard d.count == 11 else { return n }
+        return "(" + String(d[0..<2]) + ") " + String(d[2..<7]) + " " + String(d[7...])
     }
 
     private static let ddds: Set<Int> = [
@@ -103,14 +69,18 @@ struct QuickContato: Codable, Equatable {
     let id: String
     let conta: String
     let numero: String
-    /// the last sale the server confirmed for a Quick tap, when it was a moment ago
+    /// the last sale of a Quick tap, when it was a moment ago
     let valor: Double?
     let quando: Double
-    /// first digit → OK; nil when it was finished inside the app
+    /// keypad on screen → OK
     let duracaoMs: Double?
 }
 
 enum QuickConfianca {
+    /// The one address of the keypad: the widget's link and the lock screen card's tap.
+    static let endereco = URL(string: "vant://confianca")!
+    static func ehDela(_ u: URL) -> Bool { u.scheme == endereco.scheme && u.host == endereco.host }
+
     /// a sale older than this is not "the sale just made"
     static let vendaVale: Double = 600_000
     static func valorDaVenda(_ v: QuickArmazem.UltimaVenda?, conta: String, agora: Double) -> Double? {
@@ -118,15 +88,10 @@ enum QuickConfianca {
         return v.valor
     }
 
-    /// One key of the widget. Local and quick: no network here.
-    static func tocar(_ tecla: String, agora: Double = Date().timeIntervalSince1970 * 1000) {
-        guard let conta = QuickArmazem.conta else { return }
-        var efeito = QuickTeclado.Efeito.nada
-        QuickArmazem.mudarTeclado { efeito = $0.tocar(tecla, agora: agora) }
-        if case .anotar(let numero, let ms) = efeito { anotar(numero, conta: conta, duracaoMs: ms, agora: agora) }
-    }
-
+    /// iOS can deliver the same tap twice; the same number again within this time is the same OK.
     static func anotar(_ numero: String, conta: String, duracaoMs: Double?, agora: Double = Date().timeIntervalSince1970 * 1000) {
+        guard QuickTeclado.valido(numero) else { return }
+        if let u = QuickArmazem.contatos.first, u.numero == numero, agora - u.quando < 3_000 { return }
         let valor = valorDaVenda(QuickArmazem.ultimaVenda, conta: conta, agora: agora)
         QuickArmazem.adicionarContato(.init(id: UUID().uuidString.lowercased(), conta: conta, numero: numero, valor: valor, quando: agora, duracaoMs: duracaoMs))
     }
