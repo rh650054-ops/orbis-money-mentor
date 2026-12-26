@@ -1,0 +1,53 @@
+# Test branch only (26/12/2026): real taps on the Quick in the iPhone simulator (lock screen card, app
+# open and closed). Made-up numbers. No secret, no signing, no upload to Apple.
+name: Quick (toque de verdade)
+on:
+  push:
+    branches: [fix/quick-teclado-so-no-botao]
+    paths: ["ios/**", ".github/workflows/quick-toque.yml"]
+permissions:
+  contents: read
+jobs:
+  toque:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Swift rules
+        run: |
+          C=ios/App/VantQuickCompartilhado
+          xcrun swiftc -o "$RUNNER_TEMP/regras" $C/QuickServidor.swift $C/QuickArmazem.swift $C/QuickKeychain.swift $C/QuickContato.swift ios/VantQuickTestes/main.swift
+          "$RUNNER_TEMP/regras" | tail -5
+      - name: Boot an iPhone
+        run: |
+          U=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS-27' in k for x in d[k] if 'iPhone' in x['name'] and 'Pro' in x['name']))")
+          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b | tail -1; echo "U=$U" >> "$GITHUB_ENV"
+      - name: The app
+        run: |
+          npm ci >/dev/null
+          mkdir -p dist && echo '<!doctype html><body style="background:#123">VANT</body>' > dist/index.html && npx cap sync ios >/dev/null
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator -destination "id=$U" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGN_IDENTITY=- build > "$RUNNER_TEMP/b.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/b.log" | head -20; exit 1; }
+          xcrun simctl install "$U" "$(find "$RUNNER_TEMP/dd" -path '*iphonesimulator/App.app' -maxdepth 6 | head -1)"
+      - name: The taps
+        working-directory: ios/VantQuickTestes/toque
+        run: |
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen >/dev/null
+          xcodegen generate >/dev/null; mkdir -p "$RUNNER_TEMP/fotos"
+          TEST_RUNNER_SAIDA="$RUNNER_TEMP/fotos" xcodebuild test -project Toque.xcodeproj -scheme Toque -destination "id=$U" -parallel-testing-enabled NO > "$RUNNER_TEMP/t.log" 2>&1 && R=0 || R=$?
+          grep -E "Test Case|error:|Executed|\*\* TEST" "$RUNNER_TEMP/t.log" | cut -c1-300 | tail -80
+          [ $R = 0 ] || grep -nE "label: '" "$RUNNER_TEMP/t.log" | cut -c1-220 | head -120
+          exit $R
+      - name: Pictures in the log
+        if: always()
+        run: |
+          for f in "$RUNNER_TEMP"/fotos/*.png; do
+            sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out "$f.jpg" >/dev/null
+            echo "IMG-INICIO $(basename "$f" .png)"; base64 -i "$f.jpg" -b 4000; echo; echo "IMG-FIM"
+          done

@@ -16,6 +16,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         if connectionOptions.urlContexts.contains(where: { QuickConfianca.ehDela($0.url) }) { ConfiancaTela.abrir(em: windowScene) }
         #if targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("-confianca") { ConfiancaTela.abrir(em: windowScene) }   // CI's picture
+        if ProcessInfo.processInfo.arguments.contains("-atividade") { CartaoDeTeste.comecar() }   // CI's taps (VantQuickTestes/toque)
         // CI: the app opens its own address, the same delivery a tap on the Quick makes with the app open
         if ProcessInfo.processInfo.arguments.contains("-endereco") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { UIApplication.shared.open(QuickConfianca.endereco) }
@@ -38,3 +39,25 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         SceneDelegateProxy.shared.scene(scene, continue: userActivity)
     }
 }
+
+#if targetEnvironment(simulator)
+import ActivityKit
+
+/// CI only: the DEFCON card on the lock screen with made-up numbers, for the tap tests.
+enum CartaoDeTeste {
+    static func comecar() {
+        guard #available(iOS 16.2, *) else { return }
+        let agora = Date()
+        var s = QuickAtributos.ContentState(blocoInicio: agora.addingTimeInterval(-600), blocoFim: agora.addingTimeInterval(3000), bloco: 3, totalBlocos: 6,
+                                            faturamentoBloco: 60, metaHora: 100, vendasBloco: 4, pausado: false)
+        s.faturamentoDia = 330; s.metaDia = 600; s.vendasDia = 20; s.abordagensDia = 52; s.interativo = true
+        s.botoes = [.init(id: "a", valor: 15, rotulo: "Venda rápida"), .init(id: "b", valor: 30, rotulo: "2 unidades")]
+        let estado = s
+        Task {
+            for a in Activity<QuickAtributos>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+            do { _ = try Activity.request(attributes: QuickAtributos(conta: "teste"), content: .init(state: estado, staleDate: nil), pushType: nil) }
+            catch { print("CARTAO", error) }
+        }
+    }
+}
+#endif
