@@ -11,10 +11,6 @@ jobs:
   toque:
     runs-on: xcode-27
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        forma: [atividade, comum, modos]
     defaults:
       run:
         shell: bash
@@ -24,14 +20,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: The button's intent, three ways
-        run: |
-          F=ios/App/VantQuickCompartilhado/QuickIntents.swift
-          case "${{ matrix.forma }}" in
-            comum) sed -i '' 's/struct AbrirConfiancaIntent: LiveActivityIntent/struct AbrirConfiancaIntent: AppIntent/' $F ;;
-            modos) sed -i '' 's/static var openAppWhenRun: Bool = true/@available(iOS 26.0, *) static var supportedModes: IntentModes { .foreground(.immediate) }/' $F ;;
-          esac
-          grep -n -A9 "struct AbrirConfiancaIntent" $F
       - name: Swift rules
         run: |
           C=ios/App/VantQuickCompartilhado
