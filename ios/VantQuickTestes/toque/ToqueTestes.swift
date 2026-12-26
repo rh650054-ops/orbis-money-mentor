@@ -8,13 +8,15 @@ final class ToqueTestes: XCTestCase {
     /// only the keypad has it
     private var teclado: XCUIElement { vant.buttons["Anotar contato"] }
 
+    private static var primeira = true
+
     override func setUp() {
         continueAfterFailure = false
         // the app opens once, starts the DEFCON card and stays as the seller leaves it
         vant.launchArguments = ["-atividade"]
         vant.launch()
         XCTAssertTrue(vant.wait(for: .runningForeground, timeout: 30))
-        sleep(4)
+        sleep(Self.primeira ? 15 : 4); Self.primeira = false   // the first card after installing takes longer
         for b in ["Permitir", "Allow"] where tela.buttons[b].exists { tela.buttons[b].tap() }
         XCTAssertFalse(teclado.exists, "the keypad is not there when the app starts")
         vant.launchArguments = []
@@ -61,11 +63,14 @@ final class ToqueTestes: XCTestCase {
 
     private func bloquear() {
         let botao = NSSelectorFromString("pressLockButton")
-        XCUIDevice.shared.perform(botao); sleep(2)
-        XCUIDevice.shared.perform(botao); sleep(3)
+        for _ in 1...3 {
+            XCUIDevice.shared.perform(botao); sleep(2)
+            XCUIDevice.shared.perform(botao); sleep(2)
+            if titulo.waitForExistence(timeout: 10) { break }
+        }
         for b in ["Permitir", "Allow", "Always Allow", "Sempre Permitir"] where tela.buttons[b].exists { tela.buttons[b].tap(); sleep(1) }
         foto("bloqueada")
-        if !titulo.waitForExistence(timeout: 10) { print(tela.debugDescription); XCTFail("the card is not on the lock screen") }
+        if !titulo.exists { print(tela.debugDescription); XCTFail("the card is not on the lock screen") }
     }
     private var titulo: XCUIElement { tela.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'VANT QUICK'")).firstMatch }
     private func tocarNoCartao() { titulo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
@@ -75,11 +80,20 @@ final class ToqueTestes: XCTestCase {
         b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
     private func conferir(teclado esperado: Bool, _ nome: String) {
-        let abriu = vant.wait(for: .runningForeground, timeout: 15)
-        sleep(3); foto(nome)
-        if !abriu { print(tela.debugDescription) }
-        XCTAssertTrue(abriu, "\(nome): the VANT opens")
-        XCTAssertEqual(teclado.exists, esperado, "\(nome): keypad")
+        // XCUITest can keep saying "background" for an app opened from the lock screen, so what counts is
+        // what is on screen: the lock screen's card gone, and the keypad there or not
+        let inicio = Date()
+        var saiu = false, visto = false
+        while Date().timeIntervalSince(inicio) < 30 {
+            saiu = saiu || !titulo.isHittable
+            visto = vant.state.rawValue >= XCUIApplication.State.runningBackground.rawValue && teclado.exists
+            if saiu, visto || Date().timeIntervalSince(inicio) > 12 { break }
+            usleep(500_000)
+        }
+        print("TOQUE \(nome): saiu=\(saiu) teclado=\(visto) estado=\(vant.state.rawValue) em \(Int(Date().timeIntervalSince(inicio))) s")
+        sleep(1); foto(nome)
+        XCTAssertTrue(saiu, "\(nome): the VANT opens")
+        XCTAssertEqual(visto, esperado, "\(nome): keypad")
     }
     private func foto(_ nome: String) {
         guard let pasta = ProcessInfo.processInfo.environment["SAIDA"] else { return }

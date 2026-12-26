@@ -11,6 +11,10 @@ jobs:
   toque:
     runs-on: xcode-27
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        forma: [atividade, comum, modos]
     defaults:
       run:
         shell: bash
@@ -20,6 +24,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: The button's intent, three ways
+        run: |
+          F=ios/App/VantQuickCompartilhado/QuickIntents.swift
+          case "${{ matrix.forma }}" in
+            comum) sed -i '' 's/struct AbrirConfiancaIntent: LiveActivityIntent/struct AbrirConfiancaIntent: AppIntent/' $F ;;
+            modos) sed -i '' 's/static var openAppWhenRun: Bool = true/@available(iOS 26.0, *) static var supportedModes: IntentModes { .foreground(.immediate) }/' $F ;;
+          esac
+          grep -n -A9 "struct AbrirConfiancaIntent" $F
       - name: Swift rules
         run: |
           C=ios/App/VantQuickCompartilhado
@@ -41,8 +53,9 @@ jobs:
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen >/dev/null
           xcodegen generate >/dev/null; mkdir -p "$RUNNER_TEMP/fotos"
           TEST_RUNNER_SAIDA="$RUNNER_TEMP/fotos" xcodebuild test -project Toque.xcodeproj -scheme Toque -destination "id=$U" -parallel-testing-enabled NO > "$RUNNER_TEMP/t.log" 2>&1 && R=0 || R=$?
-          grep -E "Test Case|error:|Executed|\*\* TEST" "$RUNNER_TEMP/t.log" | cut -c1-300 | tail -80
+          grep -E "TOQUE|Test Case|error:|Executed|\*\* TEST" "$RUNNER_TEMP/t.log" | cut -c1-300 | tail -80
           [ $R = 0 ] || grep -nE "label: '" "$RUNNER_TEMP/t.log" | cut -c1-220 | head -120
+          xcrun simctl spawn "$U" log show --last 14m --style compact --predicate '(eventMessage CONTAINS "AbrirConfianca") OR (eventMessage CONTAINS "app.vant.vendas" AND (eventMessage CONTAINS[c] "open application" OR eventMessage CONTAINS[c] "denied" OR eventMessage CONTAINS[c] "failed to open"))' 2>/dev/null | cut -c1-420 | grep -v "Test Case" | tail -90 || true
           exit $R
       - name: Pictures in the log
         if: always()
