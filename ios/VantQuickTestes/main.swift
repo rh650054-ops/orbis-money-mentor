@@ -402,6 +402,12 @@ var ap = digitado("9000"); ap.apagar(); ap.apagar(); ap.limpar(); ap.apagar()
 checar("18h erase one, clear all, erase on an empty field", ap.digitos.isEmpty)
 checar("18i spaced to be read back", digitado("900001234").escrito == "90000 1234" && digitado("83001234").escrito == "8300 1234"
        && digitado("11900001234").escrito == "(11) 90000 1234" && digitado("90").escrito == "90" && QuickTeclado.bonito("11900001234") == "(11) 90000 1234")
+var pd = QuickPedido()
+checar("18k nobody tapped the button: opening the VANT never opens the keypad", !pd.usar(agora: t0))
+pd.pedir(agora: t0)
+checar("18l the button's tap opens it once, never again on the next opening", pd.usar(agora: t0.addingTimeInterval(3)) && !pd.usar(agora: t0.addingTimeInterval(4)))
+pd.pedir(agora: t0)
+checar("18m a tap the app did not get to serve is forgotten", !pd.usar(agora: t0.addingTimeInterval(QuickPedido.vale)) && !pd.usar(agora: t0.addingTimeInterval(1)))
 checar("18j the Quick's address is recognised, others are not", QuickConfianca.ehDela(QuickConfianca.endereco) && !QuickConfianca.ehDela(URL(string: "vant://outra")!)
        && !QuickConfianca.ehDela(URL(string: "https://confianca")!))
 

@@ -12,11 +12,9 @@ struct DefconAtividade: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: QuickAtributos.self) { ctx in
             TelaBloqueada(s: ctx.state, venceu: ctx.isStale)
-                // Pix da confiança (test build, 25/12): on the lock screen Apple only lets the WHOLE card
-                // carry an address (Link is for the expanded island), and a button cannot open the app.
-                // So the card's tap opens the keypad, and "Pix da confiança" is where the seller aims;
-                // the sale and approach buttons keep their own taps.
-                .widgetURL(anotaContato(ctx.state, ctx.isStale) ? QuickConfianca.endereco : nil)
+                // no widgetURL here: on the lock screen it belongs to the WHOLE card, so every tap outside
+                // the buttons opened the Pix da confiança keypad (Rick, 26/12). Without it, a tap on the
+                // card opens the VANT as it was, and the keypad has its own button (AbrirConfiancaIntent).
                 .activityBackgroundTint(Color.black)
                 .activitySystemActionForegroundColor(Estilo.ouro)
         } dynamicIsland: { ctx in
@@ -56,9 +54,6 @@ struct DefconAtividade: Widget {
 private func progresso(_ s: QuickAtributos.ContentState) -> Double {
     s.metaHora > 0 ? min(1, s.faturamentoBloco / s.metaHora) : 0
 }
-
-/// The card shows "Pix da confiança" exactly when it shows the sale and approach buttons.
-private func anotaContato(_ s: QuickAtributos.ContentState, _ venceu: Bool) -> Bool { s.interativo && momento(s, venceu).dica == nil }
 
 private func momento(_ s: QuickAtributos.ContentState, _ venceu: Bool) -> QuickMomento {
     QuickEstado.momento(s.vista, agora: Date(), venceu: venceu)
@@ -199,17 +194,18 @@ struct TelaBloqueada: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Registrar abordagem")
-                    // not a Button: the tap goes to the card's address (see widgetURL above)
-                    VStack(spacing: 0) {
-                        Text("Pix da").font(.system(size: 11, weight: .heavy))
-                        Text("confiança").font(.system(size: 11, weight: .heavy))
+                    Button(intent: AbrirConfiancaIntent()) {
+                        VStack(spacing: 0) {
+                            Text("Pix da").font(.system(size: 11, weight: .heavy))
+                            Text("confiança").font(.system(size: 11, weight: .heavy))
+                        }
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .foregroundStyle(Estilo.ouro)
+                        .frame(maxWidth: .infinity, minHeight: 42, maxHeight: 42)
+                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Estilo.ouro, lineWidth: 2))
+                        .contentShape(RoundedRectangle(cornerRadius: 12))
                     }
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                    .foregroundStyle(Estilo.ouro)
-                    .frame(maxWidth: .infinity, minHeight: 42, maxHeight: 42)
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Estilo.ouro, lineWidth: 2))
-                    .contentShape(RoundedRectangle(cornerRadius: 12))
-                    .accessibilityElement(children: .ignore).accessibilityAddTraits(.isLink)
+                    .buttonStyle(.plain)
                     .accessibilityLabel("Pix da confiança. Anotar o zap do cliente")
                 }
             }

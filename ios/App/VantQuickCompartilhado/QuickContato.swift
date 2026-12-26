@@ -78,8 +78,30 @@ struct QuickContato: Codable, Equatable {
     var chamou: Bool? = nil
 }
 
+/// A tap on the lock screen's "Pix da confiança" button, waiting for the VANT to be on screen (26/12).
+/// It opens the keypad ONCE and only right after the tap. Kept in memory, never on disk: a request the
+/// app did not get to serve must not open the keypad the next time the seller opens the VANT.
+struct QuickPedido {
+    /// tap → unlock (Face ID or the code) → the app on screen
+    static let vale: TimeInterval = 20
+    private var quando: Date?
+    mutating func pedir(agora: Date = Date()) { quando = agora }
+    /// true once, for a tap of a moment ago; the request ends here either way
+    mutating func usar(agora: Date = Date()) -> Bool {
+        defer { quando = nil }
+        guard let q = quando else { return false }
+        let idade = agora.timeIntervalSince(q)
+        return idade >= 0 && idade < Self.vale
+    }
+}
+
 enum QuickConfianca {
-    /// The one address of the keypad: the widget's link and the lock screen card's tap.
+    /// Written by the button's intent, read by the app's scene; main thread only.
+    static var pedido = QuickPedido()
+    static let pediu = Notification.Name("vant.confianca.pediu")
+
+    /// The address of the keypad, used by the home screen widget's link. The lock screen card does not
+    /// carry it: there an address belongs to the WHOLE card, and any tap opened the keypad (Rick, 26/12).
     static let endereco = URL(string: "vant://confianca")!
     static func ehDela(_ u: URL) -> Bool { u.scheme == endereco.scheme && u.host == endereco.host }
 

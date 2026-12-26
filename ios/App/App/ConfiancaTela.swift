@@ -19,6 +19,15 @@ final class ConfiancaTela: UIViewController {
         j.makeKeyAndVisible()
         janela = j
     }
+    /// The VANT left the screen: the keypad goes with it, at once. Before (26/12), left open without the
+    /// X, it was still there the next time the VANT was opened, by any way.
+    static func sairDaTela() {
+        guard let j = janela else { return }
+        janela = nil
+        let cena = j.windowScene
+        j.isHidden = true
+        cena?.windows.first { $0 !== j && !$0.isHidden }?.makeKey()
+    }
     private static func fechar() {
         guard let j = janela else { return }
         janela = nil

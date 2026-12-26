@@ -47,6 +47,23 @@ struct RegistrarAbordagemIntent: LiveActivityIntent {
     func perform() async throws -> some IntentResult { await QuickAcao.executar("abordagem", origem: origem); return .result() }
 }
 
+/// "Pix da confiança" on the lock screen card (26/12/2026): the one button that opens the VANT, on the
+/// keypad. iOS asks for the unlock, brings the app to the front and runs perform() in the app. It
+/// registers nothing. The rest of the card has no address: a tap there opens the VANT as it was.
+@available(iOS 17.0, *)
+struct AbrirConfiancaIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Pix da confiança"
+    static var description = IntentDescription("Abre a VANT no teclado que anota o zap do cliente.")
+    static var isDiscoverable: Bool = false
+    static var openAppWhenRun: Bool = true
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    @MainActor func perform() async throws -> some IntentResult {
+        QuickConfianca.pedido.pedir()
+        NotificationCenter.default.post(name: QuickConfianca.pediu, object: nil)
+        return .result()
+    }
+}
+
 enum QuickAcao {
     static func executar(_ tipo: String, origem: String, opcao: String? = nil, valor: Double? = nil) async {
         let nome = tipo == "abordagem" ? "Abordagem" : "Venda"

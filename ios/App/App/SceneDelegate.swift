@@ -3,6 +3,7 @@ import Capacitor
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
+    private var pedidoDoQuick: NSObjectProtocol?
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
@@ -12,7 +13,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window?.rootViewController = MainViewController()
         window?.makeKeyAndVisible()
 
-        // Pix da confiança (test build, 25/12): the app was closed and a tap on the Quick opened it
+        // Pix da confiança: the button's request can arrive before or after the app is on screen
+        pedidoDoQuick = NotificationCenter.default.addObserver(forName: QuickConfianca.pediu, object: nil, queue: .main) { [weak self, weak windowScene] _ in
+            if let windowScene { self?.atenderPedido(em: windowScene) }
+        }
+        // the app was closed and a tap on the home screen widget's "Pix da confiança" opened it
         if connectionOptions.urlContexts.contains(where: { QuickConfianca.ehDela($0.url) }) { ConfiancaTela.abrir(em: windowScene) }
         #if targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("-confianca") { ConfiancaTela.abrir(em: windowScene) }   // CI's picture
@@ -25,6 +30,14 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
     }
+
+    /// The keypad opens by its button only, and only for the tap just made (QuickPedido).
+    private func atenderPedido(em cena: UIWindowScene) {
+        guard cena.activationState == .foregroundActive || cena.activationState == .foregroundInactive else { return }
+        if QuickConfianca.pedido.usar() { ConfiancaTela.abrir(em: cena) }
+    }
+    func sceneDidBecomeActive(_ scene: UIScene) { if let cena = scene as? UIWindowScene { atenderPedido(em: cena) } }
+    func sceneDidEnterBackground(_ scene: UIScene) { ConfiancaTela.sairDaTela() }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         // Pix da confiança: the keypad is native; the web app is not told about this address

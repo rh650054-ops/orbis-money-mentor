@@ -128,10 +128,16 @@ describe("Dynamic Island / lock screen wiring", () => {
     expect(projeto.match(/ConfiancaTela\.swift in Sources \*\/,/g)).toHaveLength(1); // the app only
     expect(ci).toMatch(/VantQuickCompartilhado\/QuickContato\.swift/);
     expect(ler("ios/App/VantQuick/VendaRapidaWidget.swift")).toMatch(/Link\(destination: QuickConfianca\.endereco\)/);
-    // the lock screen: the card carries the address only while it shows the buttons
-    expect(atividade).toMatch(/\.widgetURL\(anotaContato\(ctx\.state, ctx\.isStale\) \? QuickConfianca\.endereco : nil\)/);
+    // the lock screen (Rick, 26/12): the keypad opens by its BUTTON only. An address on the card would
+    // belong to all of it, and any tap on the Quick would open the keypad again
+    expect(atividade).not.toMatch(/\.widgetURL\(/);
+    expect(atividade).toMatch(/Button\(intent: AbrirConfiancaIntent\(\)\)/);
+    const abrir = intents.slice(intents.indexOf("struct AbrirConfiancaIntent"), intents.indexOf("enum QuickAcao"));
+    expect(abrir).toMatch(/openAppWhenRun: Bool = true/);
+    expect(abrir).not.toMatch(/QuickAcao|QuickServidor|QuickArmazem/); // registers nothing, keeps nothing on disk
     const cena = ler("ios/App/App/SceneDelegate.swift");
-    expect(cena.match(/ConfiancaTela\.abrir\(em: /g)).toHaveLength(3); // app closed, app open, and the simulator's picture
+    expect(cena.match(/ConfiancaTela\.abrir\(em: /g)).toHaveLength(4); // the button; the home widget with the app closed and open; the simulator's picture
+    expect(cena).toMatch(/sceneDidEnterBackground[^}]*ConfiancaTela\.sairDaTela\(\)/); // never waits for the next opening
     for (const f of ["ios/App/App/ConfiancaTela.swift", "ios/App/VantQuickCompartilhado/QuickContato.swift"]) expect(ler(f)).not.toMatch(/URLSession|QuickServidor/);
   });
 
