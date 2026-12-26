@@ -1,5 +1,6 @@
 /* First card of Início until the marked day: the deal is waiting there, with or without the notice. */
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { AlarmClock } from "lucide-react";
 import { avisar } from "@/shared/lib/avisar";
@@ -38,13 +39,14 @@ export function ComecoCard({ userId, diaria, vendidoHoje }: { userId: string; di
   };
 
   if (mudando) {
-    return <DiaEHora dias={dias} cadastro={estado.cadastro ?? estado.hoje} fimMarcado={estado.fim ?? undefined} diaria={diaria}
+    // full screen, out of the animated notice row that would trap a fixed element
+    return createPortal(<DiaEHora dias={dias} cadastro={estado.cadastro ?? estado.hoje} fimMarcado={estado.fim ?? undefined} diaria={diaria}
       data={dias.some((x) => x.data === c.dia) ? c.dia : null} hora={c.hora} salvando={marcar.isPending}
       onAgora={() => navigate("/defcon?primeiro=1")} onDepois={() => setMudando(false)} textoDepois="deixar como está"
       onMarcar={(dia, hora) => marcar.mutate({ dia, hora }, {
         onSuccess: () => { void salvarHoraInicio(userId, hora); setMudando(false); },
         onError: (e) => avisar.usuario("Não consegui mudar o dia. Tenta de novo.", e, "começo: mudar o dia"),
-      })} />;
+      })} />, document.body);
   }
   return (
     <div className="orbis-card-in rounded-[18px] border p-4" style={{ background: "linear-gradient(160deg,#1C1608 0%,#111 60%)", borderColor: "rgba(245,184,0,.45)" }}>

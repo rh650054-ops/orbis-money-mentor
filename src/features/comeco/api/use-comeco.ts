@@ -15,7 +15,9 @@ export async function lerEstadoDoComeco(): Promise<EstadoComeco | null> {
 }
 
 export function useComeco(userId: string | undefined) {
-  return useQuery({ queryKey: comecoKeys.byUser(userId ?? ""), enabled: !!userId, retry: 1, queryFn: lerEstadoDoComeco });
+  return useQuery({ queryKey: comecoKeys.byUser(userId ?? ""), enabled: !!userId, retry: 1,
+    // the app stays in memory overnight: on the marked morning "amanhã" has to become "hoje"
+    refetchOnWindowFocus: "always", queryFn: lerEstadoDoComeco });
 }
 
 export function useMarcarDia(userId: string | undefined) {
