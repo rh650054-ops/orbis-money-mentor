@@ -9,6 +9,7 @@ import { avisar } from "@/shared/lib/avisar";
 import { getBrazilDate, getBrazilDateLabel, getBrazilDateDaysAgo } from "@/shared/lib/date-utils";
 import { SobrouHoje } from "@/features/objetivo-lucro";
 import { FechamentoDoDia, argsDoFechamento, semRespostas, useFechamentoCustos, useSalvarFechamentoCustos, type Respostas } from "@/features/fechamento-custos";
+import { SobrouHojeNoBolso } from "@/features/comeco";
 import { OfertaDoDia } from "@/components/jornada/OfertaDoDia";
 import { useMarcarPasso } from "@/components/jornada/useJornada";
 import jsPDF from "jspdf";
@@ -45,6 +46,8 @@ interface DefconEndScreenProps {
   onExit: () => void;
   onExtend?: () => Promise<void>;
   onRestart?: () => Promise<void>;
+  /** 27/12: account on the new start — "sobrou no seu bolso" on top; the offer comes after "Finalizar dia" */
+  comecoNovo?: boolean;
 }
 
 export function DefconEndScreen({
@@ -61,6 +64,7 @@ export function DefconEndScreen({
   onExit,
   onExtend,
   onRestart,
+  comecoNovo = false,
 }: DefconEndScreenProps) {
   const [pix, setPix] = useState("");
   // Jornada do teste: terminar um Foco de verdade (fora do treino) cumpre o passo "foco"
@@ -1065,6 +1069,8 @@ export function DefconEndScreen({
         </div>
 
 
+        {comecoNovo && userId && <SobrouHojeNoBolso userId={userId} vendeu={totalSold} />}
+
         {/* Celebração — bateu/ultrapassou a meta */}
         {goalReached && (
           <div className="rounded-2xl bg-gradient-to-br from-success/25 via-success/15 to-success/10 border border-success/40 p-4 text-center space-y-1 shadow-[0_8px_30px_-8px_hsl(var(--success)/0.4)]">
@@ -1091,7 +1097,7 @@ export function DefconEndScreen({
         )}
 
         {/* Jornada do teste (06/10): a oferta do dia, uma vez por dia, depois da conquista */}
-        {userId && <OfertaDoDia />}
+        {userId && !comecoNovo && <OfertaDoDia />}
 
         {/* 3. RECEBIMENTOS */}
         {totalSold > 0 && (
@@ -1209,7 +1215,7 @@ export function DefconEndScreen({
                 "R$ ?" com o cadastro de 1 minuto ali mesmo */}
             {totalSold > 0 && (fech
               ? <FechamentoDoDia e={fech} userId={userId} faturamento={Math.max(0, totalSold - totalTips)} r={respFech} onChange={setRespFech} />
-              : !qFech.isLoading && <SobrouHoje userId={userId} vendido={totalSold} precoSugerido={precoMaisComum} dia={getBrazilDate()} />)}
+              : !qFech.isLoading && !comecoNovo && <SobrouHoje userId={userId} vendido={totalSold} precoSugerido={precoMaisComum} dia={getBrazilDate()} />)}
 
             {hasCalote && (
               <div className="rounded-xl bg-destructive/10 border border-destructive/30 px-3.5 py-3 flex items-start gap-2.5">

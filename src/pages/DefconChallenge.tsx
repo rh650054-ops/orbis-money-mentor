@@ -13,7 +13,9 @@ import { useDefconOnboarding } from "@/hooks/useDefconOnboarding";
 import { useDefconPresence } from "@/hooks/useDefconPresence";
 import { useX1DefconAlert } from "@/app/so-web";
 import DefconTour, { TreinoConcluido } from "@/components/defcon/DefconTour";
-import { DicaPrimeiraVenda } from "@/features/comeco";
+import { DicaPrimeiraVenda, FimDoTreino, useComeco } from "@/features/comeco";
+import { FimDoDefcon, useEtapaDoFim } from "@/components/defcon/fim-do-defcon";
+import { prepararSom } from "@/features/corrida-ranking";
 import FirstTimeCard from "@/components/FirstTimeCard";
 import { DefconStartScreen } from "@/components/defcon/DefconStartScreen";
 import { DefconRunning } from "@/components/defcon/DefconRunning";
@@ -47,6 +49,19 @@ export default function DefconChallenge() {
   useFocoDefcon(treino ? null : user?.id ?? null, realDefcon);
   const onbDefcon = useDefconOnboarding(user?.id);
   const defcon: any = treino ? onbDefcon : realDefcon;
+  // 27/12 (Rick): new accounts — short practice run, its own ending, and the new closing of the day
+  const { data: comeco, isLoading: lendoComeco } = useComeco(user?.id);
+  const novo = !!comeco?.novo;
+  const fim = useEtapaDoFim(defcon.phase, !treino);
+  // came from "COMEÇAR A VENDER" at the end of the practice run: the real day starts by itself, once
+  const comecar = params.get("comecar") === "1";
+  const comecouRef = useRef(false);
+  useEffect(() => {
+    if (treino || !comecar || comecouRef.current || defcon.loading || !defcon.hasPlan) return;
+    comecouRef.current = true;
+    navigate("/defcon?primeiro=1", { replace: true });
+    if (defcon.phase === "idle") void defcon.startChallenge();
+  }, [treino, comecar, defcon, navigate]);
   // Treino guiado: quando o tour termina (ou o usuário ENCERRA no treino), mostra o
   // card "treino concluído", marca o passo do checklist e volta pro início.
   const [treinoConcluido, setTreinoConcluido] = useState(false);
@@ -226,7 +241,8 @@ export default function DefconChallenge() {
   // assim a sessão já arranca com a permissão resolvida.
   const handleStart = async () => {
     try {
-      if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
+      // new accounts already answered about the notices; the practice run does not ask again
+      if (!(treino && novo) && typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
         await Notification.requestPermission();
       }
     } catch (e) {
@@ -332,7 +348,8 @@ export default function DefconChallenge() {
     case "abandoned":
       if (treino) return null; // no treino, o card "treino concluído" cobre a tela
       return (
-        <>
+        <FimDoDefcon fim={fim} userId={user.id} novo={novo} pronto={(defcon.pendentes ?? 0) === 0}
+          porVenda={defcon.totalSalesCount > 0 ? defcon.totalSold / defcon.totalSalesCount : 0} onSair={handleExit}>
           {/* RELATÓRIO ANTIGO DE VOLTA (Rick, 09/09): o fechamento em 3 passos
               (DefconFechamento) ficou estranho pra ele. Voltamos pro padrão antigo,
               que segue no repositório — rollback é trocar o import de novo.
@@ -347,7 +364,8 @@ export default function DefconChallenge() {
             totalSalesCount={defcon.totalSalesCount}
             userId={user.id}
             onSaveBreakdown={defcon.savePaymentBreakdown}
-            onExit={handleExit}
+            comecoNovo={novo}
+            onExit={novo ? fim.finalizar : handleExit}
             onExtend={treino ? undefined : defcon.extendChallenge}
             onRestart={treino ? undefined : defcon.restartChallenge}
           />
@@ -356,7 +374,7 @@ export default function DefconChallenge() {
           {["finished", "abandoned"].includes(defcon.phase) && !treino && defcon.sessionId && (
             <DefconSinalSheet sessionId={String(defcon.sessionId)} userId={user.id} totalSold={Number(defcon.totalSold) || 0} />
           )}
-        </>
+        </FimDoDefcon>
       );
 
     default:
@@ -396,7 +414,7 @@ export default function DefconChallenge() {
             <p className="text-[13px] text-center mt-2 leading-relaxed" style={{ color: "var(--orbis-fg-2)" }}>
               Você fecha o dia e vê seu relatório completo. Dá pra reabrir depois.
             </p>
-            <button onClick={() => { setConfirmarFim(false); void defcon.endChallenge(); }}
+            <button onClick={() => { prepararSom(); setConfirmarFim(false); void defcon.endChallenge(); }}
               className="w-full h-[52px] rounded-[16px] mt-5 font-extrabold text-[15px] active:scale-[.98] transition"
               style={{ background: "#E5737F", color: "#1A0A0C" }}>SIM, ENCERRAR</button>
             <button onClick={() => setConfirmarFim(false)} className="w-full h-11 mt-2 text-[13.5px] font-semibold" style={{ color: "var(--orbis-fg-3)" }}>Voltar</button>
@@ -449,10 +467,15 @@ export default function DefconChallenge() {
           totalApproaches={defcon.totalApproaches ?? 0}
           totalSalesCount={defcon.totalSalesCount ?? 0}
           totalCost={defcon.totalCost ?? 0}
+          curto={novo}
           onConcluir={() => setTreinoConcluido(true)}
         />
       )}
-      {treino && user && (treinoConcluido || ["finished", "abandoned"].includes(defcon.phase)) && (
+      {treino && comeco && novo && (treinoConcluido || defcon.phase === "finished") && (
+        <FimDoTreino userId={user.id} estado={comeco} depois={params.get("depois") === "agora" ? "agora" : "marcado"} preco={defcon.quickSaleValue || 10}
+          onVender={() => concluirTreino("/defcon?primeiro=1&comecar=1")} onInicio={() => concluirTreino("/")} />
+      )}
+      {treino && user && !novo && (treinoConcluido || ["finished", "abandoned"].includes(defcon.phase)) && (
         <TreinoConcluido
           vendido={defcon.totalSold ?? 0}
           vendas={defcon.totalSalesCount ?? 0}
@@ -463,7 +486,7 @@ export default function DefconChallenge() {
       )}
       {/* Card de 1ª vez do DEFCON (rota fora do layout, então renderiza aqui):
           venda em 2 toques, offline continua registrando, encerrar o dia. */}
-      {!treino && user && <FirstTimeCard tela="defcon" userId={user.id} />}
+      {!treino && user && !novo && !lendoComeco && <FirstTimeCard tela="defcon" userId={user.id} />}
       {!treino && <TarjaFila pendentes={defcon.pendentes} />}
     </>
   );

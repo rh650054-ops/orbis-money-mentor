@@ -2,11 +2,11 @@
 import { useState } from "react";
 import { Bell } from "lucide-react";
 import { avisar } from "@/shared/lib/avisar";
-import { pedirAviso, type RespostaAviso } from "../lib/aviso";
+import type { RespostaAviso } from "../lib/aviso";
 import type { Aviso } from "../lib/dias";
 import { Casca, Fantasma, Previa, Titulo } from "./casca";
 
-export function PedirAviso({ quando, aviso, pedir: pedirNoCelular = pedirAviso, onResposta }: { quando: string; aviso: Aviso; pedir?: () => Promise<RespostaAviso>; onResposta: (r: RespostaAviso) => void }) {
+export function PedirAviso({ quando, aviso, pedir: pedirNoCelular, onResposta }: { quando: string; aviso: Aviso; pedir: () => Promise<RespostaAviso>; onResposta: (r: RespostaAviso) => void }) {
   const [pedindo, setPedindo] = useState(false);
   const pedir = async () => {
     setPedindo(true);

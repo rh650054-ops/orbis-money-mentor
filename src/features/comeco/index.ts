@@ -1,4 +1,11 @@
-export { lerEstadoDoComeco, useComeco } from "./api/use-comeco";
+export { lerEstadoDoComeco, useComeco, useResumoDoComeco } from "./api/use-comeco";
+export { useGravarCustos, type CustoDigitado } from "./api/use-gravar";
 export { ComecoCard } from "./components/comeco-card";
+export { ComecoNovo } from "./components/comeco-novo";
+export { CustoDoDia } from "./components/custo-do-dia";
+export { DepoisDoDia } from "./components/depois-do-dia";
 export { DicaPrimeiraVenda } from "./components/dica-primeira-venda";
-export { PassosDoComeco, type SaidaDoComeco } from "./components/passos-do-comeco";
+export { FimDoTreino } from "./components/fim-do-treino";
+export { SeuDiaCard } from "./components/seu-dia-card";
+export { SobrouHojeNoBolso } from "./components/sobrou-no-bolso";
+export { DiaExtra, VendasGuardadas } from "./components/teste-encerrado";

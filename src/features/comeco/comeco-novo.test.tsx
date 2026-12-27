@@ -1,0 +1,69 @@
+/* The first minutes of a new account: what is saved in each of the three ways, and that nothing is asked twice. */
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ComecoNovo } from "./components/comeco-novo";
+import type { EstadoComeco } from "./types";
+
+const responder = vi.fn((_r: unknown, o?: { onSuccess?: () => void }) => o?.onSuccess?.());
+const produto = vi.fn();
+const salvarPlano = vi.fn();
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+vi.mock("./api/use-comeco", () => ({
+  useResponderQuando: () => ({ mutate: responder, isPending: false }),
+  useGuardarAviso: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock("./api/use-gravar", () => ({ useCriarPrimeiroProduto: () => ({ mutate: produto }) }));
+vi.mock("@/shared/onboarding/plano", async (orig) => ({ ...(await orig<object>()), salvarPlano: (...a: unknown[]) => { salvarPlano(...a); return Promise.resolve(); }, salvarHoraInicio: vi.fn(() => Promise.resolve()), carregarPlano: vi.fn(() => Promise.resolve(null)) }));
+
+const novo: EstadoComeco = { pode_marcar: true, novo: true, hoje: "2026-12-28", cadastro: "2026-12-28", fim: "2026-12-31", chave: null, combinado: null };
+function ateQuando(onTreino = vi.fn(), onPasso = vi.fn()) {
+  render(<ComecoNovo userId="u" estado={novo} fixar={null} onPasso={onPasso} onTreino={onTreino} />);
+  expect(screen.getByRole("button", { name: "CONTINUAR" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Mentos" }));
+  fireEvent.click(screen.getByRole("button", { name: "R$ 10" }));
+  fireEvent.click(screen.getByRole("button", { name: "CONTINUAR" }));
+  fireEvent.click(screen.getByRole("button", { name: "mais hora" }));
+  fireEvent.click(screen.getByRole("button", { name: "SALVAR MEU PLANO" }));
+  return { onTreino, onPasso };
+}
+
+describe("começo novo", () => {
+  beforeEach(() => { responder.mockClear(); produto.mockClear(); salvarPlano.mockClear(); });
+
+  it("salva o produto e o plano, com a hora", () => {
+    const { onPasso } = ateQuando();
+    expect(produto).toHaveBeenCalledWith({ nome: "Mentos", emoji: "🍬", preco: 10 }, expect.anything());
+    expect(salvarPlano).toHaveBeenCalledWith("u", expect.objectContaining({ metaMensal: 4800, diasSemana: 6, diaria: 200, horaInicio: 10 }));
+    expect(onPasso.mock.calls).toEqual([[2], [3]]);
+  });
+
+  it("agora: vai pro treino sem esperar o servidor", () => {
+    const { onTreino } = ateQuando();
+    fireEvent.click(screen.getByRole("button", { name: /^Agora/ }));
+    expect(responder).toHaveBeenCalledWith({ tipo: "agora", hora: 10 }, expect.anything());
+    expect(onTreino).toHaveBeenCalledWith("agora");
+  });
+
+  it("amanhã: marca o dia seguinte na hora do plano e vai pro treino", () => {
+    const { onTreino } = ateQuando();
+    fireEvent.click(screen.getByRole("button", { name: /^Amanhã/ }));
+    expect(responder).toHaveBeenCalledWith({ tipo: "dia", dia: "2026-12-29", hora: 10 }, expect.anything());
+    expect(onTreino).toHaveBeenCalledWith("marcado");
+  });
+
+  it("outro dia, ainda não sei: guarda só quando perguntar", () => {
+    const { onTreino } = ateQuando();
+    fireEvent.click(screen.getByRole("button", { name: /^Outro dia/ }));
+    fireEvent.click(screen.getByRole("button", { name: "ainda não sei" }));
+    fireEvent.click(screen.getByRole("button", { name: /^No fim de semana/ }));
+    expect(responder).toHaveBeenCalledWith({ tipo: "perguntar", quando: "fim_de_semana", hora: 10 }, expect.anything());
+    expect(onTreino).toHaveBeenCalledWith("marcado");
+  });
+
+  it("quem fechou o app depois de marcar não responde tudo de novo", () => {
+    const onTreino = vi.fn();
+    render(<ComecoNovo userId="u" estado={{ ...novo, pode_marcar: false, combinado: { dia: "2026-12-29", hora: 9, tem_aviso: false } }} fixar={null} onPasso={vi.fn()} onTreino={onTreino} />);
+    expect(screen.queryByText("e por quanto?")).not.toBeInTheDocument();
+    expect(onTreino).toHaveBeenCalledWith("marcado");
+  });
+});

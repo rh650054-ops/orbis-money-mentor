@@ -237,15 +237,16 @@ self.addEventListener("message", (event) => {
   }
 });
 
-// Aviso do dia marcado (25/12): chega com o app FECHADO. O push vem vazio; o texto está
-// guardado neste aparelho. Só recebe quem marcou o dia e aceitou o aviso (ou o link de teste).
+// Avisos dos dias grátis (25/12): chegam com o app FECHADO. O push vem vazio; os textos estão
+// guardados neste aparelho, cada um valendo a partir da hora dele. Só recebe quem aceitou o aviso.
 self.addEventListener("push", (event) => {
   event.waitUntil((async () => {
-    const doApp = await caches.match("/__vant-comeco.json");
-    const doTeste = doApp ? null : await caches.match("/__teste-aviso.json");
-    const t = doApp ? await doApp.json() : null;
-    const aviso = t ? (Date.now() >= t.lembreteDesde ? t.lembrete : t.primeiro)
-      : doTeste ? await doTeste.json() : { titulo: "VANT", corpo: "Hoje é o dia que você marcou.", url: "/" };
+    let aviso = { titulo: "VANT", corpo: "Hoje é dia de vender.", url: "/" };
+    try {
+      const guardado = await caches.match("/__vant-comeco.json");
+      const lista = guardado ? (await guardado.json()).lista : null;
+      if (Array.isArray(lista) && lista.length) aviso = lista.filter((t) => t.desde <= Date.now()).pop() || lista[0];
+    } catch (e) { /* sem texto guardado: fica o padrão */ }
     await closeTag("vant-comeco");
     await self.registration.showNotification(aviso.titulo, {
       body: aviso.corpo, icon: ICON, badge: ICON, tag: "vant-comeco", renotify: true,
@@ -264,7 +265,7 @@ self.addEventListener("notificationclick", (event) => {
     const clientsList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const orbis = clientsList.find((c) => c.url.includes("/defcon")) || clientsList[0];
 
-    // Aviso do começo (teste): abre direto no passo certo.
+    // Aviso dos dias grátis: abre direto na tela certa.
     if (which === "comeco") {
       const win = clientsList.find((c) => "focus" in c);
       if (win) {

@@ -1,35 +1,37 @@
-# Start with a marked day (day 1 plans, day 2 sells)
+# The new start: from the plan to the subscription
 
-Status: **prepared on a branch, nothing applied**. Rule given by Rick on 25/12/2026: the 3 free days
-count from the marked day, never past 7 days after the sign-up.
+Asked by Rick from 25/12 to 27/12/2026 ("Perfeito, pode subir"). New accounts only, except the ranking
+race, which is for everybody.
 
-`trial_end = min(marked day + 2, sign-up + 7)`, until 23:59 in Brasília. `trial_start` = eve of the
-marked day, so the guided journey and the CRM (day 1/2/3) follow it by themselves.
+## Rule of the free days
+The 3 free days count from the marked day, never past 7 days after the sign-up:
+`trial_end = min(marked day + 2, sign-up + 7)`, until 23:59 in Brasília. `trial_start` = eve of the marked
+day, so the CRM follows by itself. "Agora", "ainda não sei" and skipping keep the sign-up rule.
+Whoever never sold gets one extra day, once per account (`comeco_dia_extra`).
 
-## What changes when it is on (new accounts only)
-- After the year's number: day and hour, notice, home screen, "Combinado".
-- Início: first card with the deal until the marked day.
-- First real Foco: one bubble pointing at "Venda".
-- Access block, plan screen, badge "faltam N dias", CRM and the daily "trials acabando" list read
-  `trial_end`, so they follow with no change. The CRM support list needs `20261226101000`.
+## The way
+1. `ComecoNovo`: product and price -> plan (month, days, hour) -> now / tomorrow / another day -> notice -> home screen.
+2. Practice run with three balloons. "Agora" goes on into the real DEFCON; the others see the closing with example numbers.
+3. Closing (`FimDoDefcon`): costs -> ranking race -> report with "Sobrou no seu bolso" -> `DepoisDoDia`.
+4. `telaDepoisDoDia`: day 1 = list of day 2; end of the 2nd day with sales = best hour and the main offer;
+   last free day = reminder. At most one screen a day.
+5. Início: "Seu dia" (`SeuDiaCard`) in the place of "Missão do dia".
+6. Notices (`comeco_avisos_pegar`, every 5 min): eve, marked hour, reminder 1 h later, each free day, 3 days after the end.
 
-## What leaves the start of new accounts when it is on
-- "Confere seu planejamento" (still available in the app, "Editar planejamento").
-- The practice Foco stops being mandatory: it becomes a link.
-- "Cobrança do corre" and "Missão do dia" wait behind the new card until the marked day.
-
-## Not changed
-Hotmart, Apple and Google (no store trial exists; the paid plan starts at the purchase), partners'
-commissions, whoever is in the test today, whoever skips the marking, "Vou vender agora".
+## Switches (`comeco_config`, no publishing needed)
+- `ligado` / `desde`: the new start and the offers, for accounts created from `desde` on.
+- `ranking_animado`: the race.
 
 ## Order to turn on
-1. `20261226100000_comeco_dia_marcado.sql`, then `20261226101000_crm_suporte_dia_do_teste.sql`. Still off.
-2. Create the notice key; private half as function secret `COMECO_VAPID_PRIVADA`, public half in `comeco_config.vapid_publica`.
-3. Publish `comeco-avisos`; then `20261226102000_comeco_avisos_agenda.sql`.
-4. Publish the site (while the switch is off it behaves as today).
-5. `update comeco_config set ligado = true, desde = now()`.
+1. `20261226100000`, `20261226101000`, `20261227160000`. Everything still off.
+2. Publish `comeco-avisos` (no JWT: it checks the cron header itself), then `20261226102000`. The first
+   round makes the notice key; `comeco_config.vapid_publica` gets filled.
+3. Publish the site.
+4. `update comeco_config set ligado = true, desde = now(), ranking_animado = true`.
 
 ## Way back
-- Seconds: `update comeco_config set ligado = false`. New accounts get the old start; whoever already
-  marked keeps the promised dates.
-- Complete: rollback files `...102000`, `...101000`, `...100000`, in this order. Dates already promised are not cut.
+- Seconds: `update comeco_config set ligado = false, ranking_animado = false`. Dates already promised stay.
+- Complete: rollback files `20261227160000`, `20261226102000`, `20261226101000`, `20261226100000`, in this order.
+
+## Not changed
+Hotmart, Apple and Google, partners' commissions, whoever is already in the test.

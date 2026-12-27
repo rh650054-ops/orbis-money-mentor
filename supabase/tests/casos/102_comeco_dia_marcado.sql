@@ -79,6 +79,7 @@ select t.verdade('depois de marcar, o papel da pessoa volta', auth.role() = 'aut
 select t.verdade('endereço de aviso só de Apple/Google/Mozilla', pg_temp.erro('d2', 'select public.comeco_guardar_aviso(''https://push.apple.com.evil.test/a'')') like '%endereco_invalido%');
 select pg_temp.erro('d2', 'select public.comeco_guardar_aviso(''https://web.push.apple.com/d2'')');
 select t.igual('aviso guardado', (select count(*) from public.comeco_combinados where push_endpoint is not null), 1);
+-- (the eve at 19h and the other free days are in case 103)
 create or replace function pg_temp.chama(p_hhmm text, p_dia int default 2) returns bigint language sql as $$ select count(*) from public.comeco_avisos_pegar(t.hora(-p_dia, p_hhmm)) $$;
 select t.igual('véspera às 9h: nada', pg_temp.chama('09:00', 1), 0);
 select t.igual('no dia às 08:59: nada', pg_temp.chama('08:59'), 0);
@@ -86,7 +87,7 @@ select t.igual('no dia às 09:00 de Brasília: chama', pg_temp.chama('09:00'), 1
 select t.igual('5 min depois: não repete', pg_temp.chama('09:05'), 0);
 select t.igual('1h depois: um lembrete', pg_temp.chama('10:00'), 1);
 select t.igual('depois do lembrete: silêncio', pg_temp.chama('10:05') + pg_temp.chama('11:30'), 0);
-update public.comeco_combinados set avisado_em = null, lembrado_em = null;
+update public.comeco_combinados set avisado_em = null;
 insert into public.challenge_sessions (user_id, date, daily_goal) values (pg_temp.id('d2'), t.dia(-2), 250);
 select t.igual('já começou o Foco: não chama', pg_temp.chama('09:00'), 0);
 delete from public.challenge_sessions;

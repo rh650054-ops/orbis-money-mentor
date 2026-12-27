@@ -1,4 +1,4 @@
-/* Which days a new vendor can mark, and until when the free test goes (rule under test, 25/12/2026):
+/* Which days a new vendor can mark, and until when the free test goes (25/12/2026):
    the 3 free days count from the MARKED day (it is day 1), and nothing goes past 7 days after the
    sign-up. Dates are Brasília calendar days (yyyy-mm-dd); the test ends at 23:59 of the last one. */
 export interface DiaDeVenda {
@@ -47,20 +47,3 @@ export const reais = (n: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(Math.round(n));
 
 export interface Aviso { titulo: string; corpo: string; url: string }
-
-export function avisoDaHora(hora: number, diaria: number): Aviso {
-  return {
-    titulo: "Hoje é o dia que você marcou",
-    corpo: `Você começa às ${hora}h. Meta de ${reais(diaria)}. Toca pra abrir pronto.`,
-    url: "/teste-comeco?passo=foco",
-  };
-}
-
-/** Only one follow-up, for whoever did not open the first notice. After it VANT goes quiet. */
-export function avisoDeQuemNaoAbriu(hora: number): Aviso {
-  return {
-    titulo: "Ainda dá tempo de começar",
-    corpo: `Você marcou ${hora}h. Se hoje não deu, escolhe outro dia.`,
-    url: "/teste-comeco?passo=inicio",
-  };
-}

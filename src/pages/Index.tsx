@@ -9,7 +9,7 @@ import { vendidoDoDia } from "@/shared/lib/vendido";
 import { guardarCacheConta, lerCacheConta, quandoFoiSalvo, semConexao } from "@/shared/lib/cache-conta";
 import { getBrazilDate, getBrazilMonthStart, getBrazilDateDaysAgo } from "@/shared/lib/date-utils";
 import { useRefetchOnFocus } from "@/shared/hooks/use-refetch-on-focus";
-import { ComecoCard } from "@/features/comeco";
+import { ComecoCard, SeuDiaCard } from "@/features/comeco";
 import { MissaoDoDia } from "@/components/jornada/MissaoDoDia";
 import { EditPlanningModal } from "@/components/EditPlanningModal";
 import { NovoDesafioSheet } from "@/features/objetivo-lucro";
@@ -548,6 +548,8 @@ export default function Index() {
       <div className="orbis-um-aviso">
         {/* 25/12: the marked first day (empty for whoever did not mark one) */}
         <div><ComecoCard userId={user.id} diaria={dailyGoal} vendidoHoje={dailyProfit} /></div>
+        {/* 27/12: the day of a new account: what to do and what to try (empty for the others) */}
+        <div><SeuDiaCard userId={user.id} diaria={dailyGoal} /></div>
         {/* Teste (dia 0 + 3 dias): a missão do dia vem antes de tudo e some fora do teste */}
         <div><MissaoDoDia /></div>
         <div>

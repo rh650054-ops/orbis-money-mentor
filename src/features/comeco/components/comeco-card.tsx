@@ -1,49 +1,50 @@
-/* First card of Início until the marked day: the deal is waiting there, with or without the notice. */
+/* First card of Início until the marked day: the deal is waiting there, with or without the notice.
+   Whoever has not marked yet gets the question here. */
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { AlarmClock } from "lucide-react";
 import { avisar } from "@/shared/lib/avisar";
 import { salvarHoraInicio } from "@/shared/onboarding/plano";
-import { useComeco, useGuardarAviso, useMarcarDia } from "../api/use-comeco";
-import { temSuporte } from "../lib/aviso";
-import { guardarTextos, inscreverNoAviso, textosDoAviso } from "../lib/aviso-do-app";
-import { diaDeVenda, diasAte, reais } from "../lib/dias";
+import { useComeco, useResponderQuando } from "../api/use-comeco";
+import { guardarTextos } from "../lib/aviso-do-app";
+import { diaDeVenda, diasAte, diasPraVender, reais } from "../lib/dias";
+import { useAvisos } from "../lib/use-avisos";
 import { Fantasma } from "./casca";
 import { DiaEHora } from "./dia-e-hora";
 
 export function ComecoCard({ userId, diaria, vendidoHoje }: { userId: string; diaria: number; vendidoHoje: number }) {
   const navigate = useNavigate();
   const { data: estado } = useComeco(userId);
-  const marcar = useMarcarDia(userId);
-  const guardar = useGuardarAviso(userId);
+  const marcar = useResponderQuando(userId);
+  const avisos = useAvisos(userId, estado, diaria);
   const [mudando, setMudando] = useState(false);
   const c = estado?.combinado;
   const comAviso = !!c?.tem_aviso;
 
   // the words on this phone follow the deal (new day, new hour, new goal)
-  useEffect(() => { if (c && comAviso && diaria > 0) void guardarTextos(textosDoAviso(c.dia, c.hora, diaria)); }, [c, comAviso, diaria]);
+  useEffect(() => { if (c && comAviso && diaria > 0) void guardarTextos(avisos.textos()); }, [c, comAviso, diaria]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!estado?.hoje || !c || c.dia < estado.hoje || vendidoHoje > 0) return null;
-  const ehHoje = c.dia === estado.hoje;
-  const d = diaDeVenda(estado.hoje, c.dia);
-  const dias = diasAte(estado.hoje, estado.fim ?? c.dia);
-  const podePedir = !ehHoje && !c.tem_aviso && !!estado.chave && temSuporte() && Notification.permission !== "denied";
+  if (!estado?.hoje || vendidoHoje > 0) return null;
+  const hoje = estado.hoje;
+  if (c ? c.dia < hoje : !estado.pode_marcar) return null;
+  const ehHoje = c?.dia === hoje;
+  const d = c ? diaDeVenda(hoje, c.dia) : null;
+  // a day already marked moves inside the free days it has; the first one goes up to the sign-up limit
+  const dias = c ? diasAte(hoje, estado.fim ?? c.dia) : diasPraVender(hoje, estado.cadastro ?? hoje);
+  if (!c && dias.length === 0) return null;
+  const podePedir = !!c && !ehHoje && avisos.pode;
   const pedir = async () => {
-    try {
-      const r = await inscreverNoAviso(estado.chave);
-      if (!r.endpoint) return;
-      await guardarTextos(textosDoAviso(c.dia, c.hora, diaria));
-      await guardar.mutateAsync(r.endpoint);
-    } catch (e) { avisar.usuario("Não consegui ligar o aviso. Tenta de novo.", e, "começo: ligar o aviso"); }
+    try { await avisos.pedir(); }
+    catch (e) { avisar.usuario("Não consegui ligar o aviso. Tenta de novo.", e, "começo: ligar o aviso"); }
   };
 
   if (mudando) {
     // full screen, out of the animated notice row that would trap a fixed element
-    return createPortal(<DiaEHora dias={dias} cadastro={estado.cadastro ?? estado.hoje} fimMarcado={estado.fim ?? undefined} diaria={diaria}
-      data={dias.some((x) => x.data === c.dia) ? c.dia : null} hora={c.hora} salvando={marcar.isPending}
-      onAgora={() => navigate("/defcon?primeiro=1")} onDepois={() => setMudando(false)} textoDepois="deixar como está"
-      onMarcar={(dia, hora) => marcar.mutate({ dia, hora }, {
+    return createPortal(<DiaEHora dias={dias} cadastro={estado.cadastro ?? estado.hoje} fimMarcado={c ? estado.fim ?? undefined : undefined} diaria={diaria}
+      data={c && dias.some((x) => x.data === c.dia) ? c.dia : null} hora={c?.hora ?? null} salvando={marcar.isPending}
+      onAgora={() => navigate("/defcon?primeiro=1")} onDepois={() => setMudando(false)} textoDepois={c ? "deixar como está" : "agora não"}
+      onMarcar={(dia, hora) => marcar.mutate({ tipo: "dia", dia, hora }, {
         onSuccess: () => { void salvarHoraInicio(userId, hora); setMudando(false); },
         onError: (e) => avisar.usuario("Não consegui mudar o dia. Tenta de novo.", e, "começo: mudar o dia"),
       })} />, document.body);
@@ -55,14 +56,15 @@ export function ComecoCard({ userId, diaria, vendidoHoje }: { userId: string; di
           <AlarmClock size={21} strokeWidth={2.4} />
         </span>
         <div>
-          <p className="font-display text-[16px] font-extrabold leading-tight">{ehHoje ? "Hoje é o dia que você marcou." : `Combinado: ${d.quando === "amanhã" ? "amanhã" : d.semana} às ${c.hora}h.`}</p>
-          <p className="text-[13.5px] mt-1" style={{ color: "#B9B3A6" }}>{ehHoje ? `Você começa às ${c.hora}h. ` : ""}Meta de {reais(diaria)}.</p>
+          <p className="font-display text-[16px] font-extrabold leading-tight">{!c || !d ? "Que dia você vai vender?" : ehHoje ? "Hoje é o dia que você marcou." : `Combinado: ${d.quando === "amanhã" ? "amanhã" : d.semana} às ${c.hora}h.`}</p>
+          <p className="text-[13.5px] mt-1" style={{ color: "#B9B3A6" }}>{c ? <>{ehHoje ? `Você começa às ${c.hora}h. ` : ""}Meta de {reais(diaria)}.</> : "Seus 3 dias grátis contam a partir dele."}</p>
         </div>
       </div>
-      {ehHoje ? <button type="button" onClick={() => navigate("/defcon?primeiro=1")} className="orbis-cta w-full mt-4" style={{ height: 50 }}>COMEÇAR AGORA</button>
+      {!c ? <button type="button" onClick={() => setMudando(true)} className="orbis-cta w-full mt-4" style={{ height: 50 }}>MARCAR MEU DIA</button>
+        : ehHoje ? <button type="button" onClick={() => navigate("/defcon?primeiro=1")} className="orbis-cta w-full mt-4" style={{ height: 50 }}>COMEÇAR AGORA</button>
         : podePedir ? <button type="button" onClick={() => void pedir()} className="orbis-cta w-full mt-4" style={{ height: 50 }}>ME CHAMA NA HORA</button>
         : <button type="button" onClick={() => navigate("/defcon?treino=1&primeiro=1")} className="orbis-cta w-full mt-4" style={{ height: 50 }}>CONHECER O FOCO</button>}
-      {dias.length > 0 && <Fantasma onClick={() => setMudando(true)}>mudar o dia</Fantasma>}
+      {c && dias.length > 0 && <Fantasma onClick={() => setMudando(true)}>mudar o dia</Fantasma>}
     </div>
   );
 }

@@ -16,7 +16,7 @@ interface Props {
   data: string | null;
   hora: number | null;
   onMarcar: (data: string, hora: number) => void;
-  onAgora: () => void;
+  onAgora?: () => void;
   /** changing an already marked day: the end of the test stays where it was */
   fimMarcado?: string;
   salvando?: boolean;
@@ -40,7 +40,7 @@ export function DiaEHora({ dias, cadastro, diaria, data: dataInicial, hora: hora
           onClick={() => { if (dia && hora != null) onMarcar(dia.data, hora); }}>
           {hora == null ? "ESCOLHE A HORA" : "MARCAR MEU DIA"}
         </button>
-        <Fantasma claro onClick={onAgora}>Vou vender agora</Fantasma>
+        {onAgora && <Fantasma claro onClick={onAgora}>Vou vender agora</Fantasma>}
         {onDepois && <Fantasma onClick={onDepois}>{textoDepois}</Fantasma>}
       </>
     }>

@@ -4,7 +4,7 @@
 do $$ begin perform cron.unschedule('comeco-avisos'); exception when others then null; end $$;
 -- the test days go back to counting from the sign-up; trial_end is NOT cut (promised to the person)
 update public.profiles p set trial_start = c.cadastro from public.comeco_combinados c where c.user_id = p.user_id;
-drop function if exists public.comeco_aviso_morto(uuid), public.comeco_avisos_pegar(timestamptz), public.comeco_guardar_aviso(text),
+drop function if exists public.comeco_chave_do_aviso(jsonb, text), public.comeco_aviso_morto(uuid), public.comeco_avisos_pegar(timestamptz), public.comeco_guardar_aviso(text),
   public.comeco_marcar(date, integer), public.comeco_estado(), public._comeco_pode_marcar(uuid), public.comeco_fim_do_teste(date, date);
-drop table if exists public.comeco_combinados, public.comeco_config;
+drop table if exists public.comeco_combinados, public.comeco_chave, public.comeco_config;
 

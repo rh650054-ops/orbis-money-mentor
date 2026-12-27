@@ -576,7 +576,7 @@ export function DefconRunning({
           <div className="text-6xl">⚠️</div>
           <div className="text-xl font-bold text-foreground">Encerrar o desafio?</div>
           <p className="text-sm text-muted-foreground font-mono">
-            Você perde a streak. Tem certeza?
+            É só o treino: nada se perde.
           </p>
         </div>
         <div className="w-full max-w-sm space-y-3">

@@ -9,6 +9,12 @@ const json = (o: unknown) => b64(new TextEncoder().encode(JSON.stringify(o)));
 /** The public half as the browsers expect it (uncompressed point), derived from the same key. */
 export const publicaDe = (k: ChaveVapid) => b64(new Uint8Array([4, ...deB64(k.x), ...deB64(k.y)]));
 
+export async function novaChave(): Promise<ChaveVapid> {
+  const par = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
+  const { kty, crv, x, y, d } = (await crypto.subtle.exportKey("jwk", par.privateKey)) as unknown as ChaveVapid;
+  return { kty, crv, x, y, d };
+}
+
 export async function cabecalhoVapid(k: ChaveVapid, endpoint: string, agoraMs = Date.now()): Promise<string> {
   const chave = await crypto.subtle.importKey("jwk", { ...k, ext: true }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const corpo = `${json({ typ: "JWT", alg: "ES256" })}.${json({ aud: new URL(endpoint).origin, exp: Math.floor(agoraMs / 1000) + 3600, sub: "https://app.vantapp.com.br" })}`;
