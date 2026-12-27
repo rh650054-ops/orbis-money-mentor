@@ -39,11 +39,11 @@ export function CorridaRanking({ corrida: c, porVenda, exemplo = false, botao = 
         <p className="min-h-[24px] mt-2 text-[15px] font-extrabold" style={{ color: desce ? "#E5737F" : "#3DD68C" }} aria-live={fim ? "polite" : "off"}>
           {andou > 0 ? (desce ? `▼ ${andou} ${andou > 1 ? "passaram" : "passou"} você` : `▲ passou ${andou} ${andou > 1 ? "pessoas" : "pessoa"}`) : fim ? "Você segurou o seu lugar" : ""}
         </p>
-        <div className="relative overflow-hidden mt-3 h-[300px]">
+        <div className="relative overflow-hidden mt-3 h-[max(270px,46dvh)] max-h-[420px]">
           {perto.map((j) => {
             const p = porIndice.get(j);
             const { d, lugar: l } = vizinho(j, o);
-            return p && Math.abs(d) <= 3 ? <CartaoCorrida key={j} lugar={l} nome={nomeCurto(p.nome) || "Vendedor"} foto={p.foto} total={p.total} d={d} altura={ALTURA} /> : null;
+            return p && Math.abs(d) <= 4 ? <CartaoCorrida key={j} lugar={l} nome={nomeCurto(p.nome) || "Vendedor"} foto={p.foto} total={p.total} d={d} altura={ALTURA} /> : null;
           })}
           <CartaoDaPessoa lugar={lugar} foto={c.foto} total={c.sem_hoje + (c.total - c.sem_hoje) * parte} desce={desce} />
         </div>

@@ -26,7 +26,7 @@ export const CartaoCorrida = memo(function CartaoCorrida({ lugar, nome, foto, to
       style={{ top: `calc(50% - 27px)`, transform: `translateY(${d * altura}px) scale(${1 - 0.1 * perto})`, opacity: 1 - 0.6 * perto, background: "#121212", border: "1px solid #242424", willChange: "transform" }}>
       <span className="orbis-num w-[46px] text-[14px] font-extrabold" style={{ color: "#8F897C" }}>{lugar}º</span>
       <Foto url={foto} nome={nome} tamanho={34} />
-      <span className="flex-1 min-w-0 truncate text-[15px] font-bold">{nome}</span>
+      <span className="flex-1 min-w-0 truncate text-left text-[15px] font-bold">{nome}</span>
       <span className="orbis-num text-[15px] font-bold">{reais(total)}</span>
     </div>
   );
@@ -39,7 +39,7 @@ export function CartaoDaPessoa({ lugar, foto, total, desce }: { lugar: number; f
       style={{ top: `calc(50% - 33px)`, border: `2px solid ${cor}`, background: desce ? "linear-gradient(90deg,#33141A,#170A0D)" : "linear-gradient(90deg,#3A2C06,#1A1406)", boxShadow: `0 0 36px ${desce ? "rgba(229,115,127,.3)" : "rgba(245,184,0,.35)"}` }}>
       <span className="orbis-num w-[56px] text-[18px] font-black" style={{ color: cor }}>{lugar}º</span>
       <Foto url={foto} nome="Você" tamanho={42} />
-      <span className="flex-1 text-[18px] font-black">Você</span>
+      <span className="flex-1 text-left text-[18px] font-black">Você</span>
       <span className="orbis-num text-[18px] font-black">{reais(total)}</span>
     </div>
   );

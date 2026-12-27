@@ -55,7 +55,7 @@ describe("corrida do ranking: a tela", () => {
     expect(screen.getByText("▲ passou 26 pessoas")).toBeInTheDocument();
     expect(screen.getByText("falta 1 venda")).toBeInTheDocument();
     expect(screen.getByText("e você passa Edu")).toBeInTheDocument();
-    expect(container.querySelectorAll("img").length).toBe(6);
+    expect(container.querySelectorAll("img").length).toBe(8);
     fireEvent.click(screen.getByRole("button", { name: "Ver meu relatório" }));
     expect(onFim).toHaveBeenCalledOnce();
   });

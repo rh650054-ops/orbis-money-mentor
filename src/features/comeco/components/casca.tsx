@@ -5,7 +5,8 @@ import { Rochas } from "@/shared/onboarding/rochas";
 export function Casca({ children, rodape }: { children: ReactNode; rodape?: ReactNode }) {
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black text-[#F4F1EA] font-body">
-      <Rochas />
+      {/* the drawing is wider than the phone: clipped, or the whole screen slides sideways */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden><Rochas /></div>
       <div className="orbis-card-in relative min-h-full flex flex-col px-8 text-center"
         style={{ paddingTop: "calc(env(safe-area-inset-top) + 56px)", paddingBottom: "calc(env(safe-area-inset-bottom) + 28px)" }}>
         <div className="flex-1">{children}</div>
