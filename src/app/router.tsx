@@ -125,6 +125,7 @@ export function AppRouter() {
           <Route path="/force-password-change" element={<ForcePasswordChange />} />
           <Route path="/payment" element={<Payment />} />
           <Route path="/benefits" element={<Benefits />} />
+          <Route path="/teste-comeco" element={<TesteComecoPage />} />
           <Route path="/install" element={<Install />} />
           {/* Onboarding 2.0 (contas novas): fora do Layout — sem nav, tela cheia */}
           <Route path="/onboarding-novo" element={<OnboardingNovo />} />
@@ -175,7 +176,6 @@ export function AppRouter() {
                     <Route path="/meu-extrato" element={<MeuExtrato />} />
                     {/* Admin moved to the CRM site (18/10/2026): old links land there. */}
                     <Route path="/admin/*" element={<IrParaCrm />} />
-                    <Route path="/teste-comeco" element={<TesteComecoPage />} />
                     <Route path="*" element={<NotFound />} />
                   </Routes>
                 </Suspense>
