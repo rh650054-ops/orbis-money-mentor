@@ -49,6 +49,7 @@ function IrParaCrm() {
 const MeuExtrato = lazyWithReload(() => import("@/pages/MeuExtrato"));
 const RaioXExtrato = lazyWithReload(() => import("@/pages/RaioXExtrato"));
 const Install = lazyWithReload(() => import("@/pages/Install"));
+const TesteComecoPage = lazyWithReload(() => import("@/features/comeco/routes/teste-comeco-page"));
 const OnboardingNovo = lazyWithReload(() => import("@/pages/onboarding/OnboardingNovo"));
 const ModoOffline = lazyWithReload(() => import("@/pages/ModoOffline"));
 const NotFound = lazyWithReload(() => import("@/pages/NotFound"));
@@ -174,6 +175,7 @@ export function AppRouter() {
                     <Route path="/meu-extrato" element={<MeuExtrato />} />
                     {/* Admin moved to the CRM site (18/10/2026): old links land there. */}
                     <Route path="/admin/*" element={<IrParaCrm />} />
+                    <Route path="/teste-comeco" element={<TesteComecoPage />} />
                     <Route path="*" element={<NotFound />} />
                   </Routes>
                 </Suspense>
