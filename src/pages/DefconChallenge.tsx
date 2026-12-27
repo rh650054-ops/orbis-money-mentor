@@ -57,7 +57,7 @@ export default function DefconChallenge() {
   const comecar = params.get("comecar") === "1";
   const comecouRef = useRef(false);
   useEffect(() => {
-    if (treino || !comecar || comecouRef.current || defcon.loading || !defcon.hasPlan) return;
+    if (treino || !comecar || comecouRef.current || defcon.loading || !defcon.hasPlan || !defcon.blocks.length) return;
     comecouRef.current = true;
     navigate("/defcon?primeiro=1", { replace: true });
     if (defcon.phase === "idle") void defcon.startChallenge();
@@ -459,7 +459,8 @@ export default function DefconChallenge() {
           🕛 Este DEFCON é de {overnightLabel} — tudo conta pra esse dia até você ENCERRAR.
         </div>
       )}
-      {screen}
+      {/* the ending of the practice run is full screen: nothing of the DEFCON stays behind it */}
+      {!(treino && novo && treinoConcluido) && screen}
       {primeiroDia && !treino && defcon.phase === "running" && defcon.totalSalesCount === 0 && <DicaPrimeiraVenda />}
       {treino && user && !treinoConcluido && !["finished", "abandoned"].includes(defcon.phase) && (
         <DefconTour
