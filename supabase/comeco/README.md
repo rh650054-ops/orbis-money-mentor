@@ -23,7 +23,7 @@ Whoever never sold gets one extra day, once per account (`comeco_dia_extra`).
 - `ranking_animado`: the race.
 
 ## Order to turn on
-1. `20261226100000`, `20261226101000`, `20261227160000`. Everything still off.
+1. `20261226100000`, `20261226101000`, `20261227160000`, `20261227193000`. Everything still off.
 2. Publish `comeco-avisos` (no JWT: it checks the cron header itself), then `20261226102000`. The first
    round makes the notice key; `comeco_config.vapid_publica` gets filled.
 3. Publish the site.

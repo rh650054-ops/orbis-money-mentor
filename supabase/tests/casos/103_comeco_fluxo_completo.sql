@@ -11,6 +11,15 @@ alter table public.profiles add column if not exists trial_start date, add colum
   add column if not exists subscription_id text;
 \ir ../../migrations/20261226100000_comeco_dia_marcado.sql
 \ir ../../migrations/20261227160000_comeco_fluxo_completo.sql
+\ir ../../migrations/20261227193000_comeco_chave_com_where.sql
+
+-- the API of the database refuses an UPDATE without WHERE; this test bank does not, so the text is checked
+select t.igual('começo: nenhum update sem where', count(*), 0)
+  from pg_proc p cross join lateral regexp_matches(p.prosrc, 'update\s+public\.[^;]+', 'gi') m
+ where p.pronamespace = 'public'::regnamespace and (p.proname ~ '^_?comeco' or p.proname = 'ranking_corrida') and m[1] !~* '\mwhere\M';
+select t.verdade('chave do aviso: a primeira fica guardada', public.comeco_chave_do_aviso('{"d":"um"}', 'publica-um') ->> 'd' = 'um');
+select t.verdade('chave do aviso: a segunda não troca', public.comeco_chave_do_aviso('{"d":"dois"}', 'publica-dois') ->> 'd' = 'um'
+  and (select vapid_publica from public.comeco_config) = 'publica-um');
 
 create temp table f (k text primary key, id uuid);
 create or replace function pg_temp.id(p text) returns uuid language sql as $$ select id from f where k = p $$;
