@@ -20,9 +20,8 @@ export function DiaExtra({ userId, onPlanos, onLiberado }: { userId: string; onP
       <p className="font-display text-[24px] font-extrabold leading-[1.25] mt-2">Mas você ainda não vendeu com a VANT.</p>
       <p className="text-[15px] mt-3" style={{ color: COR.sub }}>Não faz sentido pagar sem ter usado na rua. Amanhã é por nossa conta.</p>
       <div className="my-5"><Caixa ouro>
-        <p className="text-[14px] text-center" style={{ color: COR.sub }}>1 dia grátis, valendo ranking</p>
-        <p className="orbis-num text-[28px] font-black text-center" style={{ color: COR.ouro }}>Amanhã, {hora}h</p>
-        <Passador compacto nome="hora" valor={hora} mostrar={(h) => `${h}h`} min={5} max={22} onMudar={setEscolhida} />
+        <p className="text-[14px] text-center mb-2" style={{ color: COR.sub }}>1 dia grátis, valendo ranking</p>
+        <Passador nome="hora" valor={hora} mostrar={(h) => `Amanhã, ${h}h`} min={5} max={22} onMudar={setEscolhida} cor={COR.ouro} />
       </Caixa></div>
       <button type="button" className="orbis-cta w-full disabled:opacity-60" disabled={extra.isPending}
         onClick={() => extra.mutate(hora, { onSuccess: onLiberado, onError: (e) => avisar.usuario("Não consegui liberar seu dia. Tenta de novo.", e, "começo: dia extra") })}>QUERO MEU DIA GRÁTIS</button>
