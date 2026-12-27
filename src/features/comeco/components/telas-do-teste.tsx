@@ -77,7 +77,7 @@ export function FimTeste({ valor, toques, onDeNovo, onNegou }: { valor: number; 
     }>
       <Selo />
       <Titulo linha="Primeira venda feita:" ouro={reais(valor)} />
-      <p className="orbis-num mt-10 text-[72px] font-extrabold leading-none">{toques}</p>
+      <p className="orbis-num mt-10 text-[32px] font-extrabold leading-none">{toques}</p>
       <p className="mt-2 text-[15px]" style={{ color: "#B9B3A6" }}>toques seus, sem contar o cadastro</p>
       <p className={texto} style={{ color: "#B9B3A6" }}>Hoje são uns 30 no mesmo trecho. No app, é depois daqui que entram o ranking e o cadastro do produto.</p>
     </Casca>

@@ -8,6 +8,7 @@ import { textosDoAviso } from "./lib/aviso-do-app";
 import type { EstadoComeco } from "./types";
 
 const marcar = vi.fn();
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("./api/use-comeco", () => ({
   useMarcarDia: () => ({ mutate: marcar, isPending: false }),
   useGuardarAviso: () => ({ mutateAsync: vi.fn() }),
