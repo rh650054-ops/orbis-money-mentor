@@ -2,6 +2,8 @@
    o que fazer hoje, marca o que já foi feito e mostra os 4 dias. Some fora do teste. */
 import { useNavigate } from "react-router-dom";
 import { Check } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { useComeco } from "@/features/comeco";
 import { useJornada, abrirChatCom } from "./useJornada";
 import { jornadaDoDia, ABRIR_CHAT_MARCA, TEXTO_CHAT_MARCA, brl, dataDoFim, testeContinua } from "./jornada-lib";
 
@@ -13,7 +15,10 @@ export function MissaoDoDia() {
   const { emTeste, dia, feitos, vendidoNoTeste, fimDoTeste, hoje } = useJornada();
   const navigate = useNavigate();
   const j = jornadaDoDia(dia);
-  if (!emTeste || !j) return null;
+  // 27/12: new accounts have their own card ("Seu dia") in Início; the guided journey stays for the others
+  const { user } = useAuth();
+  const comeco = useComeco(emTeste ? user?.id : undefined);
+  if (!emTeste || !j || comeco.isLoading || comeco.data?.novo) return null;
 
   const ir = (destino: string) => (destino === ABRIR_CHAT_MARCA ? abrirChatCom(TEXTO_CHAT_MARCA) : navigate(destino));
   const proximo = j.passos.find((p) => !feitos.has(p.id));

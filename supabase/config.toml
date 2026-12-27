@@ -86,3 +86,7 @@ verify_jwt = false
 # MUST be false: the proof is the device credential (Bearer vq1_...), checked inside (SQL, hash only).
 [functions.vant-quick]
 verify_jwt = false
+
+# Aviso do dia marcado: chamado pelo agendador do banco, sem JWT; a porta é o cabeçalho x-orbis-cron.
+[functions.comeco-avisos]
+verify_jwt = false

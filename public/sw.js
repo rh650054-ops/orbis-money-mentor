@@ -237,6 +237,24 @@ self.addEventListener("message", (event) => {
   }
 });
 
+// Avisos dos dias grátis (25/12): chegam com o app FECHADO. O push vem vazio; os textos estão
+// guardados neste aparelho, cada um valendo a partir da hora dele. Só recebe quem aceitou o aviso.
+self.addEventListener("push", (event) => {
+  event.waitUntil((async () => {
+    let aviso = { titulo: "VANT", corpo: "Hoje é dia de vender.", url: "/" };
+    try {
+      const guardado = await caches.match("/__vant-comeco.json");
+      const lista = guardado ? (await guardado.json()).lista : null;
+      if (Array.isArray(lista) && lista.length) aviso = lista.filter((t) => t.desde <= Date.now()).pop() || lista[0];
+    } catch (e) { /* sem texto guardado: fica o padrão */ }
+    await closeTag("vant-comeco");
+    await self.registration.showNotification(aviso.titulo, {
+      body: aviso.corpo, icon: ICON, badge: ICON, tag: "vant-comeco", renotify: true,
+      data: { kind: "comeco", url: aviso.url },
+    });
+  })());
+});
+
 self.addEventListener("notificationclick", (event) => {
   const data = (event.notification && event.notification.data) || {};
   // No Android o botão vem em event.action; no iPhone (toque) vem em data.kind.
@@ -247,6 +265,16 @@ self.addEventListener("notificationclick", (event) => {
     const clientsList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const orbis = clientsList.find((c) => c.url.includes("/defcon")) || clientsList[0];
 
+    // Aviso dos dias grátis: abre direto na tela certa.
+    if (which === "comeco") {
+      const win = clientsList.find((c) => "focus" in c);
+      if (win) {
+        await win.focus();
+        try { if (win.navigate && (await win.navigate(data.url))) return; } catch (e) { /* cai no openWindow */ }
+      }
+      await self.clients.openWindow(data.url);
+      return;
+    }
     // Alerta do ranking: abre a aba do ranking.
     if (which === "ranking") {
       const win = clientsList.find((c) => "focus" in c);
