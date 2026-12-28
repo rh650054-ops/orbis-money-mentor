@@ -124,7 +124,8 @@ await Promise.all([
     anotar(/Restaurar/i.test(t2), "no plan: there is a way to restore a purchase");
     const tela = pg.getByRole("dialog", { name: "Planos da VANT" }), rotulos = await tela.getByRole("button").allInnerTexts();
     console.log(`     buttons: ${rotulos.map((x) => x.replace(/\s+/g, " ")).join(" / ")}`);
-    await tela.getByRole("button", { name: /assinar|continuar|come[çc]ar|quero/i }).last().dispatchEvent("click", undefined, { timeout: 5000 }); await pg.waitForTimeout(400);
+    await tela.getByRole("button", { name: /Pro anual/ }).first().dispatchEvent("click", undefined, { timeout: 5000 });
+    await tela.getByRole("button", { name: /^Assinar/ }).dispatchEvent("click", undefined, { timeout: 5000 }); await pg.waitForTimeout(400);
     anotar((await pg.evaluate(() => window.__loja)).includes("VantStorekit.comprar"), "no plan: the button opens Apple's purchase sheet");
     const c = await abrir("/planos"); anotar(/R\$ (29,90|49,90|419,90)/.test(c + await pg.evaluate(() => document.body.innerText)), "no plan: /planos shows Apple's plans");
   }),
