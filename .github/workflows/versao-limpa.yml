@@ -45,11 +45,19 @@ jobs:
           npm run build && mv dist dist-site
           git worktree add -q ../b59 d0b0dc85 && ln -s "$PWD/node_modules" ../b59/node_modules
           (cd ../b59 && npm run build) && mv ../b59/dist dist-site-59
+      - name: What changed in the site
+        run: node scripts/comparar-site.mjs dist-site-59 dist-site
+      - name: Open the iPhone bundle with three made-up accounts
+        run: |
+          npm i --no-save --no-audit --no-fund playwright-core@1 >/dev/null
+          node scripts/abrir-iphone.mjs dist-ios fotos
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: pacotes
           path: |
             dist-ios
             dist-site
             dist-site-59
+            fotos
           retention-days: 14

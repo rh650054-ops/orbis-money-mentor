@@ -1,0 +1,131 @@
+/* Opens the REAL iPhone bundle in a browser that says it is an iPhone, with a made-up server and a made-up
+ * App Store (no real account, no network): who gets in, what every address shows, and that nothing of the
+ * screens that left is written on any of them. usage: node scripts/abrir-iphone.mjs <dist> [folder for pictures] */
+import { createServer } from "node:http";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { extname, join } from "node:path";
+import { chromium } from "playwright-core";
+
+const [, , DIST = "dist", FOTOS] = process.argv;
+if (FOTOS) mkdirSync(FOTOS, { recursive: true });
+const TIPO = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".webmanifest": "application/json" };
+const casa = createServer((q, r) => {
+  const p = join(DIST, decodeURIComponent(new URL(q.url, "http://x").pathname)), f = existsSync(p) && extname(p) ? p : join(DIST, "index.html");
+  r.setHeader("content-type", TIPO[extname(f)] ?? "application/octet-stream"); r.end(readFileSync(f));
+});
+await new Promise((ok) => casa.listen(0, ok));
+const URL_APP = `http://localhost:${casa.address().port}`;
+
+const ROTAS = [...new Set([...readFileSync("src/app/router.ios.tsx", "utf8").matchAll(/<Route\s+path="(\/[^"*:]*)"/g)].map((m) => m[1]))];
+const FORA = ["/x1", "/cla", "/competitions", "/indica", "/cobrar", "/mp/retorno", "/assinar", "/payment", "/admin/x", "/caixa", "/bilhete", "/transactions"];
+const PROIBIDO = /hotmart|\bX1\b|\bclã|pr[êe]mio|total ganho|vant focus|carteira|cobrador|mercado pago conect|vision points|competiç|indique e ganhe/i;
+const LEGAL = ["/termos", "/privacidade"]; // the legal texts name Hotmart: whoever bought on the site pays there
+
+const dia = (n) => new Date(Date.now() + n * 864e5).toISOString();
+const PLANO = (id, nome, preco, unidade) => ({ id, nome, descricao: nome, preco, precoFormatado: `R$ ${preco.replace(".", ",")}`, moeda: "BRL", grupo: "vant", periodo: { unidade, valor: 1 } });
+const PRODUTOS = [PLANO("app.vant.vendas.essencial.mensal", "Essencial", "29.90", "mes"), PLANO("app.vant.vendas.pro.mensal", "Pro mensal", "49.90", "mes"), PLANO("app.vant.vendas.pro.anual", "Pro anual", "419.90", "ano")];
+const CONTAS = {
+  "assina pelo site": { perfil: { plan_status: "active" }, sub: { provider: "hotmart", status: "active", grace_until: dia(20), hotmart_subscription_id: "x" }, oferta: { plano: "bloqueado", motivo: "hotmart_ativa", apple: null, banco: "bloqueado" }, pro: true },
+  "assina pela Apple": { perfil: { plan_status: "active" }, sub: { provider: "apple", status: "active", grace_until: dia(5) }, oferta: { plano: "trocar", motivo: null, apple: { produto: "app.vant.vendas.pro.mensal", renova: true, ate: dia(5) }, banco: "bloqueado" }, pro: true },
+  "teste acabou, sem plano": { perfil: { plan_status: "expired", is_trial_active: false, trial_end: "2026-01-04" }, sub: null, oferta: { plano: "livre", motivo: null, apple: null, banco: "sem_plano" }, pro: false },
+};
+
+const navegador = await chromium.launch({ channel: "chrome" });
+const falhas = [], anotar = (ok, texto) => { console.log(`${ok ? "ok  " : "FAIL"} ${texto}`); if (!ok) falhas.push(texto); };
+
+async function entrar(nome) {
+  const c = CONTAS[nome], ctx = await navegador.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: "pt-BR", timezoneId: "America/Sao_Paulo", serviceWorkers: "block" });
+  const chamadas = [], erros = [];
+  const perfil = { user_id: "11111111-1111-4111-8111-111111111111", nickname: "Teste", email: "teste@exemplo.com", phone: "11900000000", city: "Cotia", state: "SP", is_demo: false, billing_exempt: false, is_trial_active: false, trial_end: null,
+    created_at: dia(-300), onboarding_completed: true, onboarding_step: 99, termos_aceitos_em: dia(-1), avatar_url: null, ranking_oculto: false, show_instagram: false, show_whatsapp: false, show_city: true, must_change_password: false, ...c.perfil };
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url"), fim = Math.floor(Date.now() / 1000) + 86400;
+  const usuario = { id: perfil.user_id, aud: "authenticated", role: "authenticated", email: perfil.email, email_confirmed_at: dia(-300), created_at: perfil.created_at, user_metadata: {}, app_metadata: {} };
+  const sessao = { access_token: `${b64({ alg: "HS256" })}.${b64({ sub: usuario.id, exp: fim, role: "authenticated", aud: "authenticated" })}.x`, refresh_token: "r", token_type: "bearer", expires_in: 86400, expires_at: fim, user: usuario };
+  await ctx.addInitScript(({ sessao, produtos, uid }) => {
+    localStorage.setItem("sb-exemplo-auth-token", JSON.stringify(sessao));
+    localStorage.setItem("vant_boas_vindas_v1", "1");
+    localStorage.setItem(`orbis_tour_celebrado_${uid}`, "1");
+    window.webkit = { messageHandlers: { bridge: { postMessage() {} } } };
+    const metodos = { VantStorekit: ["podePagar", "produtos", "comprar", "concluir", "pendentes", "direitos", "sincronizar", "gerenciar"] };
+    window.__loja = [];
+    window.Capacitor = {
+      PluginHeaders: Object.entries(metodos).map(([name, m]) => ({ name, methods: [...m.map((x) => ({ name: x, rtype: "promise" })), { name: "addListener", rtype: "callback" }, { name: "removeListener" }] })),
+      nativePromise: async (p, m) => { window.__loja.push(`${p}.${m}`); return { podePagar: { pode: true }, produtos: { produtos }, pendentes: { transacoes: [] }, direitos: { transacoes: [] } }[m] ?? {}; },
+      nativeCallback: () => "1",
+    };
+  }, { sessao, produtos: PRODUTOS, uid: usuario.id });
+  const cab = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", "access-control-expose-headers": "*", "content-range": "0-0/0" };
+  await ctx.route((u) => u.origin !== URL_APP, async (r) => {
+    const q = r.request(), u = new URL(q.url());
+    if (!u.host.startsWith("exemplo.")) return r.abort();
+    if (q.method() === "OPTIONS") return r.fulfill({ status: 204, headers: cab });
+    const nomeServ = u.pathname.replace("/rest/v1/", "").replace("/functions/v1/", "fn:"); chamadas.push(nomeServ);
+    let v = u.pathname.includes("/rpc/") ? null : [];
+    if (u.pathname.startsWith("/auth/")) v = usuario;
+    else if (nomeServ.startsWith("fn:")) v = {};
+    else if (nomeServ === "profiles") v = [perfil];
+    else if (nomeServ === "subscriptions") v = c.sub ? [c.sub] : [];
+    else if (nomeServ === "rpc/assinatura_apple_oferta") v = c.oferta;
+    else if (nomeServ === "rpc/orbis_pro_status") v = [{ pro: c.pro, origem: c.pro ? c.sub.provider : null, ate: dia(20), bancos: 0, verificado: false }];
+    else if (nomeServ === "rpc/vant_acesso") v = { plano: c.pro ? "pro" : "sem_plano", recursos_pro: c.pro, mentor_limite: 50, mentor_hoje: 0 };
+    else if (nomeServ === "rpc/is_orbis_admin") v = false;
+    if ((q.headers().accept ?? "").includes("pgrst.object") && Array.isArray(v)) {
+      if (!v.length) return r.fulfill({ status: 406, headers: cab, contentType: "application/json", body: JSON.stringify({ code: "PGRST116", details: "The result contains 0 rows", message: "no rows" }) });
+      v = v[0];
+    }
+    return r.fulfill({ status: 200, headers: cab, contentType: "application/json", body: JSON.stringify(v) });
+  });
+  const pg = await ctx.newPage();
+  pg.on("pageerror", (e) => erros.push(String(e).slice(0, 200)));
+  const abrir = async (rota) => {
+    erros.length = 0;
+    await pg.goto(URL_APP + rota, { waitUntil: "domcontentloaded" });
+    await pg.waitForFunction(() => (document.getElementById("root")?.innerText ?? "").trim().length > 20, null, { timeout: 8000 }).catch(() => undefined);
+    await pg.waitForTimeout(500);
+    return (await pg.evaluate(() => document.body.innerText)).trim();
+  };
+  const foto = async (n) => { if (FOTOS) await pg.screenshot({ path: join(FOTOS, `${n}.png`) }); };
+  return { ctx, pg, abrir, foto, chamadas, erros };
+}
+
+const PAREDE = /Já paguei, verificar acesso/;
+async function conta(nome, tarefa) { const s = await entrar(nome); console.log(`\n== ${nome}`); try { await tarefa(s); } catch (e) { anotar(false, `${nome}: ${e.message.split("\n")[0]}`); } await s.ctx.close(); }
+
+await Promise.all([
+  conta("assina pelo site", async ({ pg, abrir, foto, chamadas, erros }) => {
+    let t = await abrir("/"); await foto("inicio");
+    anotar(!PAREDE.test(t) && t.length > 60, `plan of the site: the home opens (${t.length} letters), no plans screen in front`);
+    for (const r of ROTAS) {
+      t = await abrir(r);
+      const achou = LEGAL.includes(r) ? null : PROIBIDO.exec(t);
+      anotar(!achou && !PAREDE.test(t) && !erros.length && t.length > 10, `${r} ${t.length} letters${achou ? ` SAYS "${achou[0]}"` : ""}${erros.length ? ` ERROR ${erros[0]}` : ""} | ${t.replace(/\s+/g, " ").slice(0, 90)}`);
+      if (["/my-account", "/ranking", "/verificar", "/rewards", "/planos"].includes(r)) await foto(`site${r.replaceAll("/", "-")}`);
+    }
+    t = await abrir("/my-account");
+    anotar(/assinou fora do app do iPhone/.test(t) && !/Gerenciar assinatura/.test(t), "plan of the site: 'Seu plano' says it was bought outside, with no link");
+    for (const r of FORA) { t = await abrir(r); anotar(/404|não encontrad|not found/i.test(t), `${r} does not exist: ${t.replace(/\s+/g, " ").slice(0, 60)}`); }
+    const ruins = [...new Set(chamadas)].filter((x) => /x1_|cla_|compet|cobrancas$|indica|renovacao|assinatura_caminho|mp-callback|hotmart/.test(x));
+    anotar(!ruins.length, `calls to the server: ${new Set(chamadas).size} kinds, none of a screen that left ${ruins.join(" ")}`);
+    void pg;
+  }),
+  conta("assina pela Apple", async ({ pg, abrir, foto }) => {
+    let t = await abrir("/");
+    anotar(!PAREDE.test(t) && t.length > 60, "plan of Apple: the home opens, no plans screen in front");
+    t = await abrir("/my-account"); await foto("apple-my-account");
+    await pg.getByText("Gerenciar assinatura").first().click({ timeout: 5000 });
+    anotar((await pg.evaluate(() => window.__loja)).includes("VantStorekit.gerenciar"), "plan of Apple: 'Gerenciar assinatura' opens Apple's management");
+  }),
+  conta("teste acabou, sem plano", async ({ pg, abrir, foto }) => {
+    const t = await abrir("/"); await pg.waitForTimeout(800); const t2 = await pg.evaluate(() => document.body.innerText); await foto("sem-plano");
+    anotar(PAREDE.test(t + t2), "no plan: Apple's plans screen is in front");
+    anotar(/R\$ (29,90|49,90|419,90)/.test(t2) && !PROIBIDO.test(t2), `no plan: the prices come from the App Store | ${t2.replace(/\s+/g, " ").slice(0, 260)}`);
+    anotar(/Restaurar/i.test(t2), "no plan: there is a way to restore a purchase");
+    const botao = pg.getByRole("button", { name: /assinar|continuar|come[çc]ar|quero/i }).last();
+    await botao.click({ timeout: 5000 }); await pg.waitForTimeout(400);
+    anotar((await pg.evaluate(() => window.__loja)).includes("VantStorekit.comprar"), "no plan: the button opens Apple's purchase sheet");
+    const c = await abrir("/planos"); anotar(/R\$ (29,90|49,90|419,90)/.test(c + await pg.evaluate(() => document.body.innerText)), "no plan: /planos shows Apple's plans");
+  }),
+]);
+await navegador.close(); casa.close();
+console.log(falhas.length ? `\n${falhas.length} FAILURE(S)` : "\nall good");
+process.exit(falhas.length ? 1 : 0);
