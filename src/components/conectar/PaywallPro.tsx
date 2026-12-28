@@ -7,12 +7,13 @@
    lista só do que o Pro destrava (8 itens, nome + uma linha). Um botão só,
    grudado no rodapé; o mensal vira link. Abre o checkout da Hotmart.
    ============================================================ */
-import { useState } from "react";
+import { useState, type ComponentType } from "react";
 import { getProCheckoutUrl, getCheckoutUrl, BANCO_EXTRA_CHECKOUT, aoClicarCheckout, type PlanoPro } from "@/shared/lib/checkout";
 import { useCheckoutUrl } from "@/hooks/useCheckoutUrl";
 import { SeloVerificado } from "@/components/ranking/AvatarRanking";
 import { SO_PRO, ECONOMIA_ANUAL, PRECO_BANCO, PRECO_MENSAL, ESSENCIAL_COM_BANCO, PRECO_ESSENCIAL, brl } from "./pro-lib";
-import { soComAssinatura } from "@/shared/components/assinatura-loja";
+import { PlanosNoIphone, soComAssinatura } from "@/shared/components/assinatura-loja";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 const GOLD = "#F5B800";
 const OK = "#3DD68C";
@@ -159,4 +160,4 @@ function PaywallProVenda({ comEssencial = false }: { comEssencial?: boolean }) {
   );
 }
 
-export const PaywallPro = soComAssinatura(PaywallProVenda);
+export const PaywallPro: ComponentType<{ comEssencial?: boolean }> = ALVO_IOS ? PlanosNoIphone : soComAssinatura(PaywallProVenda);

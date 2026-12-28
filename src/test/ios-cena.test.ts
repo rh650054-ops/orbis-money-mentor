@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -25,39 +25,22 @@ describe("iOS window root", () => {
   });
 });
 
-describe("VANT Focus base (29/11/2026)", () => {
-  it("MainViewController also registers VANT Focus, VANT Quick stays", () => {
+describe("the native project carries only the app and VANT Quick (App Store 2.5.19, 28/12/2026)", () => {
+  it("no VANT Focus: no plugin, no Screen Time extension, no Family Controls", () => {
     const vc = ler("ios/App/App/MainViewController.swift");
     expect(vc).toMatch(/registerPluginInstance\(VantQuickPlugin\(\)\)/);
-    expect(vc).toMatch(/registerPluginInstance\(VantFocusPlugin\(\)\)/);
-  });
-
-  it("app and the three extensions carry Family Controls and the shared App Group; VANT Quick unchanged", () => {
-    for (const f of ["App/App.entitlements", "VantFocusMonitor/VantFocusMonitor.entitlements", "VantFocusEscudo/VantFocusEscudo.entitlements", "VantFocusAcao/VantFocusAcao.entitlements"]) {
+    expect(vc).not.toMatch(/Focus/);
+    for (const f of ["App/App.entitlements", "VantQuick/VantQuick.entitlements"]) {
       const e = ler(`ios/App/${f}`);
-      expect(e, f).toMatch(/com\.apple\.developer\.family-controls<\/key>\s*<true\/>/);
+      expect(e, f).not.toMatch(/family-controls/);
       expect(e, f).toMatch(/group\.app\.vant\.vendas/);
     }
-    expect(ler("ios/App/VantQuick/VantQuick.entitlements")).not.toMatch(/family-controls/);
+    expect(readdirSync("ios/App").filter((n) => /focus/i.test(n))).toEqual([]);
   });
 
-  it("each extension declares its Screen Time extension point and principal class", () => {
-    const esperado: Record<string, [string, string]> = {
-      VantFocusMonitor: ["com.apple.deviceactivity.monitor-extension", "FocoMonitor"],
-      VantFocusEscudo: ["com.apple.ManagedSettingsUI.shield-configuration-service", "FocoEscudo"],
-      VantFocusAcao: ["com.apple.ManagedSettings.shield-action-service", "FocoAcao"],
-    };
-    for (const [alvo, [ponto, classe]] of Object.entries(esperado)) {
-      const p = ler(`ios/App/${alvo}/Info.plist`);
-      expect(p).toContain(`<string>${ponto}</string>`);
-      expect(p).toContain(`<string>$(PRODUCT_MODULE_NAME).${classe}</string>`);
-    }
-  });
-
-  it("the project builds the extensions with their final bundle ids and embeds them in the app", () => {
+  it("the project embeds one extension, VANT Quick", () => {
     const pbx = ler("ios/App/App.xcodeproj/project.pbxproj");
-    for (const b of ["app.vant.vendas.focusmonitor", "app.vant.vendas.focusescudo", "app.vant.vendas.focusacao"]) expect(pbx).toContain(`PRODUCT_BUNDLE_IDENTIFIER = ${b};`);
-    for (const x of ["VantFocusMonitor", "VantFocusEscudo", "VantFocusAcao"]) expect(pbx).toContain(`${x}.appex in Embed Foundation Extensions`);
-    expect(pbx).toContain("VantQuick.appex in Embed Foundation Extensions");
+    expect([...pbx.matchAll(/(\w+)\.appex in Embed Foundation Extensions \*\/ = /g)].map((m) => m[1])).toEqual(["VantQuick"]);
+    expect(pbx).not.toMatch(/Focus|FamilyControls|ManagedSettings|DeviceActivity/);
   });
 });

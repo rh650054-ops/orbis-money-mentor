@@ -6,6 +6,7 @@ import { Crown, Swords } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { ClaSelo, TEM_X1 } from "@/app/so-web";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 type Variant = "mensal" | "semanal" | "premium";
 
@@ -107,7 +108,7 @@ function Col({ entry, position, avatarSize, barHeight, champion, green, formatCu
         {/* Brilho que passa — só no pódio do campeão, pra dar vida sem poluir. */}
         {champion && <span className="absolute inset-0 pointer-events-none orbis-shimmer" />}
         <span className="relative" style={{ textShadow: `0 0 16px ${baseGlow}` }}>{position}</span>
-        {premio && (
+        {!ALVO_IOS && premio && (
           <span className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2.5 py-[3px] text-[10.5px] font-black tracking-[.06em]"
             style={green ? { background: "#38BDF8", color: "#03101a", boxShadow: "0 6px 18px -6px rgba(56,189,248,.9)" } : { background: "#F5B800", color: "#1a1305", boxShadow: "0 6px 18px -6px rgba(245,184,0,.9)" }}>{premio}</span>
         )}
@@ -150,7 +151,7 @@ export function RankingPodium({ top1, top2, top3, formatCurrency, onOpenProfile,
   if (!top1) return null;
   const green = variant === "semanal";
   const premium = variant === "premium";
-  const label = premium ? "PÓDIO DA COMPETIÇÃO" : green ? "PÓDIO DA SEMANA" : "PÓDIO DO MÊS";
+  const label = !ALVO_IOS && premium ? "PÓDIO DA COMPETIÇÃO" : green ? "PÓDIO DA SEMANA" : "PÓDIO DO MÊS";
   // Mensal (global) e competição usam o DOURADO oficial do app; a liga semanal é azul (30/10, era verde).
   const labelColor = green ? "#7DD3FC" : "#F5D77A";
   const bg = green

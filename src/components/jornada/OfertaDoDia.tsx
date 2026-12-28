@@ -1,7 +1,7 @@
 /* Oferta do dia no fim do Foco (Rick, 06/10/2026). Uma vez por dia, sempre depois
    de uma conquista: dia 1 o VANT Essencial, dia 2 a prévia do VANT Pro, dia 3 os planos.
    No dia 0 não aparece nada: o primeiro dia é só valor, sem preço. */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import { useNavigate } from "react-router-dom";
 import { Check, Lock } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -9,7 +9,8 @@ import { aoClicarCheckout, getCheckoutUrl } from "@/shared/lib/checkout";
 import { useCheckoutUrl } from "@/hooks/useCheckoutUrl";
 import { useJornada } from "./useJornada";
 import { jornadaDoDia, brl, seloTeste, dataDoFim, testeContinua } from "./jornada-lib";
-import { soComAssinatura } from "@/shared/components/assinatura-loja";
+import { SemVendaNoIphone, soComAssinatura } from "@/shared/components/assinatura-loja";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 const GOLD = "#F5B800";
 const MUTE = "#7b766e";
@@ -132,4 +133,4 @@ function OfertaDoDiaVenda({ agora = false }: { agora?: boolean } = {}) {
   );
 }
 
-export const OfertaDoDia = soComAssinatura<{ agora?: boolean }>(OfertaDoDiaVenda, "nada");
+export const OfertaDoDia: ComponentType<{ agora?: boolean }> = ALVO_IOS ? SemVendaNoIphone : soComAssinatura<{ agora?: boolean }>(OfertaDoDiaVenda, "nada");

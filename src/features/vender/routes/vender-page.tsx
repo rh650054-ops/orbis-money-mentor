@@ -32,6 +32,7 @@ import { VitrinePro } from "../components/vitrine/vitrine-pro";
 import { VitrineCortesia } from "../components/vitrine/vitrine-cortesia";
 import { assinaEssencial, diasRestantesDeTeste, lancadoUltimos3Dias } from "../lib/vitrine";
 import { AvisoRenovacaoPix } from "@/features/renovacao";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 export default function VenderPage() {
   const navigate = useNavigate();
@@ -120,7 +121,7 @@ export default function VenderPage() {
       {banco.precisaExtra && <BancoExtra usados={d.bancos.length} email={user.email} onFechar={banco.fecharExtra} />}
       <OndeRecebe bancos={d.bancos} ligando={banco.ligando} onLigar={() => void banco.ligar()}
         onAbrir={() => setGerenciar(true)} onAutorizar={(b) => void banco.ligar(b.item_id)} />
-      {d.cobraPix && (
+      {!ALVO_IOS && d.cobraPix && (
         <button type="button" onClick={() => navigate("/cobrar")}
           className="group flex items-center gap-3 rounded-2xl p-4 text-left transition-colors active:bg-white/[.04]"
           style={{ background: COR.card, border: `1px solid ${COR.borda}` }}>

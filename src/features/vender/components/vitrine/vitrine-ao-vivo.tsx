@@ -5,15 +5,16 @@
 import { useEffect, useState } from "react";
 import { COR } from "@/shared/components/vant-ui";
 import { reaisInteiros, semMovimento, useContador } from "./use-vitrine-motion";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 const EXEMPLO = { lancou: 912, caiu: 784, calote: 74 };
 const FEED: { t: "p" | "m" | "d" | "z"; titulo: string; quem: string; valor: number }[] = [
   { t: "p", titulo: "Pix recebido", quem: "Ana · 14:32", valor: 12 },
   { t: "m", titulo: "Maquininha", quem: "Cartão · cai amanhã", valor: 18 },
   { t: "p", titulo: "Pix recebido", quem: "Lucas · 14:51", valor: 8 },
-  { t: "d", titulo: "Não caiu", quem: "João · na lista de cobrança", valor: 15 },
+  { t: "d", titulo: "Não caiu", quem: ALVO_IOS ? "João · 15:02" : "João · na lista de cobrança", valor: 15 },
   { t: "p", titulo: "Pix recebido", quem: "Bia · 15:10", valor: 10 },
-  { t: "z", titulo: "Cobrador da VANT", quem: "Pix gerado pro Carlos", valor: 9 },
+  ALVO_IOS ? { t: "p", titulo: "Pix recebido", quem: "Carlos · 15:22", valor: 9 } : { t: "z", titulo: "Cobrador da VANT", quem: "Pix gerado pro Carlos", valor: 9 },
 ];
 const ICONE = { p: ["✓", COR.ok], m: ["▭", "#4FB3FF"], d: ["!", COR.coral], z: ["↗", "#FFC800"] } as const;
 

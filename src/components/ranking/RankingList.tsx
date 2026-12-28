@@ -9,6 +9,7 @@ import { avisar } from "@/shared/lib/avisar";
 import { ChevronRight, ChevronUp, Swords } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ClaSelo, TEM_X1 } from "@/app/so-web";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 interface Props {
   ranking: LeaderboardEntry[];
@@ -80,13 +81,13 @@ function Row({ entry, position, isMe, subtitle, suspect, formatCurrency, onOpenP
             <ClaSelo userId={entry.user_id} />
             {pres.online && <span className="ml-1.5 shrink-0 text-[9px] font-black text-green-400">no DEFCON</span>}
             {isMe && <span className="ml-1.5 shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded" style={{ background: tier.color, color: "#1a1305" }}>VOCÊ</span>}
-            {lider && <span className="ml-1.5 shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded" style={{ background: "#F5B800", color: "#1a1305" }}>LEVA O PRÊMIO</span>}
+            {!ALVO_IOS && lider && <span className="ml-1.5 shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded" style={{ background: "#F5B800", color: "#1a1305" }}>LEVA O PRÊMIO</span>}
           </NomeComSelo>
           <p className="text-[10px] truncate" style={{ color: tier.color }}>{sub}</p>
         </div>
         {/* 04/11 (Rick didn't understand the red "!" and tapping it opened the CRM): admin-only chip that says
             WHY ("pico 2,1x" = a day 2.1× above his own average; "conta nova" = new account selling a lot). Not clickable. */}
-        {suspect && (
+        {!ALVO_IOS && suspect && (
           <span
             className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded bg-red-500/15 text-red-400 border border-red-500/40 whitespace-nowrap"
             aria-label={`Atenção (só admin vê): ${suspect}`}
@@ -126,6 +127,7 @@ export function RankingList({ ranking, me, formatCurrency, onOpenProfile, liderI
   // o usuário comum recebe mapa vazio (nenhuma bolinha aparece pra ele).
   const [suspects, setSuspects] = useState<Record<string, string>>({});
   useEffect(() => {
+    if (ALVO_IOS) return; // admin tool: site only
     let alive = true;
     (async () => {
       const { data } = await (supabase as any).rpc("ranking_suspeitos");

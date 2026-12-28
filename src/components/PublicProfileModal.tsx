@@ -13,6 +13,7 @@ import { useToast } from "@/shared/hooks/use-toast";
 import { abrirLinkExterno } from "@/shared/lib/link-externo";
 import { linkWhatsappLead, useEquipeComercialQuery, useWhatsappLeadMutation } from "@/features/equipe-comercial";
 import { ClaSeloDe, TEM_X1 } from "@/app/so-web";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 const EXCLUSIVE_EMOJIS = ["🦁", "🐺", "🦅", "🔥", "⚡", "💎", "🚀", "👑", "🎯", "💪", "🏆", "⭐", "🐉", "🦈", "🐯", "🦊"];
 const isEmojiAvatar = (a: string | null) => !!a && EXCLUSIVE_EMOJIS.includes(a);
@@ -101,8 +102,9 @@ export default function PublicProfileModal({ open, onOpenChange, userId }: Props
     return () => { active = false; };
   }, [open, userId]);
 
-  // Ganhos (total + histórico) — só pro dono do perfil ou admin (RLS exige isso).
+  // Ganhos (total + histórico) — só pro dono do perfil ou admin (RLS exige isso). Fora do app do iPhone.
   useEffect(() => {
+    if (ALVO_IOS) return;
     if (!open || !userId || !canSeeWinnings) {
       setWinTotal(null);
       setX1Hist([]);
@@ -292,7 +294,7 @@ export default function PublicProfileModal({ open, onOpenChange, userId }: Props
               )}
 
               {/* Ganhos em competições / X1 (dono e admins) */}
-              {canSeeWinnings && winTotal !== null && (
+              {!ALVO_IOS && canSeeWinnings && winTotal !== null && (
                 <div className="px-5 mt-4">
                   <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
                     <div className="flex items-center justify-between">
@@ -410,7 +412,7 @@ export default function PublicProfileModal({ open, onOpenChange, userId }: Props
               )}
 
               {/* 04/11 (Rick): only admin/comercial — the server hands the number only to them */}
-              {equipe && !canSeeWinnings && (
+              {!ALVO_IOS && equipe && !canSeeWinnings && (
                 <div className="px-5 pb-2">
                   <Button onClick={chamarNoZap} disabled={pedirZap.isPending}
                     className="w-full h-11 font-bold text-white" style={{ background: "#1FAF56" }}>

@@ -321,11 +321,11 @@ export default function Ranking() {
         Maiores vendedores do mês · ofensiva 🔥 incluída
       </p>
 
-      <RankingAbas aba={activeTab} hoje={getBrazilDate()}
+      {TEM_PREMIO && <RankingAbas aba={activeTab} hoje={getBrazilDate()}
         posicao={currentUserStats?.posicao_faturamento ?? null}
         meuValor={Number(currentUserStats?.faturamento_total_mes ?? 0)}
         lider={(() => { const lista = faturamentoRanking; if (lista.length === 0) return undefined; const l = liderDoPremio(lista); return l ? { nome: l.entry.nome_usuario || "Vendedor", pos: l.pos, eu: l.entry.user_id === user?.id } : null; })()}
-        faltaPro1={(() => { const top = faturamentoRanking[0]; return top && currentUserStats ? Number(top.faturamento_total_mes) - Number(currentUserStats.faturamento_total_mes) : null; })()} />
+        faltaPro1={(() => { const top = faturamentoRanking[0]; return top && currentUserStats ? Number(top.faturamento_total_mes) - Number(currentUserStats.faturamento_total_mes) : null; })()} />}
 
       <DesafiarX1 />
 
@@ -490,7 +490,7 @@ function FaturamentoLeague({ ranking, currentUserStats, hasParticipated, formatC
     <div className="space-y-4">
       <RankingPodium top1={top1} top2={top2} top3={top3} formatCurrency={formatCurrency} onOpenProfile={onOpenProfile} variant={variant}
         premioPara={TEM_PREMIO ? liderDoPremio(ranking)?.entry.user_id ?? null : null}
-        premio={(() => { const h = getBrazilDate(); if (!TEM_PREMIO || h < PREMIO_INICIO || h > PREMIO_FIM) return null; return `+R$ ${variant === "semanal" ? PREMIO_SEMANA : PREMIO_MES}`; })()} />
+        premio={(() => { if (!TEM_PREMIO) return null; const h = getBrazilDate(); if (h < PREMIO_INICIO || h > PREMIO_FIM) return null; return `+R$ ${variant === "semanal" ? PREMIO_SEMANA : PREMIO_MES}`; })()} />
 
       {/* A cacada - quem esta logo na frente */}
       {hasParticipated && (
@@ -498,7 +498,7 @@ function FaturamentoLeague({ ranking, currentUserStats, hasParticipated, formatC
       )}
 
       <RankingList ranking={ranking} me={currentUserStats} formatCurrency={formatCurrency} onOpenProfile={onOpenProfile}
-        liderId={(() => { const h = getBrazilDate(); return !TEM_PREMIO || h < PREMIO_INICIO || h > PREMIO_FIM ? null : liderDoPremio(ranking)?.entry.user_id ?? null; })()} />
+        liderId={(() => { if (!TEM_PREMIO) return null; const h = getBrazilDate(); return h < PREMIO_INICIO || h > PREMIO_FIM ? null : liderDoPremio(ranking)?.entry.user_id ?? null; })()} />
       {hasParticipated && currentUserStats && (
         <PonteFinancas faturamento={Number(currentUserStats.faturamento_total_mes) || 0} formatCurrency={formatCurrency} />
       )}

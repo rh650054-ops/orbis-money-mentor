@@ -9,12 +9,11 @@ describe("so-web (web-only modules)", () => {
     expect(Object.keys(ios).sort()).toEqual(Object.keys(web).sort());
   });
 
-  it("the iPhone has the same X1 as the web, plus the clan in this test build, and no Competitions or Indica", () => {
-    const rotas = (m: typeof web | typeof ios) => m.rotasSoWeb().map((r) => (r.props as { path: string }).path);
-    expect([ios.TEM_X1, ios.TEM_COMPETICOES, ios.TEM_INDICA, ios.TEM_CLA, ios.TEM_PREMIO]).toEqual([true, false, false, true, false]);
-    expect(rotas(ios).filter((p) => !p.startsWith("/cla"))).toEqual(rotas(web).filter((p) => p.startsWith("/x1")));
-    expect([ios.X1ConviteGlobal, ios.DefconX1Live, ios.VizinhosCard, ios.useX1DefconAlert]).toEqual([web.X1ConviteGlobal, web.DefconX1Live, web.VizinhosCard, web.useX1DefconAlert]);
-    expect(ios.IndicaAtalho()).toBeNull();
+  it("the iPhone has no X1, clan, Competitions, Indica or prize: no address, nothing drawn", () => {
+    expect([ios.TEM_X1, ios.TEM_COMPETICOES, ios.TEM_INDICA, ios.TEM_CLA, ios.TEM_PREMIO, ios.TEM_BILHETE, ios.TEM_CAIXA]).toEqual(Array(7).fill(false));
+    expect(ios.rotasSoWeb()).toBeNull();
+    expect([ios.IndicaAtalho(), ios.X1ConviteGlobal(), ios.ClaLinkPendente(), ios.WeeklyChallengeTicket()]).toEqual([null, null, null, null]);
+    expect(ios.isWeeklyTicketPending()).toBe(false);
   });
 
   it("the web keeps the X1, the Competitions page and Indica routes", () => {

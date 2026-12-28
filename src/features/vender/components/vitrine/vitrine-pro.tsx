@@ -15,6 +15,7 @@ import { VitrineAntesDepois, VitrineRecursos } from "./vitrine-recursos";
 import { VitrineContas } from "./vitrine-contas";
 import { VitrineRanking } from "./vitrine-ranking";
 import { VitrinePlanos } from "./vitrine-planos";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 import "./vitrine.css";
 
 function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
@@ -57,7 +58,8 @@ export function VitrinePro({ lancado, assinaEssencial, diasDeTeste }: {
             {assinaEssencial ? <>Você já organiza.<br /><span className="vv-sheen">Agora deixe o banco conferir.</span></> : <>Pare de anotar.<br /><span className="vv-sheen">O banco trabalha pra você.</span></>}
           </h1>
           <p className="relative text-[13px] leading-snug mt-2.5 mx-auto max-w-[300px]" style={{ color: COR.suave }}>
-            {assinaEssencial ? "No Essencial você anota tudo. No Pro, a VANT confere o que caiu, mostra o calote e deixa a cobrança pronta."
+            {ALVO_IOS ? (assinaEssencial ? "No Essencial você anota tudo. No Pro, a VANT confere o que caiu e mostra o calote do dia." : "A VANT confere o que caiu e mostra o calote do dia. Você só vende.")
+              : assinaEssencial ? "No Essencial você anota tudo. No Pro, a VANT confere o que caiu, mostra o calote e deixa a cobrança pronta."
               : "A VANT confere o que caiu, mostra o calote do dia e deixa a cobrança pronta. Você só vende."}
           </p>
         </div>

@@ -14,6 +14,7 @@ import { useEffect, useRef } from "react";
 import { avisar } from "@/shared/lib/avisar";
 import { pulsoFala } from "@/shared/lib/pulso";
 import { TEM_X1 } from "@/app/so-web";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 export default function RankingAlertas() {
   const { user } = useAuth();
@@ -36,7 +37,7 @@ export default function RankingAlertas() {
   }, [grupos]);
 
   // O Caixa da Vant (painel dos sócios) não é tela de vendedor: sem banner de ranking lá.
-  if (!user || grupos.length === 0 || location.pathname.startsWith("/caixa")) return null;
+  if (!user || grupos.length === 0 || (!ALVO_IOS && location.pathname.startsWith("/caixa"))) return null;
 
   return (
     <div className="fixed left-0 right-0 z-[70] px-3 pointer-events-none" style={{ top: "calc(env(safe-area-inset-top) + 8px)" }}>

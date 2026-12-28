@@ -3,7 +3,7 @@
 name: Quick (toque de verdade)
 on:
   push:
-    branches: [fix/quick-teclado-so-no-botao]
+    branches: [fix/quick-teclado-so-no-botao, ios/versao-limpa]
     paths: ["ios/**", ".github/workflows/quick-toque.yml"]
 permissions:
   contents: read

@@ -23,6 +23,7 @@ import { useAcessoProdutosQuery } from "@/features/produtos";
 import { DefconLunchPause } from "@/components/defcon/DefconLunchPause";
 import { DefconBlockReport } from "@/components/defcon/DefconBlockReport";
 import { DefconSinalSheet } from "@/components/defcon/DefconSinalSheet";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 export default function DefconChallenge() {
   const navigate = useNavigate();
@@ -255,7 +256,7 @@ export default function DefconChallenge() {
           onExit={handleExit}
           onboardingMode={treino}
           primeiroDia={primeiroDia && !treino}
-          extra={treino ? undefined : <FocoLinhaInicio conta={user.id} />}
+          extra={ALVO_IOS || treino ? undefined : <FocoLinhaInicio conta={user.id} />}
         />
       );
 
@@ -289,7 +290,7 @@ export default function DefconChallenge() {
           quickSaleValue={defcon.quickSaleValue}
           x1Live={treino ? undefined : x1Live}
           ticket={metaDoDia?.ticket ?? null}
-          foco={treino ? undefined : <FocoAoVivo sessao={jornadaFoco(user.id, defcon.sessionDate, getBrazilDate())} />}
+          foco={ALVO_IOS || treino ? undefined : <FocoAoVivo sessao={jornadaFoco(user.id, defcon.sessionDate, getBrazilDate())} />}
         />
       );
 

@@ -156,6 +156,13 @@ export function OuvinteAssinaturaLoja() {
   );
 }
 
+/** iPhone app: what stands where the site shows its price screens (Apple's plans). */
+export function PlanosNoIphone(_: object) {
+  return <div className="px-4 py-6 max-w-md mx-auto text-[#F4F1EA]"><TelaAssinarPelaApple /></div>;
+}
+/** iPhone app: where the site shows a sales pop-up, nothing. */
+export const SemVendaNoIphone = (_: object): null => null;
+
 /** Tela/caixa de venda: no app da loja vira a tela "Assinar pelo site" (ou some). */
 export function soComAssinatura<P extends object>(Componente: ComponentType<P>, semAssinatura: "aviso" | "nada" = "aviso") {
   function ComAssinatura(props: P) {

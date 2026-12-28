@@ -26,6 +26,7 @@
    ============================================================ */
 import { supabase } from "@/integrations/supabase/client";
 import { avisar } from "@/shared/lib/avisar";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 
 type Tipo = "abriu" | "tela" | "fala" | "fechou";
 
@@ -168,20 +169,20 @@ export function pulsoFala(qual: string) {
 export function nomeDaTela(caminho: string): string {
   const p = (caminho || "/").split("?")[0]!.replace(/\/+$/, "") || "/";
   if (p === "/") return "dashboard";
-  if (p.startsWith("/admin")) return "admin";
+  if (!ALVO_IOS && p.startsWith("/admin")) return "admin";
   if (p.startsWith("/defcon")) return "defcon";
   if (p.startsWith("/daily-goals")) return "foco";
   if (p.startsWith("/insights")) return "relatorio";
   if (p.startsWith("/finances")) return "financeiro";
   if (p.startsWith("/verificar")) return "vender";
-  if (p.startsWith("/cobrar")) return "cobrador";
+  if (!ALVO_IOS && p.startsWith("/cobrar")) return "cobrador";
   if (p.startsWith("/ranking")) return "ranking";
-  if (p.startsWith("/x1")) return "x1";
+  if (!ALVO_IOS && p.startsWith("/x1")) return "x1";
   if (p.startsWith("/profile")) return "perfil";
   if (p.startsWith("/chat")) return "chat";
   if (p.startsWith("/caca") || p.startsWith("/spot")) return "caca-sinal";
   if (p.startsWith("/estudio")) return "estudio";
-  if (p.startsWith("/transactions")) return "lancamentos";
+  if (!ALVO_IOS && p.startsWith("/transactions")) return "lancamentos";
   if (p.startsWith("/auth") || p.startsWith("/onboarding")) return "entrada";
   return p.slice(1).split("/")[0] || "outra";
 }

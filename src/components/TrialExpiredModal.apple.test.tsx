@@ -20,10 +20,11 @@ vi.mock("@/shared/components/assinatura-loja", () => ({
 vi.mock("react-router-dom", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@/shared/lib/cobranca-loja", async (orig) => ({ ...(await orig<object>()), assinaPelaApple: () => true, assinaPeloSite: () => false }));
 
-import TrialExpiredModal from "./TrialExpiredModal";
+import DoSite from "./TrialExpiredModal";
+import DoIphone from "./TrialExpiredModal.ios";
 import { EVENTO_APPLE_LIBEROU } from "@/shared/lib/cobranca-loja";
 
-describe("end-of-trial screen on the iPhone", () => {
+describe.each([["iPhone app", DoIphone], ["shared screen", DoSite]])("end-of-trial screen: %s", (_nome, TrialExpiredModal) => {
   const original = window.location;
   afterEach(() => Object.defineProperty(window, "location", { configurable: true, value: original }));
 

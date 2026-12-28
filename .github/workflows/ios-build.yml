@@ -24,15 +24,8 @@
 # (the runner keeps nothing), until the account hit Apple's limit and build 15 was refused.
 # Entitlements (VANT Quick App Group) are stamped into the unsigned archive and kept by the export.
 # "enviar = false" checks the whole signing without uploading a build to TestFlight.
-#   Billing:   "link" by default since 24/11/2026 (Rick's decision, all store versions):
-#              no access -> yellow "VER PLANOS E ASSINAR" / "RENOVAR ASSINATURA" opening the
-#              site / Hotmart checkout. Known risk: in Brazil Apple allows link-outs only with
-#              the StoreKit External Purchase entitlement and IAP shown alongside (guideline
-#              3.1.1) -> rejection risk on the next submission.
-#              Kill switch without code: variable VITE_COBRANCA_LOJA_IOS = fora, then rebuild.
-#              Native Apple subscriptions (27/11/2026, Etapa 3): VITE_COBRANCA_LOJA_IOS = apple.
-#              NOT the default: it is switched on by Rick, by this variable, when the server side
-#              (PR #373) is in production and the products exist in App Store Connect.
+#   Billing:   Apple's subscriptions only (28/12/2026, App Store 2.5.19). The site's checkout is not
+#              compiled into the iPhone app (src/**/*.ios.ts), so there is no other mode to choose.
 name: iOS build
 
 on:
@@ -81,14 +74,12 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
-          VITE_COBRANCA_LOJA: ${{ vars.VITE_COBRANCA_LOJA_IOS || 'link' }}
+          VITE_COBRANCA_LOJA: apple
         run: |
           test -n "$VITE_SUPABASE_URL" || { echo "Missing repo variable VITE_SUPABASE_URL"; exit 1; }
-          case "$VITE_COBRANCA_LOJA" in fora|link|apple) ;; *) echo "VITE_COBRANCA_LOJA_IOS must be fora, link or apple"; exit 1;; esac
           echo "::notice::iPhone billing mode: $VITE_COBRANCA_LOJA"
-          # iPhone package (App Store 2.5.19, 09/12/2026): compiles without the web-only modules (X1,
-          # Competições, VANT Indica), removes the team sites from public/ (CRM, parceiro…) and fails
-          # the run if any of them or any legacy X1 money code is still in dist/.
+          # iPhone package (App Store 2.5.19): compiles without the modules of the screens the app does not
+          # have, removes the team sites from public/ (CRM, parceiro…) and fails the run if any is in dist/.
           npm run build:ios
 
       - name: Copy web bundle into the iOS project
@@ -182,9 +173,7 @@ jobs:
 
             # The two App Store profiles are read from Apple with the API key (that part is allowed).
             mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-            # VANT Focus (29/11/2026): three Screen Time extensions, each with its own App Store profile.
-            # Their App IDs need Apple's Family Controls (Distribution) approval before the profiles exist.
-            for NOME in "VANT App Store" "VANT Quick App Store" "VANT Focus Monitor App Store" "VANT Focus Escudo App Store" "VANT Focus Acao App Store"; do
+            for NOME in "VANT App Store" "VANT Quick App Store"; do
               curl -s -G -H "Authorization: Bearer $JWT" --data-urlencode "filter[name]=$NOME" \
                 --data-urlencode "filter[profileState]=ACTIVE" "https://api.appstoreconnect.apple.com/v1/profiles" > "$RUNNER_TEMP/perfil.json"
               ARQ="$RUNNER_TEMP/perfil.mobileprovision"
@@ -197,10 +186,6 @@ jobs:
               cp "$ARQ" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$UUID.mobileprovision"
               security cms -D -i "$ARQ" | grep -q 'group.app.vant.vendas' \
                 || { echo "::error::Profile \"$NOME\" was made before App Groups was enabled. Edit it in the portal (Save) to regenerate."; exit 1; }
-              if [ "$NOME" != "VANT Quick App Store" ]; then
-                security cms -D -i "$ARQ" | grep -q 'com.apple.developer.family-controls' \
-                  || { echo "::error::Profile \"$NOME\" has no Family Controls. Apple must approve Family Controls (Distribution) for its App ID, then enable it on the App ID and Save the profile."; exit 1; }
-              fi
               echo "::notice::Profile \"$NOME\" installed ($UUID), with the App Group."
             done
             rm -f "$RUNNER_TEMP/perfil.json" "$RUNNER_TEMP/perfil.mobileprovision"
@@ -213,13 +198,16 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             MARKETING_VERSION="$VERSION_NAME" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             archive | tail -40
-          for EXT in VantQuick VantFocusMonitor VantFocusEscudo VantFocusAcao; do
-            test -d "$RUNNER_TEMP/VANT.xcarchive/Products/Applications/App.app/PlugIns/$EXT.appex" \
-              || { echo "::error::The $EXT extension is not embedded in the archive."; exit 1; }
-          done
-          # The shield shows the VANT Focus mark from its own bundle; without it iOS falls back to the lock.
-          ls "$RUNNER_TEMP/VANT.xcarchive/Products/Applications/App.app/PlugIns/VantFocusEscudo.appex/" | grep -q "foco-marca" \
-            || { echo "::error::The VANT Focus mark is missing from the shield extension."; exit 1; }
+          test -d "$RUNNER_TEMP/VANT.xcarchive/Products/Applications/App.app/PlugIns/VantQuick.appex" \
+            || { echo "::error::The VantQuick extension is not embedded in the archive."; exit 1; }
+          # App Store 2.5.19: the finished app, every file, native binaries included. Fails the run before
+          # anything is sent, and keeps the report with the run.
+          node scripts/pacote-ios.mjs app "$RUNNER_TEMP/VANT.xcarchive/Products/Applications/App.app" 2>&1 | tee "$RUNNER_TEMP/pacote.txt"
+          for BIN in App PlugIns/VantQuick.appex/VantQuick; do
+            echo "--- system libraries of $BIN ---"
+            otool -L "$RUNNER_TEMP/VANT.xcarchive/Products/Applications/App.app/$BIN" | awk 'NR>1{print $1}' | sort -u
+          done | tee -a "$RUNNER_TEMP/pacote.txt"
+          grep -qE "FamilyControls|ManagedSettings|DeviceActivity" "$RUNNER_TEMP/pacote.txt" && { echo "::error::Screen Time is still linked."; exit 1; } || true
           # The export re-signs each binary with the entitlements it finds in the binary's own
           # signature, and an unsigned binary has none: the App Group of VANT Quick would be lost.
           # So stamp them with a local ad-hoc signature ("-", no certificate, nothing at Apple),
@@ -227,9 +215,6 @@ jobs:
           APPDIR="$RUNNER_TEMP/VANT.xcarchive/Products/Applications/App.app"
           find "$APPDIR/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - {} \; 2>/dev/null || true
           codesign --force --sign - --entitlements ios/App/VantQuick/VantQuick.entitlements "$APPDIR/PlugIns/VantQuick.appex"
-          for EXT in VantFocusMonitor VantFocusEscudo VantFocusAcao; do
-            codesign --force --sign - --entitlements "ios/App/$EXT/$EXT.entitlements" "$APPDIR/PlugIns/$EXT.appex"
-          done
           codesign --force --sign - --entitlements ios/App/App/App.entitlements "$APPDIR"
           [ "$ENVIAR" = "false" ] && DESTINO=export || DESTINO=upload
 
@@ -256,9 +241,6 @@ jobs:
             <key>provisioningProfiles</key><dict>
               <key>app.vant.vendas</key><string>VANT App Store</string>
               <key>app.vant.vendas.quick</key><string>VANT Quick App Store</string>
-              <key>app.vant.vendas.focusmonitor</key><string>VANT Focus Monitor App Store</string>
-              <key>app.vant.vendas.focusescudo</key><string>VANT Focus Escudo App Store</string>
-              <key>app.vant.vendas.focusacao</key><string>VANT Focus Acao App Store</string>
             </dict>
           </dict></plist>
           PLIST
@@ -293,10 +275,8 @@ jobs:
               codesign -d --entitlements :- "$ALVO" 2>/dev/null > "$RUNNER_TEMP/ent-$NOME.plist"
               grep -q 'group.app.vant.vendas' "$RUNNER_TEMP/ent-$NOME.plist" \
                 || { echo "::error::$NOME is missing the App Group group.app.vant.vendas."; cat "$RUNNER_TEMP/ent-$NOME.plist"; exit 1; }
-              if [ "$NOME" != "VantQuick.appex" ]; then
-                grep -q 'com.apple.developer.family-controls' "$RUNNER_TEMP/ent-$NOME.plist" \
-                  || { echo "::error::$NOME is missing Family Controls (VANT Focus)."; exit 1; }
-              fi
+              grep -q 'family-controls' "$RUNNER_TEMP/ent-$NOME.plist" \
+                && { echo "::error::$NOME still asks for Family Controls."; exit 1; } || true
               echo "::notice::$NOME signed (${QUEM#Authority=}) with App Group group.app.vant.vendas."
               # entitlements are public metadata (no secrets): print them for the record
               echo "--- entitlements of $NOME ---"; plutil -p "$RUNNER_TEMP/ent-$NOME.plist"
@@ -306,6 +286,14 @@ jobs:
           else
             echo "::notice::Build $VERSION_NAME ($BUILD_NUMBER) sent to App Store Connect. It shows up in TestFlight after Apple processes it (~15-30 min)."
           fi
+
+      - name: Keep the report of the package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pacote-iphone
+          path: ${{ runner.temp }}/pacote.txt
+          if-no-files-found: ignore
 
       - name: Clean up signing
         if: always()

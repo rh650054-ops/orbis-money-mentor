@@ -1,0 +1,55 @@
+# The clean iPhone version (App Store 2.5.19, 28/12/2026), on its own branch: the same checks a pull request
+# gets, the real iPhone bundle and the proof that the site's output did not change from build 59.
+# No secret here and nothing is published.
+name: versao-limpa
+on:
+  push:
+    branches: [ios/versao-limpa]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: versao-limpa
+  cancel-in-progress: true
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+        if: always()
+      - run: npm run test:run
+        if: always()
+  pacotes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VITE_SUPABASE_URL: https://exemplo.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: exemplo
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: iPhone bundle
+        env: { VITE_COBRANCA_LOJA: apple }
+        run: npm run build:ios && mv dist dist-ios
+      - name: The site, from this branch and from build 59
+        run: |
+          npm run build && mv dist dist-site
+          git worktree add -q ../b59 d0b0dc85 && ln -s "$PWD/node_modules" ../b59/node_modules
+          (cd ../b59 && npm run build) && mv ../b59/dist dist-site-59
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacotes
+          path: |
+            dist-ios
+            dist-site
+            dist-site-59
+          retention-days: 14
