@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { arquivoDoIphone, nomesDoIphone } from "../../scripts/irmaos-iphone";
 
 const SRC = resolve(__dirname, "..");
-const todos = (readdirSync(SRC, { recursive: true }) as string[]).map((p) => p.replaceAll("\\", "/"));
+const todos = (readdirSync(SRC, { recursive: true }) as string[]).map((p) => p.replace(/\\/g, "/"));
 const irmaos = todos.filter((p) => /\.ios\.tsx?$/.test(p));
 
 describe("iPhone files", () => {

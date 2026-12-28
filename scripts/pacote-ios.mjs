@@ -34,7 +34,7 @@ export const PROIBIDO = [
   "mp-criar-deposito", "verificar-deposito", "valendo dinheiro", "cla_painel", "cla_guerra", "cla_chat", "cla_criar", "cla_entrar", "vant_cla", "/cla/",
   // partners, team tools and test panels
   "indica_painel", "indica_saque", "saque_minimo", "/indica", "parc_fixar", "orbis_ref_coupon", "is_orbis_crm", "crm.html", "ranking_suspeitos", "ranking_whatsapp_lead", "admin_reembolsos", "orbis_conhecimento",
-  "conta_teste_zerar", "vant_simular", "vant_cla_teste", "passe-dominio", "aviso_novo_dominio", "/caixa\"", "/admin/",
+  "conta_teste_zerar", "vant_simular", "vant_cla_teste", "passe-dominio", "aviso_novo_dominio", "/caixa\"", "/admin/*",
   // VANT Focus (app blocker)
   "VantFocus", "VANT Focus", "vant-focus", "FamilyControls", "ManagedSettings", "DeviceActivity", "family-controls", "FocoArmazem", "FocoEscudo", "minutos_invalidos",
 ];

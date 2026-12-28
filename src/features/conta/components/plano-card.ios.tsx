@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import type { Plano } from "../lib/plano";
 import { Botao, COR, Secao } from "@/shared/components/vant-ui";
 import { useAuth } from "@/hooks/useAuth";
-import { gerenciarNaApple, useOfertaAppleQuery } from "@/features/assinatura-apple";
+import { gerenciarNaApple, useOfertaAppleQuery } from "@/features/assinatura-apple/index.ios";
 
 const STATUS: Record<Plano["status"], { txt: string; cor: string }> = {
   ativo: { txt: "Ativo", cor: COR.ok },

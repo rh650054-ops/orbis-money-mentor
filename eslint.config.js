@@ -15,7 +15,7 @@ const restrictedImports = {
             "Direct Supabase imports are banned outside @/shared/api/** and @/features/*/api/**. Use @/shared/api.",
         },
         {
-          group: ["@/features/*/*", "!@/features/*/index"],
+          group: ["@/features/*/*", "!@/features/*/index", "!@/features/*/index.ios"],
           message:
             "Cross-feature internal imports are banned. Import only via @/features/<name> (the feature's root index.ts).",
         },

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { oferta, gerenciar } = vi.hoisted(() => ({ oferta: { apple: null as object | null }, gerenciar: vi.fn() }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
-vi.mock("@/features/assinatura-apple", () => ({ gerenciarNaApple: gerenciar, useOfertaAppleQuery: () => ({ data: oferta, isSuccess: true }) }));
+vi.mock("@/features/assinatura-apple/index.ios", () => ({ gerenciarNaApple: gerenciar, useOfertaAppleQuery: () => ({ data: oferta, isSuccess: true }) }));
 import { PlanoCard } from "./plano-card.ios";
 
 const pro = { selo: "PRO", nome: "VANT PRO", status: "ativo", detalhe: null, assinante: true } as never;

@@ -93,7 +93,7 @@ describe("a tela do chat", () => {
 
 describe("onde ele aparece", () => {
   it("o botão da VANT IA não fica em cima do Enviar", () => {
-    expect(readFileSync("src/app/layout.tsx", "utf8")).toContain('location.pathname !== "/cla/chat" && <FloatingChatButton />');
+    expect(readFileSync("src/app/layout.tsx", "utf8")).toMatch(/location\.pathname !== "\/cla\/chat"\)? && <FloatingChatButton \/>/);
   });
   it("o balão mostra quantas são novas; sem o chat no servidor, não existe balão", async () => {
     const { unmount } = abrir(<BotaoChat />);
