@@ -123,11 +123,12 @@ await Promise.all([
     anotar(PAREDE.test(t + t2), "no plan: Apple's plans screen is in front");
     anotar(/R\$ (29,90|49,90|419,90)/.test(t2) && !PROIBIDO.test(t2), `no plan: the prices come from the App Store | ${t2.replace(/\s+/g, " ").slice(0, 260)}`);
     anotar(/Restaurar/i.test(t2), "no plan: there is a way to restore a purchase");
-    const tela = pg.getByRole("dialog", { name: "Planos da VANT" }), rotulos = await tela.locator("button").allInnerTexts();
+    // CSS, not role: another window under this one hides it from the accessibility tree. Real taps: they fail if something is on top
+    const tela = pg.locator('[role="dialog"][aria-label="Planos da VANT"]'), rotulos = await tela.locator("button").allInnerTexts();
     console.log(`     buttons: ${rotulos.map((x) => x.replace(/\s+/g, " ")).join(" / ")}`);
     console.log(`     windows open: ${(await pg.locator('[role="dialog"]').evaluateAll((x) => x.map((e) => e.getAttribute("aria-label") ?? e.innerText.slice(0, 40)))).join(" + ")}`);
-    await tela.getByRole("button", { name: /Pro anual/ }).first().dispatchEvent("click", undefined, { timeout: 5000 });
-    await tela.getByRole("button", { name: /^Assinar/ }).dispatchEvent("click", undefined, { timeout: 5000 }); await pg.waitForTimeout(400);
+    await tela.locator("button", { hasText: "Pro anual" }).first().click({ timeout: 5000 });
+    await tela.locator("button", { hasText: /^\s*Assinar/ }).last().click({ timeout: 5000 }); await pg.waitForTimeout(400);
     anotar((await pg.evaluate(() => window.__loja)).includes("VantStorekit.comprar"), "no plan: the button opens Apple's purchase sheet");
     const c = await abrir("/planos"); anotar(/R\$ (29,90|49,90|419,90)/.test(c + await pg.evaluate(() => document.body.innerText)), "no plan: /planos shows Apple's plans");
   }),
