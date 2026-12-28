@@ -197,7 +197,7 @@ export default function Settings() {
       </div>
 
       {/* Admin — só aparece pra administradores */}
-      {isAdmin && (
+      {TEM_BILHETE && isAdmin && (
         <div className="space-y-3">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1">Admin</p>
 
