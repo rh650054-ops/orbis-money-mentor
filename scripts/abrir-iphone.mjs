@@ -37,7 +37,7 @@ async function entrar(nome) {
   const c = CONTAS[nome], ctx = await navegador.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: "pt-BR", timezoneId: "America/Sao_Paulo", serviceWorkers: "block" });
   const chamadas = [], erros = [];
   const perfil = { user_id: "11111111-1111-4111-8111-111111111111", nickname: "Teste", email: "teste@exemplo.com", phone: "11900000000", city: "Cotia", state: "SP", is_demo: false, billing_exempt: false, is_trial_active: false, trial_end: null,
-    created_at: dia(-300), onboarding_completed: true, onboarding_step: 99, termos_aceitos_em: dia(-1), avatar_url: null, ranking_oculto: false, show_instagram: false, show_whatsapp: false, show_city: true, must_change_password: false, ...c.perfil };
+    created_at: dia(-300), onboarding_completed: true, onboarding_step: 99, termos_aceitos_em: dia(-1), termos_aceitos_versao: "2099-01-01", email_confirmado_em: dia(-300), avatar_url: null, ranking_oculto: false, show_instagram: false, show_whatsapp: false, show_city: true, must_change_password: false, ...c.perfil };
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url"), fim = Math.floor(Date.now() / 1000) + 86400;
   const usuario = { id: perfil.user_id, aud: "authenticated", role: "authenticated", email: perfil.email, email_confirmed_at: dia(-300), created_at: perfil.created_at, user_metadata: {}, app_metadata: {} };
   const sessao = { access_token: `${b64({ alg: "HS256" })}.${b64({ sub: usuario.id, exp: fim, role: "authenticated", aud: "authenticated" })}.x`, refresh_token: "r", token_type: "bearer", expires_in: 86400, expires_at: fim, user: usuario };
@@ -64,6 +64,7 @@ async function entrar(nome) {
     if (u.pathname.startsWith("/auth/")) v = usuario;
     else if (nomeServ.startsWith("fn:")) v = {};
     else if (nomeServ === "profiles") v = [perfil];
+    else if (nomeServ === "consentimento_ia") v = [{ permitido: true, versao: "2026-11-28" }];
     else if (nomeServ === "subscriptions") v = c.sub ? [c.sub] : [];
     else if (nomeServ === "rpc/assinatura_apple_oferta") v = c.oferta;
     else if (nomeServ === "rpc/orbis_pro_status") v = [{ pro: c.pro, origem: c.pro ? c.sub.provider : null, ate: dia(20), bancos: 0, verificado: false }];
@@ -122,8 +123,9 @@ await Promise.all([
     anotar(PAREDE.test(t + t2), "no plan: Apple's plans screen is in front");
     anotar(/R\$ (29,90|49,90|419,90)/.test(t2) && !PROIBIDO.test(t2), `no plan: the prices come from the App Store | ${t2.replace(/\s+/g, " ").slice(0, 260)}`);
     anotar(/Restaurar/i.test(t2), "no plan: there is a way to restore a purchase");
-    const tela = pg.getByRole("dialog", { name: "Planos da VANT" }), rotulos = await tela.getByRole("button").allInnerTexts();
+    const tela = pg.getByRole("dialog", { name: "Planos da VANT" }), rotulos = await tela.locator("button").allInnerTexts();
     console.log(`     buttons: ${rotulos.map((x) => x.replace(/\s+/g, " ")).join(" / ")}`);
+    console.log(`     windows open: ${(await pg.locator('[role="dialog"]').evaluateAll((x) => x.map((e) => e.getAttribute("aria-label") ?? e.innerText.slice(0, 40)))).join(" + ")}`);
     await tela.getByRole("button", { name: /Pro anual/ }).first().dispatchEvent("click", undefined, { timeout: 5000 });
     await tela.getByRole("button", { name: /^Assinar/ }).dispatchEvent("click", undefined, { timeout: 5000 }); await pg.waitForTimeout(400);
     anotar((await pg.evaluate(() => window.__loja)).includes("VantStorekit.comprar"), "no plan: the button opens Apple's purchase sheet");
