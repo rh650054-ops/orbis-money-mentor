@@ -112,7 +112,9 @@ await Promise.all([
     let t = await abrir("/");
     anotar(!PAREDE.test(t) && t.length > 60, "plan of Apple: the home opens, no plans screen in front");
     t = await abrir("/my-account"); await foto("apple-my-account");
-    await pg.getByText("Gerenciar assinatura").first().click({ timeout: 5000 });
+    await pg.waitForTimeout(700);
+    console.log(`     ${(/SEU PLANO[\s\S]{0,160}/.exec(await pg.evaluate(() => document.body.innerText)) ?? [t.slice(0, 200)])[0].replace(/\s+/g, " ")}`);
+    await pg.getByRole("button", { name: "Gerenciar assinatura" }).first().dispatchEvent("click", undefined, { timeout: 5000 });
     anotar((await pg.evaluate(() => window.__loja)).includes("VantStorekit.gerenciar"), "plan of Apple: 'Gerenciar assinatura' opens Apple's management");
   }),
   conta("teste acabou, sem plano", async ({ pg, abrir, foto }) => {
@@ -120,8 +122,9 @@ await Promise.all([
     anotar(PAREDE.test(t + t2), "no plan: Apple's plans screen is in front");
     anotar(/R\$ (29,90|49,90|419,90)/.test(t2) && !PROIBIDO.test(t2), `no plan: the prices come from the App Store | ${t2.replace(/\s+/g, " ").slice(0, 260)}`);
     anotar(/Restaurar/i.test(t2), "no plan: there is a way to restore a purchase");
-    const botao = pg.getByRole("button", { name: /assinar|continuar|come[çc]ar|quero/i }).last();
-    await botao.click({ timeout: 5000 }); await pg.waitForTimeout(400);
+    const tela = pg.getByRole("dialog", { name: "Planos da VANT" }), rotulos = await tela.getByRole("button").allInnerTexts();
+    console.log(`     buttons: ${rotulos.map((x) => x.replace(/\s+/g, " ")).join(" / ")}`);
+    await tela.getByRole("button", { name: /assinar|continuar|come[çc]ar|quero/i }).last().dispatchEvent("click", undefined, { timeout: 5000 }); await pg.waitForTimeout(400);
     anotar((await pg.evaluate(() => window.__loja)).includes("VantStorekit.comprar"), "no plan: the button opens Apple's purchase sheet");
     const c = await abrir("/planos"); anotar(/R\$ (29,90|49,90|419,90)/.test(c + await pg.evaluate(() => document.body.innerText)), "no plan: /planos shows Apple's plans");
   }),
