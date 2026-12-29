@@ -30,6 +30,7 @@ const CONTAS = {
   "assina pela Apple": { perfil: { plan_status: "active" }, sub: { provider: "apple", status: "active", grace_until: dia(5) }, oferta: { plano: "trocar", motivo: null, apple: { produto: "app.vant.vendas.pro.mensal", renova: true, ate: dia(5) }, banco: "bloqueado" }, pro: true },
   "conta nova": { novo: true, marca: true, perfil: { plan_status: "trial", is_trial_active: true, trial_start: hojeBR(0), trial_end: hojeBR(3), created_at: dia(0), onboarding_completed: false, onboarding_step: 0 }, sub: null, oferta: { plano: "livre", motivo: null, apple: null, banco: "sem_plano" }, pro: false },
   "conta nova, chave do servidor desligada": { novo: true, marca: false, perfil: { plan_status: "trial", is_trial_active: true, trial_start: hojeBR(0), trial_end: hojeBR(3), created_at: dia(0), onboarding_completed: false, onboarding_step: 0 }, sub: null, oferta: { plano: "livre", motivo: null, apple: null, banco: "sem_plano" }, pro: false },
+  ...Object.fromEntries([true, false].map((marca) => [`conta nova que parou no meio, chave ${marca ? "ligada" : "desligada"}`, { novo: true, marca, produto: { id: "p1", sale_price: 15 }, perfil: { plan_status: "trial", is_trial_active: true, trial_start: hojeBR(0), trial_end: hojeBR(3), created_at: dia(0), onboarding_completed: false, onboarding_step: 2 }, sub: null, oferta: { plano: "livre", motivo: null, apple: null, banco: "sem_plano" }, pro: false }])),
   "teste novo acabou, nunca vendeu": { resumo: { vendido: 0, dias_vendidos: 0, pode_dia_extra: true }, perfil: { plan_status: "expired", trial_end: hojeBR(-1), created_at: dia(-0.5) }, sub: null, oferta: { plano: "livre", motivo: null, apple: null, banco: "sem_plano" }, pro: false },
   "teste novo acabou, vendeu": { resumo: { vendido: 480, dias_vendidos: 2, vendas: 40, pode_dia_extra: false }, perfil: { plan_status: "expired", trial_end: hojeBR(-1), created_at: dia(-0.5) }, sub: null, oferta: { plano: "livre", motivo: null, apple: null, banco: "sem_plano" }, pro: false },
   "teste acabou, sem plano": { perfil: { plan_status: "expired", is_trial_active: false, trial_end: "2026-01-04" }, sub: null, oferta: { plano: "livre", motivo: null, apple: null, banco: "sem_plano" }, pro: false },
@@ -72,6 +73,7 @@ async function entrar(nome) {
     else if (nomeServ.startsWith("fn:")) v = {};
     else if (nomeServ === "profiles") v = [perfil];
     else if (nomeServ === "consentimento_ia") v = [{ permitido: true, versao: "2026-11-28" }];
+    else if (nomeServ === "products" && c.produto) v = [c.produto];
     else if (nomeServ === "subscriptions") v = c.sub ? [c.sub] : [];
     else if (nomeServ === "rpc/assinatura_apple_oferta") v = c.oferta;
     else if (nomeServ === "rpc/orbis_pro_status") v = [{ pro: c.pro, origem: c.pro ? c.sub.provider : null, ate: dia(20), bancos: 0, verificado: false }];
@@ -146,6 +148,14 @@ for (const rodar of [
     anotar(marca ? /Combinado: amanhã às 9h/.test(t) : t.length > 60, `new account: Início${marca ? " shows the deal" : " opens"}${erros.length ? ` ERROR ${erros[0]}` : ""} | ${t.replace(/\s+/g, " ").slice(0, 200)}`);
     anotar(!PROIBIDO.test(t) && !/ME CHAMA|Missão do dia/i.test(t), "new account: nothing of the browser notices or of the previous journey");
     for (const r of ["/ranking", "/planos", "/daily-goals"]) { t = await abrir(r); anotar(!PROIBIDO.test(t) && !erros.length && t.length > 10, `new account ${r} ${erros[0] ?? ""}`); }
+  })),
+  ...["ligada", "desligada"].map((chave) => () => conta(`conta nova que parou no meio, chave ${chave}`, async ({ pg, abrir, foto }) => {
+    await abrir("/"); await pg.waitForTimeout(1200); const t = await pg.evaluate(() => document.body.innerText); await foto(`parou-${chave}`);
+    anotar(pg.url().endsWith("/onboarding-novo") && /Quanto quer fazer por mês/i.test(t), "stopped in the middle: opening the app goes back to the plan, the step where it stopped");
+    anotar(/de R\$\s?15/.test(t), "stopped in the middle: the price already saved comes filled");
+    await pg.getByRole("button", { name: "Pular" }).click({ timeout: 5000 }); await pg.waitForTimeout(500);
+    await abrir("/"); await pg.waitForTimeout(1200);
+    anotar(!pg.url().includes("onboarding"), "stopped in the middle: after 'Pular' it never goes back to the start");
   })),
   () => conta("teste novo acabou, nunca vendeu", async ({ pg, abrir, foto, chamadas }) => {
     await abrir("/"); await pg.waitForTimeout(800); const t = await pg.evaluate(() => document.body.innerText); await foto("dia-extra");

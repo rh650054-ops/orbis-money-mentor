@@ -6,13 +6,15 @@ import { useAuth } from "@/hooks/useAuth";
 import type { EstadoComeco } from "../types";
 import { comecoKeys, lerEstadoDoComeco } from "./use-comeco";
 
-export { comecoKeys, lerEstadoDoComeco, useDiaExtra, useResponderQuando, useResumoDoComeco, type RespostaQuando } from "./use-comeco";
+// everything else as on the site; useComeco below stands for the original
+export * from "./use-comeco";
 
 /** The new start went live (27/12/2026, 19h25 in Brasília). */
 const INICIO = Date.parse("2026-12-27T22:25:00Z");
 
+export const contaNova = (criadaEm: string | undefined): boolean => !!criadaEm && Date.parse(criadaEm) >= INICIO;
 export const contaDoComeco = (criadaEm: string | undefined, estado: EstadoComeco): EstadoComeco =>
-  ({ ...estado, novo: !!estado.combinado || (!!criadaEm && Date.parse(criadaEm) >= INICIO) });
+  ({ ...estado, novo: !!estado.combinado || contaNova(criadaEm) });
 
 export function useComeco(userId: string | undefined) {
   const { user } = useAuth();

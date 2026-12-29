@@ -34,7 +34,9 @@ create or replace function public.objetivo_lucro_meta_dia(p_user uuid, p_dia dat
 begin;
 select t.vendedor('Meta missão') as a \gset
 -- no sales yet: pace = base goal 1000 → ceiling 1300; every day is a work day
-update public.profiles set monthly_goal = 6000, base_daily_goal = 1000, meta_adaptativa = false,
+-- 29/12: R$ 240 for each day left, so the setup also holds in the last days of the month
+select 240 * (extract(day from date_trunc('month', t.dia(0)::timestamp) + interval '1 month - 1 day') - extract(day from t.dia(0)) + 1)::int as mensal \gset
+update public.profiles set monthly_goal = :mensal, base_daily_goal = 1000, meta_adaptativa = false,
   working_days = '{monday,tuesday,wednesday,thursday,friday,saturday,sunday}' where user_id = :'a';
 
 insert into pg_temp.missao_faturar values (null);
@@ -53,7 +55,7 @@ update pg_temp.missao_faturar set v = 99999;
 select t.igual('A3 never above the 04/11 ceiling (1.3 × pace)', (public.vant_meta_calcular(:'a', t.dia(0))).meta, 1300);
 
 update pg_temp.missao_faturar set v = 15;
-update public.profiles set monthly_goal = 12000 where user_id = :'a';
+update public.profiles set monthly_goal = 2 * :mensal where user_id = :'a';
 select t.verdade('A4 editing the monthly goal with a mission active now changes the DEFCON goal',
   (public.vant_meta_calcular(:'a', t.dia(0))).meta > :'sem_missao'::numeric);
 select t.verdade('A5 the mission is still attached to the day', (select missao is not null from public.metas_dia where user_id = :'a' and dia = t.dia(0)));
