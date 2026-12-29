@@ -100,8 +100,13 @@ export default function Layout({ children }: LayoutProps) {
         localStorage.setItem(doneKey, 'true');
         setOnboardingCompleto(true);
       } else {
-        // Missão antiga desligada: o app abre normal. Contas novas passam pelo
-        // /onboarding-novo (Auth manda pra lá) e o resto do app não fica preso.
+        // 29/12 (Rick): closed in the middle of the new start → back to the step where it stopped
+        // (loaded only here, so the first download stays small; without network the app opens as always)
+        const voltar = data?.must_change_password !== true
+          && await import("@/features/comeco").then((c) => c.deveVoltarAoComeco(user.id, window.location.pathname, data)).catch(() => false);
+        if (cancelled) return;
+        if (voltar) { navigate("/onboarding-novo", { replace: true }); return; }
+        // Everybody else: the app opens as always, nobody gets stuck.
         setMissionStep(data?.onboarding_step ?? 0);
         setMissionNickname(data?.nickname ?? null);
         setOnboardingCompleto(true);

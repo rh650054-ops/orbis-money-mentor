@@ -11,6 +11,8 @@ Whoever never sold gets one extra day, once per account (`comeco_dia_extra`).
 
 ## The way
 1. `ComecoNovo`: product and price -> plan (month, days, hour) -> now / tomorrow / another day -> notice -> home screen.
+   Closed in the middle: opening Início goes back to the step where it stopped (`lib/retomar.ts`, 29/12), until it is
+   finished, skipped with "Pular" or the first sale. Until that sale the DEFCON asks for the plan's daily value (`20261229100000`).
 2. Practice run with three balloons. "Agora" goes on into the real DEFCON; the others see the closing with example numbers.
 3. Closing (`FimDoDefcon`): costs -> ranking race -> report with "Sobrou no seu bolso" -> `DepoisDoDia`.
 4. `telaDepoisDoDia`: day 1 = list of day 2; end of the 2nd day with sales = best hour and the main offer;

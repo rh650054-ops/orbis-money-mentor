@@ -2,6 +2,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ComecoNovo } from "./components/comeco-novo";
+import { montarPlano } from "./lib/plano-do-comeco";
 import type { EstadoComeco } from "./types";
 
 const responder = vi.fn((_r: unknown, o?: { onSuccess?: () => void }) => o?.onSuccess?.());
@@ -65,5 +66,22 @@ describe("começo novo", () => {
     render(<ComecoNovo userId="u" estado={{ ...novo, pode_marcar: false, combinado: { dia: "2026-12-29", hora: 9, tem_aviso: false } }} fixar={null} onPasso={vi.fn()} onTreino={onTreino} />);
     expect(screen.queryByText("e por quanto?")).not.toBeInTheDocument();
     expect(onTreino).toHaveBeenCalledWith("marcado");
+  });
+
+  it("parou no plano: volta nele, com o preço que já salvou", () => {
+    const onPasso = vi.fn();
+    render(<ComecoNovo userId="u" estado={novo} parou={{ passo: "plano", preco: 5, plano: null }} fixar={null} onPasso={onPasso} onTreino={vi.fn()} />);
+    expect(screen.queryByText("e por quanto?")).not.toBeInTheDocument();
+    expect(screen.getByText(/40 vendas/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "SALVAR MEU PLANO" }));
+    expect(onPasso.mock.calls).toEqual([[3]]);
+    expect(produto).not.toHaveBeenCalled();
+  });
+
+  it("parou em quando vai vender: volta nela, com a hora do plano salvo", () => {
+    render(<ComecoNovo userId="u" estado={novo} parou={{ passo: "quando", preco: 5, plano: montarPlano(8000, 5, 14) }} fixar={null} onPasso={vi.fn()} onTreino={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Amanhã/ }));
+    expect(responder).toHaveBeenCalledWith({ tipo: "dia", dia: "2026-12-29", hora: 14 }, expect.anything());
+    expect(salvarPlano).not.toHaveBeenCalled();
   });
 });
