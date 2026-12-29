@@ -36,6 +36,8 @@ select t.igual('B6 the day adds up', (select total_sold from public.challenge_se
 select pg_temp.dia(pg_temp.u('no_meio')) as s \gset m_
 select t.verdade('C1 a DEFCON that began before: no buttons that would fail', not pg_temp.pode('no_meio'));
 select t.verdade('C2 that session is left exactly as it was', (select not totais_servidor from public.challenge_sessions where id = :'m_s'));
+update public.challenge_sessions set status = 'abandoned' where id = :'m_s';
+select t.verdade('C2b ended today: starting again reuses that row, so still no buttons that would fail', not pg_temp.pode('no_meio'));
 update public.challenge_sessions set date = date - 1, status = 'completed' where id = :'m_s';
 select t.verdade('C3 the next day it has them', pg_temp.pode('no_meio'));
 
