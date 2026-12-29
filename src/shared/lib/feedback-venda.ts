@@ -5,13 +5,15 @@
  *  - a sale is announced only after it is safely kept (server or the phone's persistent queue): the
  *    callers invoke vendaSalva() after that write, never before, and never from the sync code;
  *  - one announcement per sale id and per block (the sync delivering it later is not a new sale);
- *  - both sounds are synthesised here (Web Audio): no file, no third-party audio. Web Audio on the
- *    iPhone follows the silent switch and mixes with whatever the vendor is listening to;
+ *  - the sale sound is a short recording kept inside the app's code (som-de-venda-dados.ts, 29/12); the
+ *    block-end sound is synthesised here. Both go through Web Audio, which on the iPhone follows the
+ *    silent switch and mixes with whatever the vendor is listening to;
  *  - "Sons" and "Vibração" in Configurações turn each one off (read at call time, so the choice
  *    holds after the app restarts without opening that screen);
  *  - the iPhone has no navigator.vibrate: its haptics come from the native side, plugged in by
  *    VANT Quick (usarVibracaoNativa). The phone's own "System Haptics" setting still rules there. */
 import { plataforma } from "./platform";
+import { SOM_DE_VENDA_MP3 } from "./som-de-venda-dados";
 
 export const CHAVE_SONS = "orbis_sounds_enabled";
 export const CHAVE_VIBRACAO = "vant_vibracao_ativa";
@@ -35,34 +37,6 @@ export function definirVibracao(ativa: boolean): void {
 /** One partial of a sound: frequency (Hz), start (s), length (s), peak gain, wave. */
 export interface Parcial { f: number; t: number; d: number; p: number; onda?: OscillatorType }
 
-/** Sale saved (10/12, Rick: "dinheiro caindo na conta"): an ORIGINAL sound in that style, built from
- *  the numbers below — two coin drops into the account. Each drop is a short metallic clink (a dense
- *  burst of inharmonic partials and a low "thump") followed by a bright ring (strike ×2.32 and ×3.6,
- *  so it rings like a coin, not a melody); the second drop is bigger, a small rattle closes it. 0.86 s.
- *  Loud on purpose (Rick, 10/12: "tem que ser alto"): twice the level of the other sounds. */
-export const SOM_VENDA: readonly Parcial[] = [
-  { f: 620, t: 0, d: 0.06, p: 0.14, onda: "triangle" },
-  { f: 3310, t: 0, d: 0.035, p: 0.07 },
-  { f: 4470, t: 0.003, d: 0.03, p: 0.06 },
-  { f: 5870, t: 0.005, d: 0.03, p: 0.05 },
-  { f: 7420, t: 0.002, d: 0.025, p: 0.04 },
-  { f: 8890, t: 0.006, d: 0.02, p: 0.03 },
-  { f: 2349.32, t: 0.01, d: 0.38, p: 0.2 },
-  { f: 5450.42, t: 0.01, d: 0.22, p: 0.07 },
-  { f: 8457.55, t: 0.01, d: 0.12, p: 0.03 },
-  { f: 740, t: 0.3, d: 0.07, p: 0.18, onda: "triangle" },
-  { f: 3520, t: 0.3, d: 0.035, p: 0.09 },
-  { f: 4690, t: 0.303, d: 0.03, p: 0.08 },
-  { f: 6130, t: 0.305, d: 0.03, p: 0.06 },
-  { f: 7860, t: 0.302, d: 0.025, p: 0.05 },
-  { f: 9310, t: 0.306, d: 0.02, p: 0.036 },
-  { f: 2793.83, t: 0.31, d: 0.55, p: 0.26 },
-  { f: 6481.69, t: 0.31, d: 0.32, p: 0.09 },
-  { f: 10057.79, t: 0.31, d: 0.16, p: 0.036 },
-  { f: 4186.01, t: 0.4, d: 0.05, p: 0.06 },
-  { f: 5274.04, t: 0.43, d: 0.04, p: 0.04 },
-];
-
 /** Block over: three calm falling notes that settle, about 1.1 s. Nothing like the sale sound. */
 export const SOM_FIM_DO_BLOCO: readonly Parcial[] = [
   { f: 783.99, t: 0, d: 0.5, p: 0.16, onda: "triangle" },
@@ -73,6 +47,7 @@ export const SOM_FIM_DO_BLOCO: readonly Parcial[] = [
 export const duracao = (som: readonly Parcial[]): number => Math.max(...som.map((x) => x.t + x.d));
 
 let ctx: AudioContext | null = null;
+let venda: Promise<AudioBuffer | null> | null = null;
 function contexto(): AudioContext | null {
   if (typeof window === "undefined") return null;
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -81,12 +56,39 @@ function contexto(): AudioContext | null {
   return ctx;
 }
 
+/** The sale sound, decoded once. The callback form also works on older iPhones, whose
+ *  decodeAudioData returns no promise. A failure is not kept: the next sale tries again. */
+function somDaVenda(c: AudioContext): Promise<AudioBuffer | null> {
+  venda ??= new Promise<AudioBuffer>((ok, erro) => {
+    const bytes = Uint8Array.from(atob(SOM_DE_VENDA_MP3), (x) => x.charCodeAt(0));
+    void c.decodeAudioData(bytes.buffer, ok, erro)?.catch(erro);
+  }).catch(() => { venda = null; return null; });
+  return venda;
+}
+
 /** Call INSIDE the tap, before any await: the iPhone only lets audio start from a user gesture.
  *  The sound itself plays later, when the sale is saved. */
 export function preparar(): void {
   if (!sonsLigados()) return;
   const c = contexto();
-  if (c && c.state !== "running") void c.resume().catch(() => { /* stays silent */ });
+  if (!c) return;
+  if (c.state !== "running") void c.resume().catch(() => { /* stays silent */ });
+  void somDaVenda(c); // ready before the sale is saved
+}
+
+async function tocarVenda(): Promise<void> {
+  if (!sonsLigados()) return;
+  const c = contexto();
+  if (!c) return;
+  try {
+    if (c.state !== "running") void c.resume().catch(() => { /* stays silent */ });
+    const som = await somDaVenda(c);
+    if (!som) return;
+    const f = c.createBufferSource();
+    f.buffer = som;
+    f.connect(c.destination);
+    f.start();
+  } catch { /* a sound must never break a sale */ }
 }
 
 function tocar(som: readonly Parcial[]): void {
@@ -134,7 +136,7 @@ function primeiraVez(chave: string): boolean {
 /** The sale is saved (server or persistent queue). Returns false when this id was already announced. */
 export function vendaSalva(id?: string | null): boolean {
   if (id && !primeiraVez(`venda:${id}`)) return false;
-  tocar(SOM_VENDA);
+  void tocarVenda();
   vibrar("venda");
   return true;
 }
@@ -155,4 +157,4 @@ export function blocoEncerrado(o: { chave: string; fimMs?: number | null; agoraM
 }
 
 /** Tests only. */
-export function _zerar(): void { jaAvisadas.clear(); ctx = null; nativa = null; }
+export function _zerar(): void { jaAvisadas.clear(); ctx = null; venda = null; nativa = null; }
