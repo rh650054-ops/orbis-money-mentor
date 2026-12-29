@@ -1,4 +1,4 @@
-export { lerEstadoDoComeco, useComeco, useResumoDoComeco } from "./api/use-comeco";
+export { lerEstadoDoComeco, useComeco, useOndeParou, useResumoDoComeco } from "./api/use-comeco";
 export { useGravarCustos, type CustoDigitado } from "./api/use-gravar";
 export { ComecoCard } from "./components/comeco-card";
 export { ComecoNovo } from "./components/comeco-novo";
@@ -8,4 +8,5 @@ export { DicaPrimeiraVenda } from "./components/dica-primeira-venda";
 export { FimDoTreino } from "./components/fim-do-treino";
 export { SeuDiaCard } from "./components/seu-dia-card";
 export { SobrouHojeNoBolso } from "./components/sobrou-no-bolso";
+export { deveVoltarAoComeco, marcarComecoTerminado } from "./lib/retomar";
 export { DiaExtra, VendasGuardadas } from "./components/teste-encerrado";
