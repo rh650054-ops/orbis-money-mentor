@@ -1,5 +1,6 @@
 /* The order of the closing: costs (new accounts) -> ranking race -> report -> what comes next. */
 import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const gravar = vi.fn(() => Promise.resolve());
@@ -19,7 +20,7 @@ import { FimDoDefcon, useEtapaDoFim } from "./fim-do-defcon";
 function Tela({ fase, novo }: { fase: string; novo: boolean }) {
   const fim = useEtapaDoFim(fase, true);
   if (fase === "running") return <p>vendendo</p>;
-  return <FimDoDefcon fim={fim} userId="u" novo={novo} pronto porVenda={10} onSair={vi.fn()}><p>relatório</p><button onClick={fim.finalizar}>finalizar</button></FimDoDefcon>;
+  return <MemoryRouter><FimDoDefcon fim={fim} userId="u" novo={novo} pronto porVenda={10} onSair={vi.fn()}><p>relatório</p><button onClick={fim.finalizar}>finalizar</button></FimDoDefcon></MemoryRouter>;
 }
 
 describe("fim do DEFCON", () => {

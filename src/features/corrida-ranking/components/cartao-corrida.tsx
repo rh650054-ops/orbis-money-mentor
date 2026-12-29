@@ -1,46 +1,46 @@
-/* One person of the race. The photo is the one of the ranking; without a photo, the initial. */
-import { memo, useState, type CSSProperties } from "react";
-import { fotoValida } from "@/shared/lib/avatar";
+/* The lines of the race ARE the lines of the ranking (LinhaDoRanking): same photo or league shield, colour of
+   the league, verified badge and cents. Here they only get the movement and the light. */
+import { memo, useMemo, type ReactNode } from "react";
+import type { LeaderboardEntry } from "@/hooks/useLeaderboard";
+import { LinhaDoRanking } from "@/components/ranking/RankingList";
+import type { Tier } from "@/components/ranking/tier";
+import { formatCurrency } from "@/shared/lib/utils";
 
-const reais = (n: number) => `R$ ${Math.round(n).toLocaleString("pt-BR")}`;
+const Linha = memo(LinhaDoRanking);
+const semValor = () => "";
 
-export function Foto({ url, nome, tamanho }: { url: string | null | undefined; nome: string; tamanho: number }) {
-  const src = url?.startsWith("data:image/") ? url : fotoValida(url);
-  const [erro, setErro] = useState(false);
-  const base: CSSProperties = { width: tamanho, height: tamanho, borderRadius: tamanho / 2, flex: "none" };
-  if (src && !erro) return <img src={src} alt="" decoding="async" onError={() => setErro(true)} className="object-cover" style={base} />;
+interface Pessoa { nome: string | null | undefined; foto: string | null | undefined; total: number; verificado?: boolean | null; visto?: string | null }
+const entrada = (id: string, p: Pessoa): LeaderboardEntry => ({
+  id, user_id: id, nome_usuario: p.nome ?? null, avatar_url: p.foto ?? null, verificado: !!p.verificado, last_active_at: p.visto ?? null, faturamento_total_mes: p.total,
+  mes_referencia: "", dias_trabalhados_mes: 0, constancia_maior_streak: 0, constancia_streak_atual: 0, posicao_faturamento: null, posicao_constancia: null,
+});
+
+interface Props { indice: number; lugar: number; pessoa: Pessoa; tier: Tier; d: number; altura: number; /** passed you but did not cross yet: the money would look out of order */ esconde: boolean }
+
+export function CartaoCorrida({ indice, lugar, pessoa, tier, d, altura, esconde }: Props) {
+  const linha = useMemo(() => entrada(`p${indice}`, pessoa), [indice, pessoa]);
+  // while it crosses behind the person's line it shrinks and fades
+  const perto = 1 - Math.min(1, Math.abs(d));
   return (
-    <span aria-hidden className="flex items-center justify-center font-extrabold" style={{ ...base, background: "#3A342A", color: "#F4F1EA", fontSize: Math.round(tamanho * 0.42) }}>
-      {(nome.trim()[0] ?? "V").toUpperCase()}
-    </span>
+    <div className="absolute inset-x-2 top-1/2" style={{ transform: `translateY(calc(-50% + ${d * altura}px)) scale(${1 - 0.12 * perto})`, opacity: 1 - 0.75 * perto, willChange: "transform" }}>
+      <Linha parada entry={linha} position={lugar} isMe={false} subtitle={tier.label} formatCurrency={esconde ? semValor : formatCurrency} />
+    </div>
   );
 }
 
-interface Props { lugar: number; nome: string; foto: string | null | undefined; total: number; d: number; altura: number }
+interface DaPessoa { lugar: number; pessoa: Pessoa; tier: Tier; legenda: string; /** 1 going up, -1 going down, 0 still */ sentido: number; correndo: boolean; chegou: boolean; children?: ReactNode }
 
-export const CartaoCorrida = memo(function CartaoCorrida({ lugar, nome, foto, total, d, altura }: Props) {
-  // while it crosses behind the person's card it shrinks and fades
-  const perto = 1 - Math.min(1, Math.abs(d));
+export function CartaoDaPessoa({ lugar, pessoa, tier, legenda, sentido, correndo, chegou, children }: DaPessoa) {
   return (
-    <div className="absolute left-3 right-3 h-[54px] rounded-[16px] flex items-center gap-3 px-3.5"
-      style={{ top: `calc(50% - 27px)`, transform: `translateY(${d * altura}px) scale(${1 - 0.1 * perto})`, opacity: 1 - 0.6 * perto, background: "#121212", border: "1px solid #242424", willChange: "transform" }}>
-      <span className="orbis-num w-[46px] text-[14px] font-extrabold" style={{ color: "#8F897C" }}>{lugar}º</span>
-      <Foto url={foto} nome={nome} tamanho={34} />
-      <span className="flex-1 min-w-0 truncate text-left text-[15px] font-bold">{nome}</span>
-      <span className="orbis-num text-[15px] font-bold">{reais(total)}</span>
-    </div>
-  );
-});
-
-export function CartaoDaPessoa({ lugar, foto, total, desce }: { lugar: number; foto: string | null | undefined; total: number; desce: boolean }) {
-  const cor = desce ? "#E5737F" : "#F5B800";
-  return (
-    <div className="absolute left-0 right-0 z-[3] h-[66px] rounded-[18px] flex items-center gap-3 px-3.5"
-      style={{ top: `calc(50% - 33px)`, border: `2px solid ${cor}`, background: desce ? "linear-gradient(90deg,#33141A,#170A0D)" : "linear-gradient(90deg,#3A2C06,#1A1406)", boxShadow: `0 0 36px ${desce ? "rgba(229,115,127,.3)" : "rgba(245,184,0,.35)"}` }}>
-      <span className="orbis-num w-[56px] text-[18px] font-black" style={{ color: cor }}>{lugar}º</span>
-      <Foto url={foto} nome="Você" tamanho={42} />
-      <span className="flex-1 text-left text-[18px] font-black">Você</span>
-      <span className="orbis-num text-[18px] font-black">{reais(total)}</span>
+    <div className="absolute inset-x-0 top-1/2 z-[3]" style={{ transform: "translateY(-50%) scale(1.05)" }}>
+      {/* the light it leaves behind while it runs */}
+      <span aria-hidden className="absolute inset-x-3 h-[150px] pointer-events-none transition-opacity duration-500"
+        style={{ [sentido >= 0 ? "top" : "bottom"]: "50%", opacity: correndo ? 1 : 0, filter: "blur(10px)", background: `linear-gradient(${sentido >= 0 ? "180deg" : "0deg"}, ${tier.glow}, transparent)` }} />
+      <div className={`relative rounded-xl ${chegou && sentido > 0 ? "orbis-victory" : ""}`} style={{ boxShadow: `0 0 34px ${tier.glow}, 0 14px 30px rgba(0,0,0,.7)`, ["--win-color" as string]: tier.glow }}>
+        <LinhaDoRanking parada entry={entrada("eu", pessoa)} position={lugar} isMe subtitle={legenda} formatCurrency={formatCurrency} />
+        {chegou && <span aria-hidden className="absolute inset-0 rounded-xl pointer-events-none vant-passa" />}
+      </div>
+      {children}
     </div>
   );
 }

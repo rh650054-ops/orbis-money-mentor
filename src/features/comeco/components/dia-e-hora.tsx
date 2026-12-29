@@ -3,11 +3,10 @@ import { useState } from "react";
 import type { DiaDeVenda } from "../lib/dias";
 import { curto, diasQueSobram, fimDoTeste, reais } from "../lib/dias";
 import { Casca, Fantasma, Titulo } from "./casca";
+import { DESLIGADO, LIGADO } from "./pecas";
 
 const ATALHOS = [7, 8, 9, 10];
 const TODAS = Array.from({ length: 18 }, (_, i) => i + 5);
-const LIGADO = { background: "linear-gradient(180deg,#FFC63A,#F5B800)", color: "#1A1200", boxShadow: "0 4px 0 #B88700" };
-const DESLIGADO = { background: "#101010", border: "1px solid rgba(255,255,255,.12)", color: "#B9B3A6" };
 
 interface Props {
   dias: DiaDeVenda[];
@@ -49,7 +48,7 @@ export function DiaEHora({ dias, cadastro, diaria, data: dataInicial, hora: hora
       <div className="mt-6 grid grid-cols-4 gap-2" role="group" aria-label="Dia">
         {dias.map((d) => (
           <button key={d.data} type="button" aria-pressed={d.data === data} onClick={() => setData(d.data)}
-            className="orbis-press h-[58px] rounded-[14px]" style={d.data === data ? LIGADO : DESLIGADO}>
+            className={`orbis-press h-[62px] rounded-[16px] ${d.data === data ? "vant-pula" : ""}`} style={d.data === data ? LIGADO : DESLIGADO}>
             <small className="block text-[11px] font-semibold">{d.quando}</small>
             <b className="block text-[15px] font-extrabold">{d.curto}</b>
           </button>
@@ -59,7 +58,7 @@ export function DiaEHora({ dias, cadastro, diaria, data: dataInicial, hora: hora
       <div className="grid grid-cols-5 gap-2" role="group" aria-label="Hora">
         {horas.map((h) => (
           <button key={h} type="button" aria-pressed={h === hora} onClick={() => { setHora(h); setTodas(false); }}
-            className="orbis-press orbis-num h-12 rounded-[13px] text-[16px] font-extrabold" style={h === hora ? LIGADO : DESLIGADO}>{h}h</button>
+            className={`orbis-press orbis-num h-12 rounded-[13px] text-[16px] font-extrabold ${h === hora ? "vant-pula" : ""}`} style={h === hora ? LIGADO : DESLIGADO}>{h}h</button>
         ))}
         <button type="button" aria-expanded={todas} onClick={() => setTodas((v) => !v)}
           className="orbis-press h-12 rounded-[13px] text-[11.5px] font-extrabold leading-tight" style={DESLIGADO}>outro<br />horário</button>
@@ -72,7 +71,7 @@ export function DiaEHora({ dias, cadastro, diaria, data: dataInicial, hora: hora
           ))}
         </div>
       )}
-      <div className="mt-6 rounded-[16px] px-4 py-3 text-left" style={{ background: "rgba(245,184,0,.10)", border: "1px solid rgba(245,184,0,.4)" }}>
+      <div className="mt-6 rounded-[20px] px-4 py-3.5 text-left" style={{ background: "linear-gradient(165deg,#241B06,#0E0E10 70%)", border: "1px solid rgba(245,184,0,.5)", boxShadow: "0 0 34px rgba(245,184,0,.10)" }}>
         <div className="flex items-center">
           <span className="flex-1 text-[14px]" style={{ color: "#B9B3A6" }}>Sua meta de {dia?.semana}</span>
           <strong className="orbis-num text-[21px] font-extrabold" style={{ color: "#F5B800" }}>{reais(diaria)}</strong>

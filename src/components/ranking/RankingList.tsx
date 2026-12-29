@@ -59,16 +59,19 @@ function Divider({ label, color }: { label: string; color: string }) {
   );
 }
 
-function Row({ entry, position, isMe, subtitle, suspect, formatCurrency, onOpenProfile, lider }: {
-  entry: LeaderboardEntry; position: number; isMe: boolean; subtitle: string; suspect?: string; lider?: boolean;
-  formatCurrency: (v: number) => string; onOpenProfile: (uid: string) => void;
+/** One line of the ranking. The race at the end of the DEFCON shows this same line (`parada`: nothing to tap, nothing to load),
+    so whatever changes here changes there too (Rick, 29/12/2026: "tem que ser igual ao ranking"). */
+export function LinhaDoRanking({ entry, position, isMe, subtitle, suspect, formatCurrency, onOpenProfile, lider, parada = false }: {
+  entry: LeaderboardEntry; position: number; isMe: boolean; subtitle: string; suspect?: string; lider?: boolean; parada?: boolean;
+  formatCurrency: (v: number) => string; onOpenProfile?: (uid: string) => void;
 }) {
   const navigate = useNavigate();
   const tier = getTier(position);
   const pres = presenceInfo(entry.last_active_at);
   const sub = !pres.online && pres.label ? `${subtitle} · ${pres.label}` : subtitle;
+  const Fora = parada ? "div" : "button";
   return (
-    <button onClick={() => onOpenProfile(entry.user_id)} className="w-full text-left active:scale-[0.99] transition-transform">
+    <Fora onClick={parada ? undefined : () => onOpenProfile?.(entry.user_id)} className="block w-full text-left active:scale-[0.99] transition-transform">
       <div
         className="flex items-center gap-3 px-3 py-2.5 rounded-xl"
         style={isMe ? { background: "#1a1305", border: `1px solid ${tier.color}`, boxShadow: `0 0 14px ${tier.glow}` } : { background: "#0e0e10" }}
@@ -77,7 +80,7 @@ function Row({ entry, position, isMe, subtitle, suspect, formatCurrency, onOpenP
         <RowAvatar url={entry.avatar_url} name={entry.nome_usuario} color={tier.color} icon={tier.icon} pres={pres} />
         <div className="flex-1 min-w-0">
           <NomeComSelo nome={entry.nome_usuario} verificado={entry.verificado} curto className="text-sm text-white">
-            <ClaSelo userId={entry.user_id} />
+            {!parada && <ClaSelo userId={entry.user_id} />}
             {pres.online && <span className="ml-1.5 shrink-0 text-[9px] font-black text-green-400">no DEFCON</span>}
             {isMe && <span className="ml-1.5 shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded" style={{ background: tier.color, color: "#1a1305" }}>VOCÊ</span>}
             {lider && <span className="ml-1.5 shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded" style={{ background: "#F5B800", color: "#1a1305" }}>LEVA O PRÊMIO</span>}
@@ -96,7 +99,7 @@ function Row({ entry, position, isMe, subtitle, suspect, formatCurrency, onOpenP
         )}
         <span className="text-white font-black text-sm shrink-0">{formatCurrency(entry.faturamento_total_mes || 0)}</span>
         {/* DESAFIAR: botão de X1 direto do ranking — vermelho sangue, estilo "apontar o dedo" */}
-        {TEM_X1 && !isMe && (
+        {TEM_X1 && !isMe && !parada && (
           <span
             role="button"
             onClick={(e) => {
@@ -115,7 +118,7 @@ function Row({ entry, position, isMe, subtitle, suspect, formatCurrency, onOpenP
           </span>
         )}
       </div>
-    </button>
+    </Fora>
   );
 }
 
@@ -165,7 +168,7 @@ export function RankingList({ ranking, me, formatCurrency, onOpenProfile, liderI
         last = tier.label;
       }
       out.push(
-        <Row
+        <LinhaDoRanking
           key={keyp + entry.user_id}
           entry={entry}
           position={position}
