@@ -31,3 +31,19 @@ export function temAcessoPago(
   if (sub) return assinaturaAtiva(sub, agora);
   return perfil.plan_status === "active";
 }
+
+/** Does the paywall (useTrialStatus → PaywallGate) see a plan that is still paid for? (25/12/2026)
+ *  Before, it trusted profiles.plan_status alone, and a manual "active" that nobody undid
+ *  kept an expired subscriber in the app for free. Now, same order as temAcessoPago:
+ *  billing-exempt accounts (partners, staff, demo) pass; when there is a subscriptions row,
+ *  it decides; a manual plan_status counts only for accounts with no subscription at all.
+ *  Both columns are protected: only admin/service_role can set them. */
+export function planoLiberado(
+  perfil: { plan_status: string | null; billing_exempt: boolean | null },
+  sub: LinhaAssinatura | null,
+  agora: Date = new Date(),
+): boolean {
+  if (perfil.billing_exempt) return true;
+  if (sub) return assinaturaAtiva(sub, agora);
+  return perfil.plan_status === "active";
+}

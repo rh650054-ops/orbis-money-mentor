@@ -69,6 +69,16 @@ const PASSOS: Passo[] = [
     espera: "encerrar", dica: "Toca em Encerrar e confirma pra fechar o dia" },
 ];
 
+/** 27/12 (Rick): new accounts learn only the three gestures of the day; the rest shows up as they use it. */
+const PASSOS_CURTOS: Passo[] = [
+  { anchor: "defcon-quick-sale", rotulo: "Venda rápida", titulo: "Vendeu? Um toque",
+    texto: "Esse botão já vem com o preço do seu produto.", espera: "venda", dica: "Toca no botão do valor" },
+  { anchor: "defcon-venda", rotulo: "Venda", titulo: "Recebeu no Pix?",
+    texto: "Em Venda você escolhe o valor e como a pessoa pagou.", espera: "venda", dica: "Toca em Venda e escolhe Pix" },
+  { anchor: "defcon-encerrar", rotulo: "Encerrar", titulo: "Acabou o dia? Encerra",
+    texto: "A VANT fecha a conta: quanto vendeu, quanto sobrou e seu lugar no ranking.", espera: "encerrar", dica: "Toca em Encerrar" },
+];
+
 interface Rect { top: number; left: number; width: number; height: number }
 
 function medir(anchor: string): Rect | null {
@@ -79,14 +89,16 @@ function medir(anchor: string): Rect | null {
   return { top: r.top, left: r.left, width: r.width, height: r.height };
 }
 
-export default function DefconTour({ phase, totalApproaches, totalSalesCount, totalCost = 0, onConcluir }: {
+export default function DefconTour({ phase, totalApproaches, totalSalesCount, totalCost = 0, curto = false, onConcluir }: {
   phase: string;
   totalApproaches: number;
   totalSalesCount: number;
   totalCost?: number;
+  curto?: boolean;
   onConcluir: () => void;
 }) {
   const rodando = phase === "running";
+  const passos = curto ? PASSOS_CURTOS : PASSOS;
   const [idx, setIdx] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
   const [tentativas, setTentativas] = useState(0);
@@ -94,7 +106,7 @@ export default function DefconTour({ phase, totalApproaches, totalSalesCount, to
   // balão sai do caminho e vira só uma tarja no topo — o usuário precisa da folha inteira
   const [folhaAberta, setFolhaAberta] = useState(false);
 
-  const passo: Passo | null = rodando ? (PASSOS[idx] ?? null) : phase === "idle" ? PASSO_INICIO : null;
+  const passo: Passo | null = rodando ? (passos[idx] ?? null) : phase === "idle" ? PASSO_INICIO : null;
 
   // marca de onde partimos nos passos interativos (avança quando o contador cresce)
   // (a marca guarda o passo dela: no 1º render de um passo novo a marca ainda é a do
@@ -145,9 +157,9 @@ export default function DefconTour({ phase, totalApproaches, totalSalesCount, to
   }, [tentativas, rodando]);
 
   // acabaram os passos → concluído
-  useEffect(() => { if (rodando && idx >= PASSOS.length) onConcluir(); }, [rodando, idx, onConcluir]);
+  useEffect(() => { if (rodando && idx >= passos.length) onConcluir(); }, [rodando, idx, passos, onConcluir]);
 
-  const total = PASSOS.length;
+  const total = passos.length;
   const interativo = Boolean(passo?.espera);
   const vw = typeof window !== "undefined" ? window.innerWidth : 390;
   const vh = typeof window !== "undefined" ? window.innerHeight : 800;

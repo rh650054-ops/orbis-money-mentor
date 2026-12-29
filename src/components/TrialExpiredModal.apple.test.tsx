@@ -8,6 +8,7 @@ vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
 vi.mock("@/hooks/useSubscription", () => ({ useSubscription: () => ({ status: { status: "inactive" } }) }));
 vi.mock("@/components/jornada/useJornada", () => ({ useJornada: () => ({ vendidoNoTeste: 0 }) }));
 vi.mock("@/components/jornada/EscolhaPlano", () => ({ EscolhaPlano: () => null }));
+vi.mock("@/features/comeco", () => ({ DiaExtra: () => null, VendasGuardadas: () => null, useResumoDoComeco: () => ({ data: null }) }));
 vi.mock("@/hooks/useVoltaDoCheckout", () => ({ useVoltaDoCheckout: () => undefined }));
 vi.mock("@/shared/lib/verificar-acesso", () => ({ verificarAcessoPago: async () => true }));
 vi.mock("@/features/renovacao", () => ({

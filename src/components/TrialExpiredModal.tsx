@@ -14,6 +14,7 @@ import { useVoltaDoCheckout } from "@/hooks/useVoltaDoCheckout";
 import { verificarAcessoPago } from "@/shared/lib/verificar-acesso";
 import { EVENTO_APPLE_LIBEROU, assinaPelaApple, assinaPeloSite } from "@/shared/lib/cobranca-loja";
 import { TelaAssinarPelaApple, TelaAssinarPeloSite } from "@/shared/components/assinatura-loja";
+import { DiaExtra, VendasGuardadas, useResumoDoComeco } from "@/features/comeco";
 import { PixVencido, RenovarPix, useRenovacaoPixQuery, useRenovacaoVencidaQuery } from "@/features/renovacao";
 
 interface TrialExpiredModalProps {
@@ -35,6 +36,12 @@ export default function TrialExpiredModal({ isOpen }: TrialExpiredModalProps) {
   const renovacao = qRenovacao.data ?? null;
   // Pix venceu e a Hotmart não mandou outro: "Gerar novo Pix" na área do cliente (23/10/2026)
   const vencida = useRenovacaoVencidaQuery(user?.id, qRenovacao.isSuccess && !renovacao).data ?? null;
+  // 27/12 (Rick): new accounts — never sold gets one extra day; sold sees what is kept above the plans.
+  // Empty for everybody else, and never in the store apps.
+  const noSite = !assinaPelaApple() && !assinaPeloSite();
+  const comeco = useResumoDoComeco(user?.id, isOpen && noSite && !exAssinante).data ?? null;
+  const [verPlanos, setVerPlanos] = useState(false);
+  const diaExtra = !!comeco?.pode_dia_extra && !verPlanos;
   // voltou da Hotmart: confere sozinho e libera sem precisar do "Já paguei"
   useVoltaDoCheckout({ ativo: isOpen, verificar: verificarAcessoPago, aoLiberar: () => window.location.reload() });
 
@@ -106,17 +113,20 @@ export default function TrialExpiredModal({ isOpen }: TrialExpiredModalProps) {
                 : <>Você está sem acesso à VANT.<br />Veja os planos e escolha o seu pra continuar vendendo.</>}
               onTentar={handleCheckAccess} tentando={isChecking} onSair={handleLogout}
               /* 28/10: modelo Néctar completo — no app da loja, sem Pix; "Assinar" abre o site */ />
+          ) : diaExtra && user ? (
+            <DiaExtra userId={user.id} onPlanos={() => setVerPlanos(true)} onLiberado={() => window.location.replace("/")} />
           ) : (<>
           {/* Fim do teste (06/10): os 3 planos — VANT Pro Anual (selecionado), Pro Mensal e Essencial */}
           <p className="text-center font-mono text-[10px] font-bold tracking-[.18em] mb-3" style={{ color: "#F5B800" }}>{exAssinante ? "SEU PLANO ENCERROU" : "SEU TESTE ACABOU"}</p>
           {renovacao && <div className="mb-4"><RenovarPix pix={renovacao} /></div>}
           {!renovacao && vencida && <div className="mb-4"><PixVencido vencida={vencida} /></div>}
           {(renovacao || vencida) && <p className="text-center text-[11px] font-black tracking-[.14em] mb-2" style={{ color: "#7b766e" }}>OU TROCAR DE PLANO</p>}
-          <EscolhaPlano vendido={vendido} titulo={exAssinante ? "Escolha como voltar pra VANT" : undefined} />
+          {comeco && comeco.vendido > 0 && <VendasGuardadas resumo={comeco} />}
+          <EscolhaPlano vendido={vendido} titulo={exAssinante ? "Escolha como voltar pra VANT" : comeco && comeco.vendido > 0 ? "Volta de onde parou" : undefined} />
           </>)}
 
           {/* Já pagou / sair (no app da loja esses dois já estão na tela acima) */}
-          {!assinaPeloSite() && <div className="space-y-2 mt-4">
+          {!assinaPeloSite() && !diaExtra && <div className="space-y-2 mt-4">
             <Button
               onClick={handleCheckAccess}
               variant="outline"

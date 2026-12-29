@@ -41,7 +41,8 @@ async function diaDaConta(uid: string): Promise<number | null> {
     const hoje = getBrazilDate();
     const fim = (p.trial_end as string | null) ?? null;
     if (fim && hoje > fim) return null;
-    return diaDoTeste((p.trial_start as string | null) ?? null, hoje);
+    const inicio = (p.trial_start as string | null) ?? null;
+    return diaDoTeste(inicio && inicio.slice(0, 10) > hoje ? hoje : inicio, hoje);
   } catch { return null; }
 }
 
@@ -116,7 +117,9 @@ export function useJornada(): EstadoJornada {
         // já tem produto cadastrado (antes da jornada existir, ou por outro caminho) = passo cumprido
         tabela("products").select("id").eq("user_id", uid).eq("is_active", true).limit(1),
       ]);
-      const inicio = (p?.trial_start as string | null) ?? ((p?.created_at as string | null)?.slice(0, 10) ?? null);
+      const gravado = (p?.trial_start as string | null) ?? ((p?.created_at as string | null)?.slice(0, 10) ?? null);
+      // 25/12: with a marked day, trial_start is its eve and may still be ahead: until then it is day 0
+      const inicio = gravado && gravado.slice(0, 10) > hoje ? hoje : gravado;
       const fim = (p?.trial_end as string | null) ?? null;
       const pagante = p?.plan_status === "active" || !!p?.billing_exempt || !!p?.is_demo;
       const dia = diaDoTeste(inicio, hoje);
@@ -126,7 +129,7 @@ export function useJornada(): EstadoJornada {
         const d = diaDoPasso(l.passo as Passo);
         if (d == null || !inicio) return true;
         const quando = new Date(String(l.feito_em)).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
-        return diasEntre(inicio.slice(0, 10), quando) >= d;
+        return Math.max(0, diasEntre(inicio.slice(0, 10), quando)) >= d;
       };
       const feitos = new Set<Passo>((linhas ?? []).filter(valeu).map((l) => l.passo as Passo));
       if ((prods ?? []).length > 0) feitos.add("produto");

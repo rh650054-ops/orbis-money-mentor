@@ -15,10 +15,12 @@ const ZAP_YAN = "https://wa.me/5511915054830?text=" + encodeURIComponent("Oi! Me
 type Escolha = "anual" | "mensal" | "essencial";
 
 const PLANOS: { id: Escolha; nome: string; preco: string; linha: string; selo?: string; economia?: string }[] = [
-  { id: "anual", nome: "VANT Pro Anual", preco: "R$ 34,90", linha: "R$ 418,80/ano · 2 bancos", selo: "MAIS ESCOLHIDO · 2 BANCOS", economia: "ECONOMIZA R$ 180" },
+  { id: "anual", nome: "VANT Pro Anual", preco: "R$ 34,90", linha: "R$ 418,80/ano · 2 bancos", selo: "2 BANCOS", economia: "ECONOMIZA R$ 180" },
   { id: "mensal", nome: "VANT Pro Mensal", preco: "R$ 49,90", linha: "1 banco · selo azul · financeiro · IA · Caça-Sinal" },
   { id: "essencial", nome: "VANT Essencial", preco: "R$ 29,90", linha: "Foco · ranking · relatório · comunidade · sem banco" },
 ];
+
+const POR_MES: Record<Escolha, number> = { anual: 34.9, mensal: 49.9, essencial: 29.9 };
 
 const CTA: Record<Escolha, string> = {
   anual: "ASSINAR O PRO ANUAL · R$ 418,80",
@@ -77,8 +79,12 @@ function Beneficios({ id }: { id: Escolha }) {
 
 const linkDe = (e: Escolha) => (e === "essencial" ? getCheckoutUrl() : getProCheckoutUrl(e));
 
-function EscolhaPlanoVenda({ vendido, titulo }: { vendido?: number | null; titulo?: string }) {
-  const [escolha, setEscolha] = useState<Escolha>("anual");
+/** `inicial`: the plan that comes selected. `porVenda`: size of one sale, to say how many of them pay the month. */
+interface EscolhaPlanoProps { vendido?: number | null; titulo?: string; inicial?: Escolha; porVenda?: number }
+
+function EscolhaPlanoVenda({ vendido, titulo, inicial = "anual", porVenda = 0 }: EscolhaPlanoProps) {
+  const [escolha, setEscolha] = useState<Escolha>(inicial);
+  const pagam = porVenda > 0 ? Math.ceil(POR_MES[escolha] / porVenda) : 0;
   const montar = useCheckoutUrl();
   return (
     <div className="space-y-3">
@@ -128,6 +134,11 @@ function EscolhaPlanoVenda({ vendido, titulo }: { vendido?: number | null; titul
         })}
       </div>
 
+      {pagam > 0 && (
+        <p className="text-center text-[13px] font-bold" style={{ color: "#b9b3a6" }}>
+          <b style={{ color: GOLD }}>{pagam} {pagam === 1 ? "venda" : "vendas"}</b> de {brl(porVenda)} {pagam === 1 ? "paga" : "pagam"} o mês.
+        </p>
+      )}
       <a href={montar(linkDe(escolha))} target="_blank" rel="noopener noreferrer" onClick={aoClicarCheckout}
         className="w-full h-[54px] rounded-[16px] inline-flex items-center justify-center text-[14.5px] font-black tracking-[.02em] active:translate-y-[1px]"
         style={{ background: "linear-gradient(180deg,#FFF1B3 0%,#FFC800 55%,#D9A800 100%)", color: "#1A1200", boxShadow: "0 10px 24px -12px rgba(255,200,0,.8)" }}>
