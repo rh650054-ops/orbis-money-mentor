@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Generates the two VANT feedback sounds as WAV files for the iPhone's native side.
+"""Generates the block-end sound as a WAV file for the iPhone's native side.
 
-  python3 scripts/gerar-sons-vant.py        # rewrites ios/App/App/vant-venda.wav and vant-bloco.wav
+  python3 scripts/gerar-sons-vant.py        # rewrites ios/App/App/vant-bloco.wav
 
-They are ORIGINAL sounds, synthesised from the numbers below (plain sine / triangle partials with
+It is an ORIGINAL sound, synthesised from the numbers below (plain sine / triangle partials with
 a soft attack and an exponential decay). No sample, no recording, no third-party audio.
 The same partials are played inside the app by src/shared/lib/feedback-venda.ts (Web Audio):
-keep the two lists identical, so a sale sounds the same in the app and on the lock screen.
+keep the two lists identical, so the block end sounds the same in the app and in the notification.
 
-  vant-venda.wav  sale saved: two quick rising notes with a faint shimmer (0.4 s)
   vant-bloco.wav  block over: three calm falling notes that settle (about 1.1 s)
 
-Used by: the Live Activity alert of a sale confirmed from the lock screen, and the local
-notification of the block's end (ios/App/VantQuickCompartilhado/QuickIntents.swift, QuickAviso).
+The sale sound (vant-venda.wav) is a recording since 29/12/2026: see src/shared/lib/som-de-venda-dados.ts.
+
+Used by: the local notification of the block's end (ios/App/VantQuickCompartilhado/QuickIntents.swift, QuickAviso).
 """
 import math
 import struct
@@ -21,7 +21,6 @@ from pathlib import Path
 
 TAXA = 44_100
 # (frequency Hz, start s, length s, peak gain, wave)
-SOM_VENDA = [(1174.66, 0.00, 0.16, 0.16, "sine"), (1760.00, 0.07, 0.33, 0.14, "sine"), (3520.00, 0.07, 0.18, 0.03, "sine")]
 SOM_FIM_DO_BLOCO = [(783.99, 0.00, 0.50, 0.16, "triangle"), (659.25, 0.16, 0.50, 0.15, "triangle"),
                     (523.25, 0.32, 0.80, 0.16, "triangle"), (1046.50, 0.32, 0.60, 0.05, "sine")]
 ATAQUE = 0.012
@@ -60,6 +59,5 @@ def gerar(parciais, destino: Path) -> None:
 
 if __name__ == "__main__":
     pasta = Path(__file__).resolve().parent.parent / "ios" / "App" / "App"
-    gerar(SOM_VENDA, pasta / "vant-venda.wav")
     gerar(SOM_FIM_DO_BLOCO, pasta / "vant-bloco.wav")
-    print("ok:", ", ".join(p.name for p in sorted(pasta.glob("vant-*.wav"))))
+    print("ok: vant-bloco.wav")

@@ -5,13 +5,15 @@
  *  - a sale is announced only after it is safely kept (server or the phone's persistent queue): the
  *    callers invoke vendaSalva() after that write, never before, and never from the sync code;
  *  - one announcement per sale id and per block (the sync delivering it later is not a new sale);
- *  - both sounds are synthesised here (Web Audio): no file, no third-party audio. Web Audio on the
- *    iPhone follows the silent switch and mixes with whatever the vendor is listening to;
+ *  - the sale sound is a short recording kept inside the app's code (som-de-venda-dados.ts, 29/12); the
+ *    block-end sound is synthesised here. Both go through Web Audio, which on the iPhone follows the
+ *    silent switch and mixes with whatever the vendor is listening to;
  *  - "Sons" and "Vibração" in Configurações turn each one off (read at call time, so the choice
  *    holds after the app restarts without opening that screen);
  *  - the iPhone has no navigator.vibrate: its haptics come from the native side, plugged in by
  *    VANT Quick (usarVibracaoNativa). The phone's own "System Haptics" setting still rules there. */
 import { plataforma } from "./platform";
+import { SOM_DE_VENDA_MP3 } from "./som-de-venda-dados";
 
 export const CHAVE_SONS = "orbis_sounds_enabled";
 export const CHAVE_VIBRACAO = "vant_vibracao_ativa";
@@ -35,12 +37,6 @@ export function definirVibracao(ativa: boolean): void {
 /** One partial of a sound: frequency (Hz), start (s), length (s), peak gain, wave. */
 export interface Parcial { f: number; t: number; d: number; p: number; onda?: OscillatorType }
 
-/** Sale saved: two quick rising notes with a faint shimmer, 0.4 s. */
-export const SOM_VENDA: readonly Parcial[] = [
-  { f: 1174.66, t: 0, d: 0.16, p: 0.16 },
-  { f: 1760, t: 0.07, d: 0.33, p: 0.14 },
-  { f: 3520, t: 0.07, d: 0.18, p: 0.03 },
-];
 /** Block over: three calm falling notes that settle, about 1.1 s. Nothing like the sale sound. */
 export const SOM_FIM_DO_BLOCO: readonly Parcial[] = [
   { f: 783.99, t: 0, d: 0.5, p: 0.16, onda: "triangle" },
@@ -51,6 +47,7 @@ export const SOM_FIM_DO_BLOCO: readonly Parcial[] = [
 export const duracao = (som: readonly Parcial[]): number => Math.max(...som.map((x) => x.t + x.d));
 
 let ctx: AudioContext | null = null;
+let venda: Promise<AudioBuffer | null> | null = null;
 function contexto(): AudioContext | null {
   if (typeof window === "undefined") return null;
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -59,12 +56,39 @@ function contexto(): AudioContext | null {
   return ctx;
 }
 
+/** The sale sound, decoded once. The callback form also works on older iPhones, whose
+ *  decodeAudioData returns no promise. A failure is not kept: the next sale tries again. */
+function somDaVenda(c: AudioContext): Promise<AudioBuffer | null> {
+  venda ??= new Promise<AudioBuffer>((ok, erro) => {
+    const bytes = Uint8Array.from(atob(SOM_DE_VENDA_MP3), (x) => x.charCodeAt(0));
+    void c.decodeAudioData(bytes.buffer, ok, erro)?.catch(erro);
+  }).catch(() => { venda = null; return null; });
+  return venda;
+}
+
 /** Call INSIDE the tap, before any await: the iPhone only lets audio start from a user gesture.
  *  The sound itself plays later, when the sale is saved. */
 export function preparar(): void {
   if (!sonsLigados()) return;
   const c = contexto();
-  if (c && c.state !== "running") void c.resume().catch(() => { /* stays silent */ });
+  if (!c) return;
+  if (c.state !== "running") void c.resume().catch(() => { /* stays silent */ });
+  void somDaVenda(c); // ready before the sale is saved
+}
+
+async function tocarVenda(): Promise<void> {
+  if (!sonsLigados()) return;
+  const c = contexto();
+  if (!c) return;
+  try {
+    if (c.state !== "running") void c.resume().catch(() => { /* stays silent */ });
+    const som = await somDaVenda(c);
+    if (!som) return;
+    const f = c.createBufferSource();
+    f.buffer = som;
+    f.connect(c.destination);
+    f.start();
+  } catch { /* a sound must never break a sale */ }
 }
 
 function tocar(som: readonly Parcial[]): void {
@@ -112,7 +136,7 @@ function primeiraVez(chave: string): boolean {
 /** The sale is saved (server or persistent queue). Returns false when this id was already announced. */
 export function vendaSalva(id?: string | null): boolean {
   if (id && !primeiraVez(`venda:${id}`)) return false;
-  tocar(SOM_VENDA);
+  void tocarVenda();
   vibrar("venda");
   return true;
 }
@@ -133,4 +157,4 @@ export function blocoEncerrado(o: { chave: string; fimMs?: number | null; agoraM
 }
 
 /** Tests only. */
-export function _zerar(): void { jaAvisadas.clear(); ctx = null; nativa = null; }
+export function _zerar(): void { jaAvisadas.clear(); ctx = null; venda = null; nativa = null; }
