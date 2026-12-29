@@ -59,7 +59,10 @@ describe("corrida do ranking: o dinheiro acompanha o lugar", () => {
       const meu = totalEm(o, c.antes, c.depois, antesDeHoje, c.total, totais);
       expect(meu).toBeGreaterThanOrEqual(anterior - 1e-9);
       anterior = meu;
-      for (const [j, total] of totais) (vizinho(j, o).d < 0 ? expect(total).toBeGreaterThanOrEqual(meu - 1e-9) : expect(total).toBeLessThanOrEqual(meu + 1e-9));
+      for (const [j, total] of totais) {
+        if (vizinho(j, o).d < 0) expect(total).toBeGreaterThanOrEqual(meu - 1e-9);
+        else expect(total).toBeLessThanOrEqual(meu + 1e-9);
+      }
       if (fim) break;
     }
     expect(anterior).toBe(c.total);

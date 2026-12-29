@@ -18,15 +18,15 @@ export function ProdutoEPreco({ onPronto }: { onPronto: (p: PrimeiroProduto) => 
     }>
       <Titulo linha="O que você vende," ouro="e por quanto?" />
       {/* three and two: the names always fit, on any phone */}
-      <div className="mt-6 grid grid-cols-6 gap-2.5" role="group" aria-label="Produto">
+      <div className="mt-7 grid grid-cols-6 gap-3" role="group" aria-label="Produto">
         {PRODUTOS.map((p, i) => {
           const ligado = p.id === id;
           return (
             <button key={p.id} type="button" aria-pressed={ligado} onClick={() => { setId(p.id); setPreco(p.preco); }}
-              className={`orbis-press relative rounded-[20px] pt-3.5 pb-3 ${i < 3 ? "col-span-2" : "col-span-3"}`} style={ligado ? CARTAO_LIGADO : { background: "linear-gradient(170deg,#191919,#0C0C0C)", border: "1.5px solid rgba(255,255,255,.10)" }}>
-              <span aria-hidden key={String(ligado)} className={`mx-auto flex items-center justify-center w-[54px] h-[54px] rounded-full text-[30px] leading-none ${ligado ? "vant-pula" : ""}`}
+              className={`orbis-press relative rounded-[22px] pt-5 pb-4 ${i < 3 ? "col-span-2" : "col-span-3"}`} style={ligado ? CARTAO_LIGADO : { background: "linear-gradient(170deg,#191919,#0C0C0C)", border: "1.5px solid rgba(255,255,255,.10)" }}>
+              <span aria-hidden key={String(ligado)} className={`mx-auto flex items-center justify-center w-[60px] h-[60px] rounded-full text-[32px] leading-none ${ligado ? "vant-pula" : ""}`}
                 style={{ background: ligado ? "radial-gradient(circle, rgba(245,184,0,.45), rgba(245,184,0,.05) 72%)" : "radial-gradient(circle, rgba(255,255,255,.09), transparent 72%)" }}>{p.emoji}</span>
-              <span className="block mt-1.5 text-[15px] font-extrabold" style={{ color: ligado ? "#FFE49A" : "#F4F1EA" }}>{p.id}</span>
+              <span className="block mt-2 text-[16px] font-extrabold" style={{ color: ligado ? "#FFE49A" : "#F4F1EA" }}>{p.id}</span>
               {ligado && <span aria-hidden className="vant-pula absolute top-2 right-2 w-5 h-5 rounded-full flex items-center justify-center" style={{ background: "#F5B800", color: "#1A1200" }}><Check size={13} strokeWidth={4} /></span>}
             </button>
           );

@@ -77,7 +77,7 @@ export function CorridaRanking({ corrida: c, porVenda, exemplo = false, botao = 
           ) : fim ? <p className="text-[15px] font-extrabold" style={{ color: VERDE }}>Você segurou o seu lugar</p> : null}
         </div>
 
-        <div className="relative overflow-hidden -mx-2 px-2 mt-1 h-[clamp(238px,43dvh,400px)]" style={{ maskImage: "linear-gradient(transparent, #000 16%, #000 84%, transparent)", WebkitMaskImage: "linear-gradient(transparent, #000 16%, #000 84%, transparent)" }}>
+        <div className="relative overflow-hidden -mx-2 px-2 mt-1 h-[clamp(238px,46dvh,440px)]" style={{ maskImage: "linear-gradient(transparent, #000 16%, #000 84%, transparent)", WebkitMaskImage: "linear-gradient(transparent, #000 16%, #000 84%, transparent)" }}>
           <div className="absolute inset-x-3 inset-y-0">
             {perto.map((j) => {
               const p = porIndice.get(j);
