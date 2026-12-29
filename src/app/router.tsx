@@ -49,6 +49,7 @@ function IrParaCrm() {
 const MeuExtrato = lazyWithReload(() => import("@/pages/MeuExtrato"));
 const RaioXExtrato = lazyWithReload(() => import("@/pages/RaioXExtrato"));
 const Install = lazyWithReload(() => import("@/pages/Install"));
+const TesteComecoPage = lazyWithReload(() => import("@/features/comeco/routes/teste-comeco-page"));
 const OnboardingNovo = lazyWithReload(() => import("@/pages/onboarding/OnboardingNovo"));
 const ModoOffline = lazyWithReload(() => import("@/pages/ModoOffline"));
 const NotFound = lazyWithReload(() => import("@/pages/NotFound"));
@@ -124,6 +125,7 @@ export function AppRouter() {
           <Route path="/force-password-change" element={<ForcePasswordChange />} />
           <Route path="/payment" element={<Payment />} />
           <Route path="/benefits" element={<Benefits />} />
+          <Route path="/teste-comeco" element={<TesteComecoPage />} />
           <Route path="/install" element={<Install />} />
           {/* Onboarding 2.0 (contas novas): fora do Layout — sem nav, tela cheia */}
           <Route path="/onboarding-novo" element={<OnboardingNovo />} />
