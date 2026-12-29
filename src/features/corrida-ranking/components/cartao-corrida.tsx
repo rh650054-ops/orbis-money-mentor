@@ -9,7 +9,7 @@ import { formatCurrency } from "@/shared/lib/utils";
 const Linha = memo(LinhaDoRanking);
 const semValor = () => "";
 
-interface Pessoa { nome: string | null | undefined; foto: string | null | undefined; total: number; verificado?: boolean | null; visto?: string | null }
+interface Pessoa { nome?: string | null; foto?: string | null; total: number; verificado?: boolean | null; visto?: string | null }
 const entrada = (id: string, p: Pessoa): LeaderboardEntry => ({
   id, user_id: id, nome_usuario: p.nome ?? null, avatar_url: p.foto ?? null, verificado: !!p.verificado, last_active_at: p.visto ?? null, faturamento_total_mes: p.total,
   mes_referencia: "", dias_trabalhados_mes: 0, constancia_maior_streak: 0, constancia_streak_atual: 0, posicao_faturamento: null, posicao_constancia: null,
