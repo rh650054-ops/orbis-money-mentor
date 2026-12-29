@@ -35,11 +35,36 @@ export function definirVibracao(ativa: boolean): void {
 /** One partial of a sound: frequency (Hz), start (s), length (s), peak gain, wave. */
 export interface Parcial { f: number; t: number; d: number; p: number; onda?: OscillatorType }
 
-/** Sale saved: two quick rising notes with a faint shimmer, 0.4 s. */
+/** Sale saved (Rick, 29/12/2026: the cash-register sound of a video he sent). An ORIGINAL sound in
+ *  that style, built only from the numbers below, never from the recording: a drawer that slides and
+ *  clicks (three short bursts of inharmonic partials over a low knock), then one counter bell at
+ *  0.17 s that rings out. 1.11 s, still shorter than the block-end sound. Much louder than the two
+ *  notes it replaces (0.8 peak against 0.16), so it carries on the street. */
 export const SOM_VENDA: readonly Parcial[] = [
-  { f: 1174.66, t: 0, d: 0.16, p: 0.16 },
-  { f: 1760, t: 0.07, d: 0.33, p: 0.14 },
-  { f: 3520, t: 0.07, d: 0.18, p: 0.03 },
+  { f: 196, t: 0, d: 0.08, p: 0.26, onda: "triangle" },
+  { f: 2870, t: 0, d: 0.055, p: 0.13 },
+  { f: 4130, t: 0.0015, d: 0.053, p: 0.121 },
+  { f: 5390, t: 0.003, d: 0.051, p: 0.112 },
+  { f: 6710, t: 0.0045, d: 0.055, p: 0.103 },
+  { f: 7930, t: 0, d: 0.053, p: 0.094 },
+  { f: 9170, t: 0.0015, d: 0.051, p: 0.084 },
+  { f: 3140, t: 0.07, d: 0.05, p: 0.12 },
+  { f: 4560, t: 0.0715, d: 0.048, p: 0.112 },
+  { f: 5950, t: 0.073, d: 0.046, p: 0.103 },
+  { f: 7350, t: 0.0745, d: 0.05, p: 0.095 },
+  { f: 8610, t: 0.07, d: 0.048, p: 0.086 },
+  { f: 247, t: 0.13, d: 0.07, p: 0.2, onda: "triangle" },
+  { f: 3620, t: 0.13, d: 0.05, p: 0.1 },
+  { f: 5210, t: 0.1315, d: 0.048, p: 0.093 },
+  { f: 6480, t: 0.133, d: 0.046, p: 0.086 },
+  { f: 8240, t: 0.1345, d: 0.05, p: 0.079 },
+  { f: 1244.51, t: 0.17, d: 0.94, p: 0.18 },
+  { f: 1258, t: 0.17, d: 0.7, p: 0.07 },
+  { f: 3285, t: 0.17, d: 0.9, p: 0.28 },
+  { f: 3297, t: 0.17, d: 0.6, p: 0.1 },
+  { f: 6010, t: 0.17, d: 0.62, p: 0.24 },
+  { f: 9680, t: 0.17, d: 0.26, p: 0.08 },
+  { f: 622.25, t: 0.17, d: 0.35, p: 0.07, onda: "triangle" },
 ];
 /** Block over: three calm falling notes that settle, about 1.1 s. Nothing like the sale sound. */
 export const SOM_FIM_DO_BLOCO: readonly Parcial[] = [
@@ -67,25 +92,35 @@ export function preparar(): void {
   if (c && c.state !== "running") void c.resume().catch(() => { /* stays silent */ });
 }
 
-function tocar(som: readonly Parcial[]): void {
+/** Schedules the partials of a sound on an audio context. */
+export function agendar(c: AudioContext, som: readonly Parcial[]): void {
+  const agora = c.currentTime + 0.01;
+  for (const x of som) {
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = x.onda ?? "sine";
+    o.frequency.value = x.f;
+    g.gain.setValueAtTime(0.0001, agora + x.t);
+    g.gain.exponentialRampToValueAtTime(x.p, agora + x.t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, agora + x.t + x.d);
+    o.connect(g); g.connect(c.destination);
+    o.start(agora + x.t); o.stop(agora + x.t + x.d + 0.02);
+  }
+}
+
+function tocar(som: readonly Parcial[], agendarSom = agendar): void {
   if (!sonsLigados()) return;
   const c = contexto();
   if (!c) return;
   try {
     if (c.state !== "running") void c.resume().catch(() => { /* stays silent */ });
-    const agora = c.currentTime + 0.01;
-    for (const x of som) {
-      const o = c.createOscillator(), g = c.createGain();
-      o.type = x.onda ?? "sine";
-      o.frequency.value = x.f;
-      g.gain.setValueAtTime(0.0001, agora + x.t);
-      g.gain.exponentialRampToValueAtTime(x.p, agora + x.t + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, agora + x.t + x.d);
-      o.connect(g); g.connect(c.destination);
-      o.start(agora + x.t); o.stop(agora + x.t + x.d + 0.02);
-    }
+    agendarSom(c, som);
   } catch { /* a sound must never break a sale */ }
 }
+
+/** TEST ONLY (features/som-teste, preview links): plays another sale sound in place of SOM_VENDA.
+ *  Null everywhere else. Goes away with that folder before production. */
+let vendaDeTeste: ((c: AudioContext) => void) | null = null;
+export function usarSomDeVendaDeTeste(f: ((c: AudioContext) => void) | null): void { vendaDeTeste = f; }
 
 export type Toque = "venda" | "bloco";
 let nativa: ((t: Toque) => void) | null = null;
@@ -112,7 +147,7 @@ function primeiraVez(chave: string): boolean {
 /** The sale is saved (server or persistent queue). Returns false when this id was already announced. */
 export function vendaSalva(id?: string | null): boolean {
   if (id && !primeiraVez(`venda:${id}`)) return false;
-  tocar(SOM_VENDA);
+  tocar(SOM_VENDA, vendaDeTeste ?? agendar);
   vibrar("venda");
   return true;
 }
@@ -133,4 +168,4 @@ export function blocoEncerrado(o: { chave: string; fimMs?: number | null; agoraM
 }
 
 /** Tests only. */
-export function _zerar(): void { jaAvisadas.clear(); ctx = null; nativa = null; }
+export function _zerar(): void { jaAvisadas.clear(); ctx = null; nativa = null; vendaDeTeste = null; }

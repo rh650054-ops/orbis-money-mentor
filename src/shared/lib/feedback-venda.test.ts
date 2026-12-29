@@ -30,9 +30,9 @@ describe("feedback da venda e do fim do bloco", () => {
     (navigator as unknown as { vibrate: (p: unknown) => boolean }).vibrate = (p) => { vibrou.push(p); return true; };
   });
 
-  it("som da venda é curto (0,3 a 0,5 s) e diferente do som de fim de bloco", () => {
+  it("som da venda é curto (até 1,1 s) e diferente do som de fim de bloco", () => {
     expect(duracao(SOM_VENDA)).toBeGreaterThanOrEqual(0.3);
-    expect(duracao(SOM_VENDA)).toBeLessThanOrEqual(0.5);
+    expect(duracao(SOM_VENDA)).toBeLessThanOrEqual(1.11); // 29/12: gaveta e sino de caixa registradora
     expect(SOM_FIM_DO_BLOCO.map((x) => x.f)).not.toEqual(SOM_VENDA.map((x) => x.f));
     expect(duracao(SOM_FIM_DO_BLOCO)).toBeGreaterThan(duracao(SOM_VENDA));
   });
@@ -44,6 +44,25 @@ describe("feedback da venda e do fim do bloco", () => {
     const comOnda = (som: typeof SOM_VENDA) => som.map((x) => ({ f: x.f, t: x.t, d: x.d, p: x.p, onda: x.onda ?? "sine" }));
     expect(lista("SOM_VENDA")).toEqual(comOnda(SOM_VENDA));
     expect(lista("SOM_FIM_DO_BLOCO")).toEqual(comOnda(SOM_FIM_DO_BLOCO));
+  });
+
+  it("som da venda não estoura: a soma das notas fica abaixo do volume máximo", () => {
+    const TAXA = 44_100;
+    let pico = 0;
+    for (let i = 0; i < duracao(SOM_VENDA) * TAXA; i++) {
+      const t = i / TAXA;
+      let soma = 0;
+      for (const x of SOM_VENDA) {
+        const u = t - x.t;
+        if (u < 0 || u > x.d) continue;
+        const env = u < 0.012 ? 0.0001 * (x.p / 0.0001) ** (u / 0.012) : x.p * (0.0001 / x.p) ** ((u - 0.012) / (x.d - 0.012));
+        const seno = Math.sin(2 * Math.PI * x.f * u);
+        soma += env * (x.onda === "triangle" ? (2 / Math.PI) * Math.asin(seno) : seno);
+      }
+      pico = Math.max(pico, Math.abs(soma));
+    }
+    expect(pico).toBeGreaterThan(0.5);
+    expect(pico).toBeLessThan(0.95);
   });
 
   it("venda salva: toca o som e vibra de leve", () => {
