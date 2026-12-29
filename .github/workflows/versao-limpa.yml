@@ -44,7 +44,7 @@ jobs:
         run: |
           npm run build && mv dist dist-site
           git worktree add -q ../b59 d0b0dc85
-          git -C ../b59 -c user.name=ci -c user.email=ci@localhost merge -q --no-edit "$(git merge-base HEAD origin/main)"
+          git -C ../b59 -c user.name=ci -c user.email=ci@localhost merge -q -X theirs --no-edit "$(git merge-base HEAD origin/main)"
           ln -s "$PWD/node_modules" ../b59/node_modules
           (cd ../b59 && npm run build) && mv ../b59/dist dist-site-59
       - name: What changed in the site
