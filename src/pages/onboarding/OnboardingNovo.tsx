@@ -28,7 +28,7 @@ import { useCountUp, useReducedMotion } from "@/shared/motion";
 import { calcularPlano, salvarPlano, marcarPlanoRevelado, type PlanoDoCorre } from "@/shared/onboarding/plano";
 import { Rochas } from "@/shared/onboarding/rochas";
 import { useFixarNaTela } from "@/shared/onboarding/fixar";
-import { ComecoNovo, useComeco } from "@/features/comeco";
+import { ComecoNovo, marcarComecoTerminado, useComeco, useOndeParou } from "@/features/comeco";
 import { EditPlanningModal } from "@/components/EditPlanningModal";
 
 type Etapa = "ato1" | "ato2" | "ato3" | "fixar" | "meta";
@@ -75,11 +75,12 @@ export default function OnboardingNovo() {
   // 27/12 (Rick): new accounts live the new start (features/comeco). Without the server side, switched
   // off or without an answer in 3 s, the screens below stay exactly as they were.
   const { data: comeco, isPending: esperandoComeco } = useComeco(user?.id);
+  const { data: parou, isPending: esperandoParou } = useOndeParou(user?.id);
   const [cansou, setCansou] = useState(false);
   useEffect(() => { const t = window.setTimeout(() => setCansou(true), 3000); return () => window.clearTimeout(t); }, []);
   // decided once: an answer that arrives late does not take the person out of the old screens
   const caminho = useRef<"novo" | "antigo" | null>(null);
-  if (caminho.current === null && user?.id) {
+  if (caminho.current === null && user?.id && (!esperandoParou || cansou)) {
     if (comeco && (comeco.pode_marcar || (comeco.novo && comeco.combinado))) caminho.current = "novo";
     else if (!esperandoComeco || cansou) caminho.current = "antigo";
   }
@@ -112,8 +113,11 @@ export default function OnboardingNovo() {
     supabase.from("profiles").update({ onboarding_step: n }).eq("user_id", user.id)
       .then(({ error }) => { if (error) avisar.erro("OnboardingNovo: gravar passo", error); }, (e: unknown) => avisar.erro("OnboardingNovo: gravar passo", e));
   };
-  useEffect(() => { gravarPasso(1); /* chegou no Ato 1 */ // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  // first screen of either start; whoever goes on from a later step keeps it
+  const via = caminho.current;
+  const doInicio = via === "antigo" || (via === "novo" && !comeco?.combinado && (parou?.passo ?? "produto") === "produto");
+  useEffect(() => { if (doInicio) gravarPasso(1); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, doInicio]);
 
   /* Troca de etapa com o MESMO respiro sempre: fade-out 200ms → próxima
      entra com orbis-card-in. Uma transição só, igual ao resto do app. */
@@ -141,6 +145,7 @@ export default function OnboardingNovo() {
 
   const concluir = async (rota = "/defcon?treino=1&primeiro=1") => {
     if (user?.id) {
+      marcarComecoTerminado(user.id);
       try {
         const { error } = await supabase.from("profiles")
           .update({ onboarding_completed: true, onboarding_step: 6 })
@@ -186,7 +191,7 @@ export default function OnboardingNovo() {
   if (caminho.current === "novo" && comeco && user?.id) {
     return (
       <>
-        <ComecoNovo userId={user.id} estado={comeco} fixar={telaFixar} onPasso={gravarPasso}
+        <ComecoNovo userId={user.id} estado={comeco} parou={parou} fixar={telaFixar} onPasso={gravarPasso}
           onTreino={(depois) => { marcarPlanoRevelado(user.id); void concluir(`/defcon?treino=1&primeiro=1&depois=${depois}`); }} />
         <div className="fixed inset-x-0 top-0 z-[60] h-0">{botaoPular}</div>
       </>

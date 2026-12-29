@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { avisar } from "@/shared/lib/avisar";
 import { carregarPlano, salvarHoraInicio, salvarPlano, type PlanoCalculado } from "@/shared/onboarding/plano";
 import { useCriarPrimeiroProduto } from "../api/use-gravar";
-import { useResponderQuando, type RespostaQuando } from "../api/use-comeco";
+import { useResponderQuando, type OndeParou, type RespostaQuando } from "../api/use-comeco";
 import { diaDeVenda, diasPraVender, somarDias } from "../lib/dias";
 import { montarPlano } from "../lib/plano-do-comeco";
 import { useAvisos } from "../lib/use-avisos";
@@ -22,6 +22,8 @@ const NUMERO: Record<Passo, number> = { produto: 1, plano: 2, quando: 3, dia: 3,
 interface Props {
   userId: string;
   estado: EstadoComeco;
+  /** closed in the middle: the step and what was saved; null = from the first screen */
+  parou?: OndeParou | null;
   /** the "fixe na tela inicial" step; null when the app is already installed */
   fixar: ((aoConcluir: () => void) => ReactNode) | null;
   /** how far each account got (profiles.onboarding_step) */
@@ -29,11 +31,11 @@ interface Props {
   onTreino: (depois: "agora" | "marcado") => void;
 }
 
-export function ComecoNovo({ userId, estado, fixar, onPasso, onTreino }: Props) {
+export function ComecoNovo({ userId, estado, parou, fixar, onPasso, onTreino }: Props) {
   // closed the app after answering "quando": goes on from there, nothing is asked twice
-  const [passo, setPasso] = useState<Passo>(estado.combinado ? "aviso" : "produto");
-  const [preco, setPreco] = useState(10);
-  const [plano, setPlano] = useState<PlanoCalculado>(() => montarPlano(4800, 6, estado.combinado?.hora ?? 9));
+  const [passo, setPasso] = useState<Passo>(estado.combinado ? "aviso" : parou?.passo ?? "produto");
+  const [preco, setPreco] = useState(parou?.preco ?? 10);
+  const [plano, setPlano] = useState<PlanoCalculado>(() => parou?.plano ?? montarPlano(4800, 6, estado.combinado?.hora ?? 9));
   const produto = useCriarPrimeiroProduto(userId);
   const responder = useResponderQuando(userId);
   const avisos = useAvisos(userId, estado, plano.diaria);
