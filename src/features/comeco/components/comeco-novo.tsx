@@ -1,6 +1,7 @@
 /* The first minutes of a new account (Rick, 27/12/2026): product and price -> the plan -> when to sell ->
    (day, notice, home screen) -> the practice run. Everything is saved as it goes. */
 import { useEffect, useState, type ReactNode } from "react";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 import { avisar } from "@/shared/lib/avisar";
 import { carregarPlano, salvarHoraInicio, salvarPlano, type PlanoCalculado } from "@/shared/onboarding/plano";
 import { useCriarPrimeiroProduto } from "../api/use-gravar";
@@ -66,15 +67,16 @@ export function ComecoNovo({ userId, estado, fixar, onPasso, onTreino }: Props) 
         ir("plano");
       }} />;
     case "plano":
-      return <MontaPlano preco={preco} onSalvar={(p) => { setPlano(p); void salvarPlano(userId, p); ir("quando"); }} />;
+      return <MontaPlano preco={preco} onSalvar={(p) => { setPlano(p); void salvarPlano(userId, p); if (ALVO_IOS && !estado.pode_marcar) onTreino("agora"); else ir("quando"); }} />;
     case "quando":
       return <QuandoVender salvando={responder.isPending} onAgora={agora} onOutro={() => ir("dia")}
         onAmanha={() => mandar({ tipo: "dia", dia: somarDias(hoje, 1), hora }, () => ir("aviso"))} />;
     case "dia":
       return <DiaEHora dias={diasPraVender(hoje, cadastro)} cadastro={cadastro} diaria={plano.diaria} data={null} hora={hora} salvando={responder.isPending}
-        onAgora={agora} onDepois={() => ir("perguntar")} textoDepois="ainda não sei"
+        onAgora={agora} onDepois={() => (ALVO_IOS ? depoisDoAviso() : ir("perguntar"))} textoDepois="ainda não sei"
         onMarcar={(dia, h) => mandar({ tipo: "dia", dia, hora: h }, () => ir("aviso"))} />;
     case "perguntar":
+      if (ALVO_IOS) return null; // asking later is a browser notice
       return <QuandoPerguntar salvando={responder.isPending} onVoltar={() => ir("dia")} onNaoPrecisa={depoisDoAviso}
         onPerguntar={(quando) => mandar({ tipo: "perguntar", quando, hora }, () => ir("aviso"))} />;
     case "aviso": {

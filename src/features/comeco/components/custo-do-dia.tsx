@@ -1,7 +1,8 @@
 /* First step of the closing: what was spent today. Saved as the day's costs, the same rows of the "Custo" button. */
-import { useState } from "react";
+import { useState, type ComponentType } from "react";
 import { useNavigate } from "react-router-dom";
-import { soComAssinatura } from "@/shared/components/assinatura-loja";
+import { SemVendaNoIphone, soComAssinatura } from "@/shared/components/assinatura-loja";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 import type { CustoDigitado } from "../api/use-gravar";
 import { reais } from "../lib/dias";
 import { Casca, Titulo } from "./casca";
@@ -12,7 +13,7 @@ const TIPOS = [
   { nome: "Transporte", categoria: "Transporte", icone: "🚗" }, { nome: "Outro", categoria: "Outros", icone: "➕" },
 ] as const;
 
-const CartaoPro = soComAssinatura(function CartaoPro({ exemplo }: { exemplo: boolean }) {
+const CartaoPro: ComponentType<{ exemplo: boolean }> = ALVO_IOS ? SemVendaNoIphone : soComAssinatura(function CartaoPro({ exemplo }: { exemplo: boolean }) {
   const navigate = useNavigate();
   return (
     <Caixa ouro>

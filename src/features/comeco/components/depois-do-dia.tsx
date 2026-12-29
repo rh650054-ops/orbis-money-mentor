@@ -1,6 +1,7 @@
 /* After "Finalizar dia" of a new account: at most one screen a day, then the app goes on as always. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 import { podeMostrarAssinatura } from "@/shared/lib/cobranca-loja";
 import { useComeco, useResumoDoComeco } from "../api/use-comeco";
 import { telaDepoisDoDia } from "../lib/fechamento";
@@ -31,7 +32,8 @@ export function DepoisDoDia({ userId, fixar, onSair }: Props) {
   if (tela.current === undefined && !carregando) {
     tela.current = !resumo || jaViuDepoisDoDia(userId, resumo.hoje) ? null : telaDepoisDoDia(resumo);
   }
-  const vende = podeMostrarAssinatura();
+  // the iPhone shows the same offers with Apple's plans (./ofertas.ios); the bank preview is a page of the site
+  const vende = ALVO_IOS || podeMostrarAssinatura();
   const t = tela.current;
   const nada = desistiu || t === null || (t === "ultimo" && !vende);
   const sair = useRef(onSair);
@@ -47,7 +49,7 @@ export function DepoisDoDia({ userId, fixar, onSair }: Props) {
   // whoever began selling right away has not seen this step yet
   if (fixando && fixar) return <Casca><div className="-mt-14">{fixar(onSair)}</div></Casca>;
   if (t === "dia1") {
-    return <Dia1Feito resumo={resumo} contexto={{ diaria, lugarAntes: lugarGuardado(userId), abriu: testados(userId), temPlano: vende }} hora={estado?.combinado?.hora ?? plano.data?.horaInicio ?? null}
+    return <Dia1Feito resumo={resumo} contexto={{ diaria, lugarAntes: lugarGuardado(userId), abriu: testados(userId), temPlano: !ALVO_IOS && vende }} hora={estado?.combinado?.hora ?? plano.data?.horaInicio ?? null}
       onPronto={async () => { await avisos.pedirSemPrender(); if (fixar) setFixando(true); else onSair(); }} />;
   }
   if (t === "ultimo") return <UltimoDia resumo={resumo} metaMensal={plano.data?.metaMensal ?? 0} onPlano={() => navigate("/planos")} onDepois={onSair} />;

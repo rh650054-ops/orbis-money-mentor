@@ -2,6 +2,7 @@
    example numbers (costs -> ranking -> report), then the deal. */
 import { useState } from "react";
 import { CorridaRanking, corridaDeExemplo, prepararSom } from "@/features/corrida-ranking";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 import { avisar } from "@/shared/lib/avisar";
 import { useResponderQuando } from "../api/use-comeco";
 import { diaDeVenda, reais } from "../lib/dias";
@@ -71,7 +72,7 @@ export function FimDoTreino({ userId, estado, depois, preco, onVender, onInicio 
       <Caixa>
         <Linha nome="Meta do dia" valor={reais(diaria)} cor={COR.ouro} />
         {c && <Linha nome="Teste grátis" valor="começa nesse dia" cor={COR.ok} />}
-        {c && <Linha nome="Aviso no celular" valor={c.tem_aviso ? "ligado" : "desligado"} />}
+        {!ALVO_IOS && c && <Linha nome="Aviso no celular" valor={c.tem_aviso ? "ligado" : "desligado"} />}
       </Caixa>
     </Casca>
   );

@@ -1,4 +1,5 @@
 /* The three ways in: now, tomorrow or another day (Rick, 27/12/2026). */
+import { ALVO_IOS } from "@/shared/lib/alvo";
 import { Casca, Fantasma, Titulo } from "./casca";
 import { Opcao } from "./pecas";
 
@@ -8,7 +9,7 @@ export function QuandoVender({ salvando, onAgora, onAmanha, onOutro }: { salvand
       <Titulo linha="Quando você" ouro="vai vender?" />
       <div className="mt-8 space-y-3">
         <Opcao titulo="Agora" texto="abre o DEFCON com um treino rápido" onClick={onAgora} disabled={salvando} />
-        <Opcao titulo="Amanhã" texto="te mostro como funciona e te chamo na hora" onClick={onAmanha} disabled={salvando} />
+        <Opcao titulo="Amanhã" texto={ALVO_IOS ? "te mostro como funciona e deixo tudo pronto" : "te mostro como funciona e te chamo na hora"} onClick={onAmanha} disabled={salvando} />
         <Opcao titulo="Outro dia" texto="até 7 dias, e o teste grátis espera" onClick={onOutro} disabled={salvando} />
       </div>
     </Casca>

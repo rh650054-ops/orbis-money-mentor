@@ -1,6 +1,7 @@
 /* Reads and writes of the new start. The tables are closed to the app: only the comeco_* functions. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createQueryKeys, supabase } from "@/shared/api";
+import { ALVO_IOS } from "@/shared/lib/alvo";
 import { estadoComecoSchema, resumoComecoSchema, type EstadoComeco, type ResumoComeco } from "../types";
 
 export const comecoKeys = createQueryKeys("comeco");
@@ -40,6 +41,7 @@ export function useResponderQuando(userId: string | undefined) {
     mutationFn: async (r: RespostaQuando) => {
       const { data, error } = r.tipo === "dia" ? await rpc("comeco_marcar", { p_dia: r.dia, p_hora: r.hora })
         : r.tipo === "agora" ? await rpc("comeco_agora", { p_hora: r.hora })
+        : ALVO_IOS ? { data: null, error: { message: "so_no_site" } } // asking later is a browser notice
         : await rpc("comeco_perguntar", { p_quando: r.quando, p_hora: r.hora });
       if (error) throw error;
       return estadoComecoSchema.parse(data);

@@ -1,4 +1,5 @@
 /* What shows after "Finalizar dia", and the sums of the offers. Pure: the numbers come from comeco_resumo(). */
+import { ALVO_IOS } from "@/shared/lib/alvo";
 import type { ItemDoDia } from "../components/pecas";
 import type { ResumoComeco } from "../types";
 import { reais } from "./dias";
@@ -40,7 +41,7 @@ export function listaDoDia(r: ResumoComeco, c: ContextoDoDia): { fazer: ItemDoDi
     testar: [
       { id: "sinal", titulo: "Caça-Sinal", texto: "Antes de sair: onde mais vendem", rota: "/spot-finder", feito: c.abriu.includes("sinal") },
       { id: "abordagem", titulo: "Marcar as abordagens", texto: "Vendendo: quantas viram venda", feito: r.abordagens_hoje > 0 },
-      pix ? { id: "banco", titulo: "Ver o banco conferir o Pix", texto: "Prévia do VANT Pro", rota: "/bank-connections", feito: c.abriu.includes("banco") }
+      !ALVO_IOS && pix ? { id: "banco", titulo: "Ver o banco conferir o Pix", texto: "Prévia do VANT Pro", rota: "/bank-connections", feito: c.abriu.includes("banco") }
         : { id: "relatorio", titulo: "Abrir seu relatório", texto: "Quanto vendeu, gastou e sobrou", rota: "/insights", feito: c.abriu.includes("relatorio") },
     ],
   };

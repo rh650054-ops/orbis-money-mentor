@@ -40,14 +40,16 @@ jobs:
       - name: iPhone bundle
         env: { VITE_COBRANCA_LOJA: apple }
         run: npm run build:ios && mv dist dist-ios
-      - name: The site, from this branch and from build 59
+      - name: The site, from this branch and from build 59 plus what main brought in
         run: |
           npm run build && mv dist dist-site
-          git worktree add -q ../b59 d0b0dc85 && ln -s "$PWD/node_modules" ../b59/node_modules
+          git worktree add -q ../b59 d0b0dc85
+          git -C ../b59 -c user.name=ci -c user.email=ci@localhost merge -q --no-edit "$(git merge-base HEAD origin/main)"
+          ln -s "$PWD/node_modules" ../b59/node_modules
           (cd ../b59 && npm run build) && mv ../b59/dist dist-site-59
       - name: What changed in the site
         run: node scripts/comparar-site.mjs dist-site-59 dist-site
-      - name: Open the iPhone bundle with three made-up accounts
+      - name: Open the iPhone bundle with made-up accounts
         run: |
           npm i --no-save --no-audit --no-fund playwright-core@1 >/dev/null
           node scripts/abrir-iphone.mjs dist-ios fotos
