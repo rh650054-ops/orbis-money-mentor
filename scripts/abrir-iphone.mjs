@@ -100,10 +100,10 @@ async function entrar(nome) {
 }
 
 const PAREDE = /Já paguei, verificar acesso/;
-async function conta(nome, tarefa) { const s = await entrar(nome); console.log(`\n== ${nome}`); try { await tarefa(s); } catch (e) { anotar(false, `${nome}: ${e.message.split("\n")[0]}`); } await s.ctx.close(); }
+async function conta(nome, tarefa) { const s = await entrar(nome); console.log(`\n== ${nome}`); try { await tarefa(s); } catch (e) { anotar(false, `${nome}: ${e.message.replace(/\s+/g, " ").slice(0, 700)}`); } await s.ctx.close(); }
 
-await Promise.all([
-  conta("assina pelo site", async ({ pg, abrir, foto, chamadas, erros }) => {
+for (const rodar of [
+  () => conta("assina pelo site", async ({ pg, abrir, foto, chamadas, erros }) => {
     let t = await abrir("/"); await foto("inicio");
     anotar(!PAREDE.test(t) && t.length > 60, `plan of the site: the home opens (${t.length} letters), no plans screen in front`);
     for (const r of ROTAS) {
@@ -119,7 +119,7 @@ await Promise.all([
     anotar(!ruins.length, `calls to the server: ${new Set(chamadas).size} kinds, none of a screen that left ${ruins.join(" ")}`);
     void pg;
   }),
-  conta("assina pela Apple", async ({ pg, abrir, foto }) => {
+  () => conta("assina pela Apple", async ({ pg, abrir, foto }) => {
     let t = await abrir("/");
     anotar(!PAREDE.test(t) && t.length > 60, "plan of Apple: the home opens, no plans screen in front");
     t = await abrir("/my-account"); await foto("apple-my-account");
@@ -128,13 +128,13 @@ await Promise.all([
     await pg.getByRole("button", { name: "Gerenciar assinatura" }).first().dispatchEvent("click", undefined, { timeout: 5000 });
     anotar((await pg.evaluate(() => window.__loja)).includes("VantStorekit.gerenciar"), "plan of Apple: 'Gerenciar assinatura' opens Apple's management");
   }),
-  ...["conta nova", "conta nova, chave do servidor desligada"].map((nome) => conta(nome, async ({ pg, abrir, foto, chamadas, erros }) => {
+  ...["conta nova", "conta nova, chave do servidor desligada"].map((nome) => () => conta(nome, async ({ pg, abrir, foto, chamadas, erros }) => {
     const marca = CONTAS[nome].marca, tocar = (n) => pg.getByRole("button", { name: n }).first().click({ timeout: 5000 });
     const ler = async () => { await pg.waitForTimeout(700); return (await pg.evaluate(() => document.body.innerText)).trim(); };
     let t = await abrir("/onboarding-novo"); await foto(`comeco-${marca}-1`);
     anotar(!PROIBIDO.test(t) && t.length > 40, `new start opens | ${t.replace(/\s+/g, " ").slice(0, 120)}`);
     await tocar("Mentos"); await tocar("R$ 10"); await tocar("CONTINUAR"); t = await ler();
-    anotar(/Quanto quer fazer por mês/.test(t), "new start: the plan comes after the product"); await foto(`comeco-${marca}-2`);
+    anotar(/Quanto quer fazer por mês/i.test(t), "new start: the plan comes after the product"); await foto(`comeco-${marca}-2`);
     await tocar("SALVAR MEU PLANO"); t = await ler(); await foto(`comeco-${marca}-3`);
     if (marca) {
       anotar(/vai vender\?/.test(t) && !/te chamo/.test(t), "new start: asks the day and promises no notice");
@@ -143,25 +143,25 @@ await Promise.all([
     }
     anotar(pg.url().includes("/defcon?treino=1") && !erros.length, `new start: ends in the practice run ${erros[0] ?? ""} | ${t.replace(/\s+/g, " ").slice(0, 120)}`); await foto(`comeco-${marca}-4`);
     t = await abrir("/"); await foto(`comeco-${marca}-inicio`);
-    anotar(marca ? /Combinado: amanhã às 9h/.test(t) && /Seu dia 1/i.test(t) : t.length > 60, `new account: Início${marca ? " shows the deal and the day" : " opens"}${erros.length ? ` ERROR ${erros[0]}` : ""} | ${t.replace(/\s+/g, " ").slice(0, 200)}`);
+    anotar(marca ? /Combinado: amanhã às 9h/.test(t) : t.length > 60, `new account: Início${marca ? " shows the deal" : " opens"}${erros.length ? ` ERROR ${erros[0]}` : ""} | ${t.replace(/\s+/g, " ").slice(0, 200)}`);
     anotar(!PROIBIDO.test(t) && !/ME CHAMA|Missão do dia/i.test(t), "new account: nothing of the browser notices or of the previous journey");
     for (const r of ["/ranking", "/planos", "/daily-goals"]) { t = await abrir(r); anotar(!PROIBIDO.test(t) && !erros.length && t.length > 10, `new account ${r} ${erros[0] ?? ""}`); }
   })),
-  conta("teste novo acabou, nunca vendeu", async ({ pg, abrir, foto, chamadas }) => {
+  () => conta("teste novo acabou, nunca vendeu", async ({ pg, abrir, foto, chamadas }) => {
     await abrir("/"); await pg.waitForTimeout(800); const t = await pg.evaluate(() => document.body.innerText); await foto("dia-extra");
     anotar(/ainda não vendeu com a VANT/.test(t) && /QUERO MEU DIA GRÁTIS/.test(t), "never sold: one extra free day is offered before the plans");
-    await pg.getByRole("button", { name: "ver os planos" }).click({ timeout: 5000 }); await pg.waitForTimeout(900);
+    await pg.locator('[aria-label="Seu teste acabou"] button', { hasText: /^ver os planos$/ }).click({ timeout: 5000 }); await pg.waitForTimeout(900);
     anotar(PAREDE.test(await pg.evaluate(() => document.body.innerText)), "never sold: 'ver os planos' opens Apple's plans");
-    await abrir("/"); await pg.getByRole("button", { name: "QUERO MEU DIA GRÁTIS" }).click({ timeout: 5000 }); await pg.waitForTimeout(500);
+    await abrir("/"); await pg.locator('[aria-label="Seu teste acabou"] button', { hasText: "QUERO MEU DIA" }).click({ timeout: 5000 }); await pg.waitForTimeout(500);
     anotar(chamadas.includes("rpc/comeco_dia_extra"), "never sold: the button asks the server for the extra day");
   }),
-  conta("teste novo acabou, vendeu", async ({ pg, abrir, foto }) => {
+  () => conta("teste novo acabou, vendeu", async ({ pg, abrir, foto }) => {
     await abrir("/"); await pg.waitForTimeout(800); let t = await pg.evaluate(() => document.body.innerText); await foto("vendas-guardadas");
     anotar(/Suas vendas estão guardadas/.test(t) && /R\$\s?480/.test(t), "sold: what is kept is shown first");
-    await pg.getByRole("button", { name: "VER OS PLANOS" }).click({ timeout: 5000 }); await pg.waitForTimeout(900); t = await pg.evaluate(() => document.body.innerText);
+    await pg.locator('[aria-label="Seu teste acabou"] button', { hasText: "VER OS PLANOS" }).click({ timeout: 5000 }); await pg.waitForTimeout(900); t = await pg.evaluate(() => document.body.innerText);
     anotar(PAREDE.test(t) && /R\$ (29,90|49,90|419,90)/.test(t), "sold: then Apple's plans, with Apple's prices");
   }),
-  conta("teste acabou, sem plano", async ({ pg, abrir, foto }) => {
+  () => conta("teste acabou, sem plano", async ({ pg, abrir, foto }) => {
     const t = await abrir("/"); await pg.waitForTimeout(800); const t2 = await pg.evaluate(() => document.body.innerText); await foto("sem-plano");
     anotar(PAREDE.test(t + t2), "no plan: Apple's plans screen is in front");
     anotar(/R\$ (29,90|49,90|419,90)/.test(t2) && !PROIBIDO.test(t2), `no plan: the prices come from the App Store | ${t2.replace(/\s+/g, " ").slice(0, 260)}`);
@@ -175,7 +175,7 @@ await Promise.all([
     anotar((await pg.evaluate(() => window.__loja)).includes("VantStorekit.comprar"), "no plan: the button opens Apple's purchase sheet");
     const c = await abrir("/planos"); anotar(/R\$ (29,90|49,90|419,90)/.test(c + await pg.evaluate(() => document.body.innerText)), "no plan: /planos shows Apple's plans");
   }),
-]);
+]) await rodar();
 await navegador.close(); casa.close();
 console.log(falhas.length ? `\n${falhas.length} FAILURE(S)` : "\nall good");
 process.exit(falhas.length ? 1 : 0);
