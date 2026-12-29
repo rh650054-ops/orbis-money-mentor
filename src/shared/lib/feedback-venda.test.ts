@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
 const plat = vi.hoisted(() => ({ atual: "web" as "web" | "ios" | "android" }));
 vi.mock("./platform", () => ({ plataforma: () => plat.atual }));
 import {
-  CHAVE_SONS, SOM_FIM_DO_BLOCO, SOM_VENDA, _zerar, blocoEncerrado, definirVibracao, duracao, preparar, usarVibracaoNativa, vendaSalva,
+  CHAVE_SONS, SOM_FIM_DO_BLOCO, _zerar, blocoEncerrado, definirVibracao, preparar, usarVibracaoNativa, vendaSalva,
 } from "./feedback-venda";
 
-/** A fake AudioContext that records every oscillator started. */
+/** A fake AudioContext that records every oscillator started and every recording played. */
 function audioFalso() {
   const notas: number[] = [];
+  const vendas: unknown[] = [];
+  const decodificados: ArrayBuffer[] = [];
   const estado = { state: "suspended" as string, resumes: 0 };
   class AC {
     currentTime = 0;
@@ -17,11 +19,16 @@ function audioFalso() {
     get state() { return estado.state; }
     resume() { estado.resumes += 1; estado.state = "running"; return Promise.resolve(); }
     createOscillator() { const o = { type: "sine", frequency: { value: 0 }, connect() {}, start() { notas.push(o.frequency.value); }, stop() {} }; return o; }
+    decodeAudioData(b: ArrayBuffer, ok: (x: unknown) => void) { decodificados.push(b); ok({ som: "venda" }); return Promise.resolve({ som: "venda" }); }
+    createBufferSource() { const f = { buffer: null as unknown, connect() {}, start() { vendas.push(f.buffer); } }; return f; }
     createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; }
   }
   (window as unknown as { AudioContext: unknown }).AudioContext = AC;
-  return { notas, estado };
+  return { notas, vendas, decodificados, estado };
 }
+
+/** The recording starts right after it is decoded: let the pending promises run. */
+const tocou = () => new Promise((r) => { setTimeout(r, 0); });
 
 describe("feedback da venda e do fim do bloco", () => {
   let vibrou: unknown[];
@@ -30,41 +37,60 @@ describe("feedback da venda e do fim do bloco", () => {
     (navigator as unknown as { vibrate: (p: unknown) => boolean }).vibrate = (p) => { vibrou.push(p); return true; };
   });
 
-  it("som da venda é curto (0,3 a 0,5 s) e diferente do som de fim de bloco", () => {
-    expect(duracao(SOM_VENDA)).toBeGreaterThanOrEqual(0.3);
-    expect(duracao(SOM_VENDA)).toBeLessThanOrEqual(1);   // 10/12: "dinheiro caindo na conta", still under a second
-    expect(SOM_FIM_DO_BLOCO.map((x) => x.f)).not.toEqual(SOM_VENDA.map((x) => x.f));
-    expect(duracao(SOM_FIM_DO_BLOCO)).toBeGreaterThan(duracao(SOM_VENDA));
+  it("os dados do som da venda são um MP3 inteiro e curto", async () => {
+    const a = audioFalso();
+    vendaSalva("v1");
+    await tocou();
+    const b = new Uint8Array(a.decodificados[0] ?? new ArrayBuffer(0));
+    expect(b.length).toBeGreaterThan(4_000);
+    expect(b.length).toBeLessThan(40_000); // it travels inside the app's code
+    const id3 = b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33;
+    const quadro = id3 ? 10 + ((b[6] ?? 0) << 21) + ((b[7] ?? 0) << 14) + ((b[8] ?? 0) << 7) + (b[9] ?? 0) : 0;
+    expect(b[quadro]).toBe(0xff);
+    expect((b[quadro + 1] ?? 0) & 0xe0).toBe(0xe0);
   });
 
-  it("os arquivos do iPhone (tela bloqueada, notificação) são gerados com as MESMAS notas do app", () => {
+  it("o arquivo da tela bloqueada do iPhone é um WAV PCM curto", () => {
+    const w = readFileSync("ios/App/App/vant-venda.wav");
+    expect(w.subarray(0, 4).toString("latin1")).toBe("RIFF");
+    expect(w.readUInt16LE(20)).toBe(1); // PCM
+    const segundos = (w.length - 44) / w.readUInt32LE(28);
+    expect(segundos).toBeGreaterThan(0.3);
+    expect(segundos).toBeLessThan(2);
+  });
+
+  it("o arquivo do fim do bloco no iPhone é gerado com as MESMAS notas do app", () => {
     const gerador = readFileSync("scripts/gerar-sons-vant.py", "utf8");
     const lista = (nome: string) => [...(gerador.match(new RegExp(`^${nome} = \\[([\\s\\S]*?)\\]$`, "m"))?.[1] ?? "").matchAll(/\(([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+), "(\w+)"\)/g)]
       .map((x) => ({ f: Number(x[1]), t: Number(x[2]), d: Number(x[3]), p: Number(x[4]), onda: x[5] }));
-    const comOnda = (som: typeof SOM_VENDA) => som.map((x) => ({ f: x.f, t: x.t, d: x.d, p: x.p, onda: x.onda ?? "sine" }));
-    expect(lista("SOM_VENDA")).toEqual(comOnda(SOM_VENDA));
-    expect(lista("SOM_FIM_DO_BLOCO")).toEqual(comOnda(SOM_FIM_DO_BLOCO));
+    expect(lista("SOM_FIM_DO_BLOCO")).toEqual(SOM_FIM_DO_BLOCO.map((x) => ({ f: x.f, t: x.t, d: x.d, p: x.p, onda: x.onda ?? "sine" })));
   });
 
-  it("venda salva: toca o som e vibra de leve", () => {
+  it("venda salva: toca o som uma vez e vibra de leve", async () => {
     const a = audioFalso();
     expect(vendaSalva("v1")).toBe(true);
-    expect(a.notas).toEqual(SOM_VENDA.map((x) => x.f));
+    await tocou();
+    expect(a.vendas).toEqual([{ som: "venda" }]);
+    expect(a.notas).toHaveLength(0);
     expect(vibrou).toEqual([18]);
   });
 
-  it("vendas seguidas: cada uma tem o seu aviso", () => {
+  it("vendas seguidas: cada uma tem o seu aviso, e o som é decodificado uma vez só", async () => {
     const a = audioFalso();
+    preparar();
     vendaSalva("v1"); vendaSalva("v2"); vendaSalva("v3");
-    expect(a.notas).toHaveLength(SOM_VENDA.length * 3);
+    await tocou();
+    expect(a.vendas).toHaveLength(3);
+    expect(a.decodificados).toHaveLength(1);
     expect(vibrou).toHaveLength(3);
   });
 
-  it("a MESMA venda avisada de novo (sincronização, reenvio) fica em silêncio", () => {
+  it("a MESMA venda avisada de novo (sincronização, reenvio) fica em silêncio", async () => {
     const a = audioFalso();
     vendaSalva("v1");
     expect(vendaSalva("v1")).toBe(false);
-    expect(a.notas).toHaveLength(SOM_VENDA.length);
+    await tocou();
+    expect(a.vendas).toHaveLength(1);
     expect(vibrou).toHaveLength(1);
   });
 
@@ -72,6 +98,18 @@ describe("feedback da venda e do fim do bloco", () => {
     for (const arq of ["src/shared/lib/livro-defcon.ts", "src/shared/lib/venda-offline.ts", "src/shared/lib/offline-db.ts", "src/shared/lib/offline-sync.ts", "src/shared/lib/fila-defcon.ts"]) {
       expect(readFileSync(arq, "utf8"), arq).not.toMatch(/feedback-venda|vendaSalva|blocoEncerrado/);
     }
+  });
+
+  it("venda feita pelo VANT Quick: o app só atualiza a tela, sem tocar de novo", () => {
+    // the lock screen already played it: nothing in VANT Quick's web side may announce a sale
+    const pasta = "src/features/vant-quick";
+    const fontes = readdirSync(pasta, { recursive: true }).map(String).filter((n) => /\.tsx?$/.test(n) && !n.includes(".test."));
+    expect(fontes.length).toBeGreaterThan(5);
+    for (const n of fontes) expect(readFileSync(`${pasta}/${n}`, "utf8"), n).not.toMatch(/vendaSalva/);
+    // natively, only the server's first answer to the tap has a sound: not the resend, not the re-check
+    const swift = readFileSync("ios/App/VantQuickCompartilhado/QuickIntents.swift", "utf8");
+    expect(swift.match(/tocar: (?!Bool|tocar)/g)).toHaveLength(1);
+    expect(swift).toMatch(/estado: "confirmada", texto: confirmada, .*tocar: tipo == "venda"\)/);
   });
 
   it("DEFCON com internet: o aviso só vem DEPOIS de a venda estar guardada (livro ou fila do aparelho)", () => {
@@ -90,11 +128,12 @@ describe("feedback da venda e do fim do bloco", () => {
     expect(fonte).not.toMatch(/celebrationSounds\.playSuccess\(\)/);
   });
 
-  it("Sons desligado: sem som, a vibração continua; Vibração desligada: sem vibração", () => {
+  it("Sons desligado: sem som, a vibração continua; Vibração desligada: sem vibração", async () => {
     const a = audioFalso();
     localStorage.setItem(CHAVE_SONS, "false");
     vendaSalva("v1");
-    expect(a.notas).toHaveLength(0);
+    await tocou();
+    expect(a.vendas).toHaveLength(0);
     expect(vibrou).toHaveLength(1);
     definirVibracao(false);
     vendaSalva("v2");
