@@ -59,6 +59,29 @@ final class ToqueTestes: XCTestCase {
     func testEnderecoComAppAberto() { vant.open(URL(string: "vant://confianca")!); conferir(teclado: true, "endereco-app-aberto") }
     func testEnderecoComAppFechado() { vant.terminate(); vant.open(URL(string: "vant://confianca")!); conferir(teclado: true, "endereco-app-fechado") }
 
+    // MARK: what the card shows (29/12: a new account saw no buttons and no reason)
+
+    func testCartaoMostraOsTresBotoes() {
+        bloquear()
+        for inicio in ["Registrar venda de", "Registrar abordagem", "Pix da confiança"] {
+            XCTAssertTrue(rotulo(inicio).waitForExistence(timeout: 5), "\(inicio): on the lock screen")
+        }
+        XCTAssertFalse(rotulo("Toque pra registrar").exists, "no hint when the buttons are there")
+    }
+    func testCartaoSemConexaoDizOQueFazer() {
+        vant.terminate(); vant.launchArguments = ["-atividade-sem-botoes"]; vant.launch()
+        XCTAssertTrue(vant.wait(for: .runningForeground, timeout: 30)); sleep(4)
+        vant.launchArguments = []
+        XCUIDevice.shared.press(.home); sleep(2)
+        bloquear()
+        XCTAssertTrue(rotulo("Toque pra registrar").waitForExistence(timeout: 5), "never an empty row")
+        XCTAssertFalse(rotulo("Pix da confiança").exists)
+        tocarNoCartao(); conferir(teclado: false, "cartao-sem-botoes")
+    }
+    private func rotulo(_ inicio: String) -> XCUIElement {
+        tela.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", inicio)).firstMatch
+    }
+
     // MARK: steps
 
     private func bloquear() {

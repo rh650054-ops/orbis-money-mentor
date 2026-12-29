@@ -208,6 +208,16 @@ struct TelaBloqueada: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Pix da confiança. Anotar o zap do cliente")
                 }
+            } else {
+                // 29/12: never an empty row (Rick saw the card with no buttons and no reason). Until the
+                // phone is connected to the account, a tap anywhere on the card opens the VANT.
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.up.forward.app").font(.system(size: 13, weight: .bold))
+                    Text("Toque pra registrar na VANT").font(.system(size: 12.5, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .foregroundStyle(Estilo.texto)
+                .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36)
+                .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
             }
         }
         .padding(.horizontal, 13).padding(.vertical, 11)

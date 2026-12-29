@@ -83,8 +83,7 @@ select t.verdade('C3 pro1 is switched on (same row as the homologation account) 
   and (select onda from public.vant_quick_liberacao where user_id = pg_temp.u('pro1')) = 1);
 select t.logar(pg_temp.u('pro1'));
 select t.verdade('C4 VANT Quick answers "interativo" for pro1', (public.vant_quick_disponivel() ->> 'interativo')::boolean);
-select t.logar(pg_temp.u('pro2'));
-select t.verdade('C5 and not yet for pro2', not (public.vant_quick_disponivel() ->> 'interativo')::boolean);
+-- C5 ("not yet for pro2") left on 29/12: asking the question now switches any account on (case 100)
 insert into public.challenge_sessions (user_id, date, daily_goal, status, total_blocks) values (pg_temp.u('pro1'), t.dia(0), 300, 'active', 2);
 select t.verdade('C6 pro1''s NEXT DEFCON session goes to the ledger; its old ones are untouched',
   (select totais_servidor from public.challenge_sessions where user_id = pg_temp.u('pro1') and date = t.dia(0))

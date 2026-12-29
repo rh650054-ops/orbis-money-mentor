@@ -22,6 +22,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         #if targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("-confianca") { ConfiancaTela.abrir(em: windowScene) }   // CI's picture
         if ProcessInfo.processInfo.arguments.contains("-atividade") { CartaoDeTeste.comecar() }   // CI's taps (VantQuickTestes/toque)
+        if ProcessInfo.processInfo.arguments.contains("-atividade-sem-botoes") { CartaoDeTeste.comecar(semBotoes: true) }
         // CI: the app opens its own address, the same delivery a tap on the Quick makes with the app open
         if ProcessInfo.processInfo.arguments.contains("-endereco") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { UIApplication.shared.open(QuickConfianca.endereco) }
@@ -58,12 +59,13 @@ import ActivityKit
 
 /// CI only: the DEFCON card on the lock screen with made-up numbers, for the tap tests.
 enum CartaoDeTeste {
-    static func comecar() {
+    /// semBotoes: a phone not connected to the account yet (29/12: the row was left empty there)
+    static func comecar(semBotoes: Bool = false) {
         guard #available(iOS 16.2, *) else { return }
         let agora = Date()
         var s = QuickAtributos.ContentState(blocoInicio: agora.addingTimeInterval(-600), blocoFim: agora.addingTimeInterval(3000), bloco: 3, totalBlocos: 6,
                                             faturamentoBloco: 60, metaHora: 100, vendasBloco: 4, pausado: false)
-        s.faturamentoDia = 330; s.metaDia = 600; s.vendasDia = 20; s.abordagensDia = 52; s.interativo = true
+        s.faturamentoDia = 330; s.metaDia = 600; s.vendasDia = 20; s.abordagensDia = 52; s.interativo = !semBotoes
         s.botoes = [.init(id: "a", valor: 15, rotulo: "Venda rápida"), .init(id: "b", valor: 30, rotulo: "2 unidades")]
         let estado = s
         Task {

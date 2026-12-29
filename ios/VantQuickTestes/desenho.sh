@@ -33,6 +33,8 @@ S="$1"; mkdir -p "$S"; T=$(mktemp -d); C=ios/App/VantQuickCompartilhado
     for w in [371.0, 408.0] { desenhar("bloqueada-\(Int(w))", TelaBloqueada(s: s).frame(width: w).background(Color.black)) }
     s.botoes = [.init(id: "a", valor: 12.5, rotulo: "Venda rápida")]
     desenhar("bloqueada-um-valor", TelaBloqueada(s: s).frame(width: 371).background(Color.black))
+    s.interativo = false
+    desenhar("bloqueada-sem-botoes", TelaBloqueada(s: s).frame(width: 371).background(Color.black))
     exit(0)
 } }
 SWIFT
