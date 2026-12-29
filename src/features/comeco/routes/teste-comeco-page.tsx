@@ -60,5 +60,12 @@ export default function TesteComecoPage() {
       </div>
     );
   }
-  return log ? <p className="p-10 text-white bg-black min-h-screen">{log}</p> : telas[t] ?? null;
+  if (log) return (
+    <div className="min-h-screen bg-black text-[#F4F1EA] px-6 py-16 text-center">
+      <p className="text-[20px] font-black mb-6">Daqui abre o DEFCON com o treino.</p>
+      <Link to="/teste-comeco" onClick={() => setLog("")} className="font-bold underline">voltar pras telas de teste</Link>
+    </div>
+  );
+  // nobody is signed in here, so the "could not save" notice is only noise
+  return <><style>{'[aria-label^="Notifications"]{display:none!important}'}</style>{telas[t] ?? null}</>;
 }
