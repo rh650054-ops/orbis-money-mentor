@@ -56,7 +56,7 @@ export function Passador({ nome, valor, mostrar, onMudar, passo = 1, min = 0, ma
 /** A big option: what it is and what happens. `forte` = the one VANT suggests. */
 export function Opcao({ titulo, texto, icone: Icone, forte, onClick, disabled }: { titulo: string; texto: string; icone: LucideIcon; forte?: boolean; onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className="orbis-press relative overflow-hidden w-full flex items-center gap-4 rounded-[22px] px-4 py-[18px] text-left disabled:opacity-50"
+    <button type="button" onClick={onClick} disabled={disabled} className="orbis-press relative overflow-hidden w-full flex items-center gap-4 rounded-[24px] px-4 py-6 text-left disabled:opacity-50"
       style={forte ? CARTAO_LIGADO : { background: "linear-gradient(170deg,#191919,#0C0C0C)", border: "1.5px solid rgba(255,255,255,.10)" }}>
       {forte && <span aria-hidden className="absolute inset-0 vant-varre pointer-events-none" />}
       <span aria-hidden className="flex-none w-[52px] h-[52px] rounded-[16px] flex items-center justify-center" style={forte ? LIGADO : { background: "rgba(245,184,0,.12)", border: "1px solid rgba(245,184,0,.35)", color: COR.ouro }}><Icone size={25} strokeWidth={2.4} /></span>

@@ -82,7 +82,7 @@ export function LinhaDoRanking({ entry, position, isMe, subtitle, suspect, forma
           <NomeComSelo nome={entry.nome_usuario} verificado={entry.verificado} curto className="text-sm text-white">
             {!parada && <ClaSelo userId={entry.user_id} />}
             {pres.online && <span className="ml-1.5 shrink-0 text-[9px] font-black text-green-400">no DEFCON</span>}
-            {isMe && <span className="ml-1.5 shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded" style={{ background: tier.color, color: "#1a1305" }}>VOCÊ</span>}
+            {isMe && entry.nome_usuario !== "Você" && <span className="ml-1.5 shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded" style={{ background: tier.color, color: "#1a1305" }}>VOCÊ</span>}
             {lider && <span className="ml-1.5 shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded" style={{ background: "#F5B800", color: "#1a1305" }}>LEVA O PRÊMIO</span>}
           </NomeComSelo>
           <p className="text-[10px] truncate" style={{ color: tier.color }}>{sub}</p>
