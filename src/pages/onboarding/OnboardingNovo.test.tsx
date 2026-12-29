@@ -1,7 +1,7 @@
 /* Coming back to the start (29/12/2026): the step already reached is kept, and leaving ends it for good. */
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import OnboardingNovo from "./OnboardingNovo";
 
 const m = vi.hoisted(() => ({ gravou: [] as unknown[], falha: false, comeco: {} as Record<string, unknown>, parou: {} as Record<string, unknown>, recebeu: null as unknown }));
@@ -27,6 +27,9 @@ const abrir = () => render(
 );
 
 describe("onboarding: quem volta pro começo", () => {
+  // jsdom has no matchMedia (the page asks it for reduced motion)
+  beforeEach(() => { vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() })); });
+  afterEach(() => { vi.unstubAllGlobals(); });
   beforeEach(() => { localStorage.clear(); m.gravou = []; m.falha = false; m.recebeu = null; m.comeco = { data: conta, isPending: false }; m.parou = { data: { passo: "produto", preco: 10, plano: null }, isPending: false }; });
 
   it("conta nova: marca que começou", async () => {
