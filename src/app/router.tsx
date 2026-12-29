@@ -23,7 +23,6 @@ const RelatorioPage = lazyWithReload(() => import("@/features/relatorio/routes/r
 const Profile = lazyWithReload(() => import("@/pages/Profile"));
 const ContaPage = lazyWithReload(() => import("@/features/conta/routes/conta-page"));
 const Settings = lazyWithReload(() => import("@/pages/Settings"));
-import { somTesteLigado } from "@/features/som-teste";
 import { SoProProdutos } from "@/features/produtos";
 import { abrirCrm } from "@/shared/lib/link-externo";
 const Products = lazyWithReload(() => import("@/pages/Products"));
@@ -41,7 +40,6 @@ const ForgotPassword = lazyWithReload(() => import("@/pages/ForgotPassword"));
 const ResetPassword = lazyWithReload(() => import("@/pages/ResetPassword"));
 const ForcePasswordChange = lazyWithReload(() => import("@/pages/ForcePasswordChange"));
 const Payment = lazyWithReload(() => import("@/pages/Payment"));
-const TesteSomPage = lazyWithReload(() => import("@/features/som-teste/routes/teste-som-page")); // test links only
 const Benefits = lazyWithReload(() => import("@/pages/Benefits"));
 /** /admin moved to the CRM site; keep old links/bookmarks working. */
 function IrParaCrm() {
@@ -121,8 +119,6 @@ export function AppRouter() {
           <Route path="/excluir-conta" element={<FeatureErrorBoundary title="Excluir conta"><ExcluirContaPage /></FeatureErrorBoundary>} />
           {/* aberta pelo app da loja no navegador do celular (modelo Néctar), sem login */}
           <Route path="/assinar" element={<FeatureErrorBoundary title="Assinar"><AssinarPage /></FeatureErrorBoundary>} />
-          {/* 29/12: ouvir e escolher o som de venda, só no link de teste (*.vercel.app) */}
-          {somTesteLigado() && <Route path="/teste-som" element={<FeatureErrorBoundary title="Teste do som"><TesteSomPage /></FeatureErrorBoundary>} />}
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/force-password-change" element={<ForcePasswordChange />} />

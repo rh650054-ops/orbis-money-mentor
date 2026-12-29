@@ -4,7 +4,6 @@ import "./index.css";
 import { setupOfflineSyncListeners } from "@/shared/lib/offline-sync";
 import { captureReferralCoupon } from "@/shared/lib/checkout";
 import { loadExtratoDeadline } from "@/shared/lib/extrato-config";
-import { ligarSomTeste } from "@/features/som-teste";
 import { ehAppDaLoja } from "@/shared/lib/platform";
 
 window.addEventListener("error", (event) => {
@@ -14,9 +13,6 @@ window.addEventListener("error", (event) => {
 window.addEventListener("unhandledrejection", (event) => {
   console.error("[Vant] Unhandled promise rejection:", event.reason);
 });
-
-// Som de venda em teste: só faz algo no link de teste (*.vercel.app)
-ligarSomTeste();
 
 // Captura o cupom do influenciador na entrada (ex: ?cupom=ZECK15) -> aplica depois no checkout
 captureReferralCoupon();
