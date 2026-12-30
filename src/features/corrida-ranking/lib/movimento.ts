@@ -33,3 +33,20 @@ export function vizinho(j: number, o: number): { d: number; lugar: number } {
 
 /** How many sales of this size put the person ahead of the one right in front. */
 export const vendasPraPassar = (falta: number, porVenda: number) => Math.max(1, Math.floor(Math.max(0, falta) / Math.max(1, porVenda)) + 1);
+
+/** What the person's card shows while it moves up: always between who was just passed and who is next,
+    so nobody ever sees R$ 125 below R$ 101. `totais` = total by index; at the end it is the real total. */
+export function totalEm(o: number, antes: number, depois: number, inicio: number, total: number, totais: ReadonlyMap<number, number>): number {
+  if (depois >= antes || o <= depois) return total;
+  const de = (j: number) => Math.min(total, totais.get(j) ?? total);
+  const parado = (k: number) => {
+    if (k <= depois) return total;
+    const atras = totais.get(k) ?? 0;
+    const naFrente = de(k - 1);
+    return k >= antes ? Math.min(naFrente, Math.max(atras, inicio)) : (Math.max(atras, 0) + naFrente) / 2;
+  };
+  const k = Math.floor(o);
+  const f = o - k;
+  // goes past whoever is on index k exactly when the two cards cross (half way)
+  return f <= 0.5 ? parado(k) + (de(k) - parado(k)) * f * 2 : de(k) + (parado(k + 1) - de(k)) * (f - 0.5) * 2;
+}

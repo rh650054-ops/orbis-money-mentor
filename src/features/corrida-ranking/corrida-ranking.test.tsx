@@ -1,10 +1,14 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render as desenha, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CorridaRanking } from "./components/corrida-ranking";
 import { corridaDeExemplo } from "./lib/exemplo";
-import { indiceDe, lugarEm, vendasPraPassar, vizinho } from "./lib/movimento";
+import { indiceDe, lugarEm, totalEm, vendasPraPassar, vizinho } from "./lib/movimento";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
+const render = (tela: ReactElement) => desenha(<MemoryRouter>{tela}</MemoryRouter>);
 
 describe("corrida do ranking: a conta do movimento", () => {
   it.each([[156, 130], [130, 137], [2, 1], [9, 5]])("de %i até %i: nunca volta, passa por todos e chega", (antes, depois) => {
@@ -44,6 +48,27 @@ describe("corrida do ranking: a conta do movimento", () => {
   });
 });
 
+describe("corrida do ranking: o dinheiro acompanha o lugar", () => {
+  // Rick, 29/12: "Você" showed R$ 125 on the 138th place, below people with R$ 101 and R$ 110
+  it.each([[170, 0], [170, 60], [6, 0], [135, 125]])("vendeu %i no mês, %i antes de hoje: nunca fica acima de quem tem mais nem abaixo de quem tem menos", (vendido, antesDeHoje) => {
+    const c = corridaDeExemplo(vendido);
+    const totais = new Map(c.pessoas.map((p) => [indiceDe(p.lugar, c.depois), p.total]));
+    let anterior = 0;
+    for (let ms = 0; ms < 8000; ms += 16) {
+      const { o, fim } = lugarEm(ms, c.antes, c.depois);
+      const meu = totalEm(o, c.antes, c.depois, antesDeHoje, c.total, totais);
+      expect(meu).toBeGreaterThanOrEqual(anterior - 1e-9);
+      anterior = meu;
+      for (const [j, total] of totais) {
+        if (vizinho(j, o).d < 0) expect(total).toBeGreaterThanOrEqual(meu - 1e-9);
+        else expect(total).toBeLessThanOrEqual(meu + 1e-9);
+      }
+      if (fim) break;
+    }
+    expect(anterior).toBe(c.total);
+  });
+});
+
 describe("corrida do ranking: a tela", () => {
   beforeEach(() => {
     vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduced-motion"), media: q, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -52,17 +77,26 @@ describe("corrida do ranking: a tela", () => {
   it("mostra quantos passou, as fotos dos vizinhos e quanto falta pro próximo", () => {
     const onFim = vi.fn();
     const { container } = render(<CorridaRanking corrida={corridaDeExemplo(170)} porVenda={10} exemplo onFim={onFim} />);
-    expect(screen.getByText("▲ passou 26 pessoas")).toBeInTheDocument();
+    expect(screen.getByText("passou 26 pessoas")).toBeInTheDocument();
     expect(screen.getByText("falta 1 venda")).toBeInTheDocument();
     expect(screen.getByText("e você passa Edu")).toBeInTheDocument();
-    expect(container.querySelectorAll("img").length).toBe(8);
+    // the same line of the ranking: league, cents, verified badge, and the shield for whoever has no photo
+    expect(screen.getAllByText(/^BRONZE/).length).toBeGreaterThan(5);
+    expect(screen.getAllByText(/R\$\s170,00/).length).toBe(1);
+    expect(screen.getAllByRole("img", { name: "Verificado" }).length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('img[src*="/avatares/"]').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Ver meu relatório" }));
     expect(onFim).toHaveBeenCalledOnce();
   });
 
   it("quando desce diz quantos passaram", () => {
-    render(<CorridaRanking corrida={{ ...corridaDeExemplo(170), antes: 123, depois: 130 }} porVenda={10} onFim={vi.fn()} />);
-    expect(screen.getByText("▼ 7 passaram você")).toBeInTheDocument();
+    render(<CorridaRanking corrida={corridaDeExemplo(170, 123, 130)} porVenda={10} onFim={vi.fn()} />);
+    expect(screen.getByText("7 passaram você")).toBeInTheDocument();
+  });
+
+  it("troca de liga no caminho: o nome da liga aparece no fim", () => {
+    render(<CorridaRanking corrida={corridaDeExemplo(5000, 52, 41)} porVenda={10} onFim={vi.fn()} />);
+    expect(screen.getByText("Você subiu pra liga PLATINA")).toBeInTheDocument();
   });
 
   it("o som desliga e a escolha fica guardada", () => {

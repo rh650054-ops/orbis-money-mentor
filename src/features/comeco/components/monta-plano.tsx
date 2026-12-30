@@ -12,7 +12,7 @@ export function MontaPlano({ preco, onSalvar }: { preco: number; onSalvar: (p: P
   const [hora, setHora] = useState(9);
   const plano = montarPlano(mensal, dias, hora);
   return (
-    <Casca rodape={<button type="button" className="orbis-cta w-full" onClick={() => onSalvar(plano)}>SALVAR MEU PLANO</button>}>
+    <Casca passo={2} rodape={<button type="button" className="orbis-cta w-full" onClick={() => onSalvar(plano)}>SALVAR MEU PLANO</button>}>
       <Titulo linha="Monta" ouro="o seu plano" />
       <div className="mt-7 space-y-6 text-left">
         <div className="space-y-2.5">

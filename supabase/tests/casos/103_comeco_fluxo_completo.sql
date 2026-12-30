@@ -12,6 +12,7 @@ alter table public.profiles add column if not exists trial_start date, add colum
 \ir ../../migrations/20261226100000_comeco_dia_marcado.sql
 \ir ../../migrations/20261227160000_comeco_fluxo_completo.sql
 \ir ../../migrations/20261227193000_comeco_chave_com_where.sql
+\ir ../../migrations/20261229220000_corrida_igual_ao_ranking.sql
 
 -- the API of the database refuses an UPDATE without WHERE; this test bank does not, so the text is checked
 select t.igual('começo: nenhum update sem where', count(*), 0)
@@ -131,6 +132,8 @@ select t.igual('corrida: começa do último lugar', (j ->> 'antes')::numeric, 10
 select t.igual('corrida: chega em 7º', (j ->> 'depois')::numeric, 7) from c1;
 select t.igual('corrida: a pessoa não aparece na própria lista', (select count(*) from jsonb_array_elements(j -> 'pessoas') x where x ->> 'nome' = 'lia'), 0) from c1;
 select t.igual('corrida: quem foi ultrapassado vem na lista', (select count(*) from jsonb_array_elements(j -> 'pessoas') x where (x ->> 'lugar')::int between 8 and 10), 3) from c1;
+select t.igual('corrida igual ao ranking: selo e última vez no DEFCON de cada um', (select count(*) from jsonb_array_elements(j -> 'pessoas') x where x ? 'verificado' and x ? 'visto'), jsonb_array_length(j -> 'pessoas')) from c1;
+select t.verdade('corrida igual ao ranking: selo da própria pessoa', (j ->> 'verificado')::boolean = (select coalesce(verificado, false) from public.public_profiles where user_id = pg_temp.id('lia'))) from c1;
 select pg_temp.rank('lia', 550);
 select t.igual('fechou de novo no mesmo dia: parte do mesmo lugar', (public.ranking_corrida() ->> 'antes')::numeric, 10);
 update public.ranking_fechamentos set dia = dia - 1 where user_id = pg_temp.id('lia') and extract(day from t.dia(0)) > 1;

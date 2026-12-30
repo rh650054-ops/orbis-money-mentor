@@ -13,4 +13,5 @@ create or replace function public.selo_revisar() returns integer language sql as
 create or replace function public.defcon_anomaly_suspects(p_dias integer, p_fator numeric)
 returns table(user_id uuid, ratio numeric) language sql stable as $$ select null::uuid, null::numeric where false $$;
 create or replace function public.recalculate_ranking_positions(p_mes text) returns void language sql as $$ select $$;
-create view public.public_profiles as select p.user_id, p.nickname, p.avatar_url from public.profiles p;
+create view public.public_profiles as select p.user_id, p.nickname, p.avatar_url, p.verificado from public.profiles p;
+create table public.user_presence (user_id uuid primary key, last_active_at timestamptz not null default now());
