@@ -12,7 +12,7 @@ alter table public.profiles add column if not exists trial_start date, add colum
 \ir ../../migrations/20261226100000_comeco_dia_marcado.sql
 \ir ../../migrations/20261227160000_comeco_fluxo_completo.sql
 \ir ../../migrations/20261227193000_comeco_chave_com_where.sql
-\ir ../../migrations/20261229210000_corrida_igual_ao_ranking.sql
+\ir ../../migrations/20261229220000_corrida_igual_ao_ranking.sql
 
 -- the API of the database refuses an UPDATE without WHERE; this test bank does not, so the text is checked
 select t.igual('começo: nenhum update sem where', count(*), 0)

@@ -1,4 +1,4 @@
--- ROLLBACK of 20261229210000: ranking_corrida() as it was in 20261227160000. No data is changed.
+-- ROLLBACK of 20261229220000: ranking_corrida() as it was in 20261227160000. No data is changed.
 create or replace function public.ranking_corrida()
 returns jsonb language plpgsql security definer set search_path to 'public' as $$
 declare
