@@ -40,11 +40,12 @@ export function CustoDoDia({ exemplo = false, jaAnotado = 0, salvando = false, i
       {exemplo && <SeloTreino />}
       <Titulo linha={jaAnotado > 0 ? "Teve mais algum" : "Teve algum"} ouro="custo hoje?" />
       {jaAnotado > 0 && <p className="mt-2 text-[14px]" style={{ color: COR.sub }}>Já anotado: <b>{reais(jaAnotado)}</b></p>}
-      <div className="mt-6 mb-5 space-y-2.5 text-left">
+      <div className="mt-5 mb-4 space-y-2 text-left orbis-stagger">
         {TIPOS.map((t, i) => (
-          <div key={t.nome} className="flex items-center gap-3">
-            <p className="flex-1 text-[16px] font-bold">{t.nome}</p>
-            <div className="w-[196px]"><Passador compacto digitar nome={t.nome} valor={valores[i] ?? 0} mostrar={reais} passo={5} max={99_999} cor={valores[i] ? COR.ruim : COR.mudo}
+          <div key={t.nome} className="flex items-center gap-2.5 rounded-[18px] pl-3 pr-2 py-2 transition-colors duration-300" style={{ background: "linear-gradient(170deg,#191919,#0C0C0C)", border: `1px solid ${valores[i] ? "rgba(229,115,127,.5)" : "rgba(255,255,255,.10)"}` }}>
+            <span aria-hidden className="flex-none w-9 h-9 rounded-full flex items-center justify-center text-[18px]" style={{ background: "rgba(255,255,255,.07)" }}>{t.icone}</span>
+            <p className="flex-1 min-w-0 text-[15px] font-bold">{t.nome}</p>
+            <div className="flex-none w-[168px]"><Passador compacto digitar nome={t.nome} valor={valores[i] ?? 0} mostrar={reais} passo={5} max={99_999} cor={valores[i] ? COR.ruim : COR.mudo}
               onMudar={(v) => setValores(valores.map((x, k) => (k === i ? v : x)))} /></div>
           </div>
         ))}
@@ -55,5 +56,5 @@ export function CustoDoDia({ exemplo = false, jaAnotado = 0, salvando = false, i
 }
 
 export function SeloTreino() {
-  return <p className="mb-3 text-[11px] font-extrabold uppercase tracking-[.14em]" style={{ color: COR.ok }}>Treino · números de exemplo</p>;
+  return <p className="mb-3"><span className="inline-block rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-[.12em]" style={{ color: COR.ok, background: "rgba(61,214,140,.12)", border: "1px solid rgba(61,214,140,.4)" }}>Treino · números de exemplo</span></p>;
 }

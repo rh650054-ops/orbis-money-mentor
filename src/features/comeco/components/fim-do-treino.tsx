@@ -1,6 +1,7 @@
 /* After the practice run. "Agora": straight to the real day. Any other answer: the whole closing with
    example numbers (costs -> ranking -> report), then the deal. */
 import { useState } from "react";
+import { CalendarCheck, Zap } from "lucide-react";
 import { CorridaRanking, corridaDeExemplo, prepararSom } from "@/features/corrida-ranking";
 import { ALVO_IOS } from "@/shared/lib/alvo";
 import { avisar } from "@/shared/lib/avisar";
@@ -9,7 +10,7 @@ import { diaDeVenda, reais } from "../lib/dias";
 import { emVendas, quantasVendas } from "../lib/plano-do-comeco";
 import { usePlanoSalvo } from "../lib/use-plano-salvo";
 import type { EstadoComeco } from "../types";
-import { Casca, Fantasma, Titulo } from "./casca";
+import { Casca, Fantasma, Medalha, Titulo } from "./casca";
 import { CustoDoDia, SeloTreino } from "./custo-do-dia";
 import { Caixa, COR, Linha, Rotulo } from "./pecas";
 import { SobrouNoBolso } from "./sobrou-no-bolso";
@@ -50,8 +51,9 @@ export function FimDoTreino({ userId, estado, depois, preco, onVender, onInicio 
   if (passo === "valer") {
     return (
       <Casca rodape={<button type="button" className="orbis-cta w-full" onClick={onVender}>COMEÇAR A VENDER</button>}>
-        <div className="pt-16"><Rotulo cor={COR.ok}>Treino concluído</Rotulo></div>
-        <p className="mt-3 text-[32px] font-black leading-[1.1]">Agora é<br />pra valer.</p>
+        <div className="pt-8"><Medalha><Zap size={52} fill="currentColor" strokeWidth={1.5} /></Medalha></div>
+        <div className="mt-6"><Rotulo cor={COR.ok}>Treino concluído</Rotulo></div>
+        <div className="mt-2"><Titulo linha="Agora é" ouro="pra valer." /></div>
         <p className="mt-3 mb-8 text-[15px]" style={{ color: COR.sub }}>O treino foi apagado. Seu dia começa do zero.</p>
         <Caixa>
           <Linha nome="Meta de hoje" valor={reais(diaria)} cor={COR.ouro} />
@@ -67,8 +69,9 @@ export function FimDoTreino({ userId, estado, depois, preco, onVender, onInicio 
   };
   return (
     <Casca rodape={<><button type="button" className="orbis-cta w-full" onClick={onInicio}>COMBINADO</button><Fantasma onClick={mudou}>mudei de ideia, vou vender agora</Fantasma></>}>
-      <div className="pt-16"><Rotulo cor={COR.ok}>Tudo pronto</Rotulo></div>
-      <p className="mt-3 mb-8 text-[32px] font-black leading-[1.1] first-letter:uppercase" style={{ color: COR.ouro }}>{d && c ? `${d.quando === "amanhã" ? "amanhã" : d.semana}, ${c.hora}h` : "quando você quiser"}</p>
+      <div className="pt-8"><Medalha><CalendarCheck size={46} strokeWidth={2.2} /></Medalha></div>
+      <div className="mt-6"><Rotulo cor={COR.ok}>Tudo pronto</Rotulo></div>
+      <p className="mt-2 mb-7 text-[32px] font-black leading-[1.1] first-letter:uppercase" style={{ color: COR.ouro }}>{d && c ? `${d.quando === "amanhã" ? "amanhã" : d.semana}, ${c.hora}h` : "quando você quiser"}</p>
       <Caixa>
         <Linha nome="Meta do dia" valor={reais(diaria)} cor={COR.ouro} />
         {c && <Linha nome="Teste grátis" valor="começa nesse dia" cor={COR.ok} />}

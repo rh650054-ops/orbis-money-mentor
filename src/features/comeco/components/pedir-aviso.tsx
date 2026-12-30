@@ -4,7 +4,7 @@ import { Bell } from "lucide-react";
 import { avisar } from "@/shared/lib/avisar";
 import type { RespostaAviso } from "../lib/aviso";
 import type { Aviso } from "../lib/dias";
-import { Casca, Fantasma, Previa, Titulo } from "./casca";
+import { Casca, Fantasma, Medalha, Previa, Titulo } from "./casca";
 
 export function PedirAviso({ quando, aviso, pedir: pedirNoCelular, onResposta }: { quando: string; aviso: Aviso; pedir: () => Promise<RespostaAviso>; onResposta: (r: RespostaAviso) => void }) {
   const [pedindo, setPedindo] = useState(false);
@@ -20,10 +20,7 @@ export function PedirAviso({ quando, aviso, pedir: pedirNoCelular, onResposta }:
         <Fantasma onClick={() => onResposta("negado")}>agora não</Fantasma>
       </>
     }>
-      <div className="mx-auto mt-6 mb-6 w-20 h-20 rounded-full flex items-center justify-center"
-        style={{ background: "rgba(245,184,0,.10)", border: "1px solid rgba(245,184,0,.4)" }}>
-        <Bell size={36} color="#F5B800" />
-      </div>
+      <div className="mt-4 mb-6"><Medalha><Bell size={46} className="vant-sino" /></Medalha></div>
       <Titulo linha="Quer que eu te chame" ouro={`${quando}?`} />
       <p className="mt-5 text-[14px]" style={{ color: "#B9B3A6" }}>Chega assim no seu celular:</p>
       <Previa titulo={aviso.titulo} corpo={aviso.corpo} />
