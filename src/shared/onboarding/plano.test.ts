@@ -37,6 +37,12 @@ describe("cadastro inicial: os dias por semana batem com os dias gravados", () =
     expect(perfilGravado[0]).toMatchObject({ weekly_work_days: 6, working_days: DIAS_DA_SEMANA.slice(0, 6) });
   });
 
+  it("dias marcados um a um no começo valem mais que os do banco", async () => {
+    marcadosNoBanco = ["monday", "tuesday", "wednesday"];
+    await salvarPlano("u-1", { metaMensal: 4000, diasSemana: 3, horasDia: 8, horaInicio: null, dias: ["friday", "saturday", "sunday"] });
+    expect(perfilGravado[0]).toMatchObject({ weekly_work_days: 3, working_days: ["friday", "saturday", "sunday"] });
+  });
+
   it("se o vendedor já tinha escolhido exatamente N dias, a escolha dele fica (não volta para segunda a sexta)", () => {
     const escolha = ["tuesday", "thursday", "saturday", "sunday"];
     expect(diasDeTrabalho(4, escolha)).toEqual(escolha);

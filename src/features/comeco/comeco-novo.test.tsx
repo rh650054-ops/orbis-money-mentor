@@ -23,7 +23,7 @@ function ateQuando(onTreino = vi.fn(), onPasso = vi.fn()) {
   fireEvent.click(screen.getByRole("button", { name: "Mentos" }));
   fireEvent.click(screen.getByRole("button", { name: "R$ 10" }));
   fireEvent.click(screen.getByRole("button", { name: "CONTINUAR" }));
-  fireEvent.click(screen.getByRole("button", { name: "mais hora" }));
+  fireEvent.click(screen.getByRole("button", { name: "10h" }));
   fireEvent.click(screen.getByRole("button", { name: "SALVAR MEU PLANO" }));
   return { onTreino, onPasso };
 }
@@ -36,6 +36,27 @@ describe("começo novo", () => {
     expect(produto).toHaveBeenCalledWith({ nome: "Mentos", emoji: "🍬", preco: 10 }, expect.anything());
     expect(salvarPlano).toHaveBeenCalledWith("u", expect.objectContaining({ metaMensal: 4800, diasSemana: 6, diaria: 200, horaInicio: 10 }));
     expect(onPasso.mock.calls).toEqual([[2], [3]]);
+  });
+
+  it("plano igual ao Editar Planejamento: dias marcados um a um, horas por dia e a mesma conta", () => {
+    render(<ComecoNovo userId="u" estado={novo} parou={{ passo: "plano", preco: 10, plano: null }} fixar={null} onPasso={vi.fn()} onTreino={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "segunda" }));
+    fireEvent.click(screen.getByRole("button", { name: "terça" }));
+    fireEvent.click(screen.getByRole("button", { name: "domingo" }));
+    fireEvent.click(screen.getByRole("button", { name: "menos horas por dia" }));
+    fireEvent.click(screen.getByRole("button", { name: "menos horas por dia" }));
+    expect(screen.getByText(/2 dias de folga/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "SALVAR MEU PLANO" }));
+    expect(salvarPlano).toHaveBeenCalledWith("u", expect.objectContaining({
+      metaMensal: 4800, diasSemana: 5, horasDia: 6, semana: 1200, diaria: 240, hora: 40, horaInicio: 9, dias: ["wednesday", "thursday", "friday", "saturday", "sunday"],
+    }));
+  });
+
+  it("o último dia marcado não sai: sem dia de trabalho não tem plano", () => {
+    render(<ComecoNovo userId="u" estado={novo} parou={{ passo: "plano", preco: 10, plano: null }} fixar={null} onPasso={vi.fn()} onTreino={vi.fn()} />);
+    for (const d of ["segunda", "terça", "quarta", "quinta", "sexta", "sábado"]) fireEvent.click(screen.getByRole("button", { name: d }));
+    expect(screen.getByRole("button", { name: "sábado" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/6 dias de folga/)).toBeInTheDocument();
   });
 
   it("agora: vai pro treino sem esperar o servidor", () => {
