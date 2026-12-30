@@ -65,7 +65,8 @@ select t.verdade('D2 the old summary fields are still there', public.crm_indica_
   and public.crm_indica_resumo('2026-11-01', '2027-01-31') ? 'por_parceiro');
 select t.verdade('D3 each withdrawal carries its payment date in the queue',
   (select count(*) from jsonb_array_elements(public.crm_indica_saques()) e where e ? 'pagar_em') = 2);
-update public.parc_saques set pagar_em = current_date - 1 where code = 'AFIL0001';
+-- the day of Brasília, like the function: from 21h on, current_date (UTC) is already tomorrow
+update public.parc_saques set pagar_em = (now() at time zone 'America/Sao_Paulo')::date - 1 where code = 'AFIL0001';
 select t.verdade('D4 "late" = still open after its payment date', (select bool_and(((e ->> 'atrasado')::boolean) = (e ->> 'code' = 'AFIL0001'))
   from jsonb_array_elements(public.crm_indica_saques()) e));
 select set_config('teste.crm', '', false);

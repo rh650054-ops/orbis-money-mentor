@@ -22,7 +22,7 @@ export function MontaPlano({ preco, onSalvar }: { preco: number; onSalvar: (p: P
   const marcar = (dia: string) => setDias((d) => (d.includes(dia) ? (d.length > 1 ? d.filter((x) => x !== dia) : d) : DIAS_DA_SEMANA.filter((x) => x === dia || d.includes(x))));
   return (
     <Casca passo={2} rodape={<button type="button" className="orbis-cta w-full" onClick={() => onSalvar(plano)}>SALVAR MEU PLANO</button>}>
-      <Titulo linha="Monta" ouro="o seu plano" />
+      <Titulo linha="Monta" ouro="o seu plano" junto />
       <div className="mt-4"><Caixa ouro>
         <div className="text-center"><Rotulo cor={COR.ouro}>Meta do mês</Rotulo></div>
         <div className="mt-1"><Passador nome="meta do mês" valor={mensal} mostrar={reais} onMudar={setMensal} passo={200} min={100} digitar /></div>
