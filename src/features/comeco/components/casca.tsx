@@ -42,10 +42,10 @@ export function Casca({ children, rodape, passo }: { children: ReactNode; rodape
   );
 }
 
-export function Titulo({ linha, ouro }: { linha: string; ouro: string }) {
+export function Titulo({ linha, ouro, junto }: { linha: string; ouro: string; /** both in one line, for the full screens */ junto?: boolean }) {
   return (
     <h1 className="font-display text-[28px] font-black leading-[1.18] tracking-[-.03em]">
-      {linha}<br />
+      {linha}{junto ? " " : <br />}
       <b className="font-black" style={{ background: "linear-gradient(180deg,#FFE49A,#F5B800 70%)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", filter: "drop-shadow(0 0 16px rgba(245,184,0,.35))" }}>{ouro}</b>
     </h1>
   );
