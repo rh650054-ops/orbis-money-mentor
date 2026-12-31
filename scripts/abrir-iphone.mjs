@@ -184,7 +184,8 @@ for (const rodar of [
   }),
   () => conta("a hora acabou com o app fechado", async ({ pg, abrir, foto, erros }) => {
     const ler = async (ms) => { await pg.waitForTimeout(ms); return (await pg.evaluate(() => document.body.innerText)).replace(/\s+/g, " "); };
-    await abrir("/defcon"); let t = await ler(2500); await foto("hora-1-relatorio");
+    await abrir("/defcon"); await pg.getByRole("button", { name: "Entendi" }).click({ timeout: 5000 }).catch(() => undefined); // the first-time card
+    await pg.evaluate(() => scrollTo(0, 0)); let t = await ler(2500); await foto("hora-1-relatorio");
     anotar(/Relatório do Bloco #1/i.test(t) && /R\$\s?372,00/.test(t) && !/Beba água/.test(t) && !erros.length, `hour over with the app closed: the report opens and stays ${erros[0] ?? ""} | ${t.slice(0, 200)}`);
     await pg.getByRole("button", { name: /PRÓXIMO BLOCO/ }).click({ timeout: 5000 }); t = await ler(1500); await foto("hora-2-pausa");
     anotar(/Beba água/.test(t) && /0?4\s?:?\s?5\d/.test(t), `the break starts only after the report | ${t.slice(0, 120)}`);
