@@ -53,6 +53,10 @@ jobs:
         run: |
           npm i --no-save --no-audit --no-fund playwright-core@1 >/dev/null
           node scripts/abrir-iphone.mjs dist-ios fotos
+      - name: Pictures of the end of the hour in the log (made-up numbers)
+        if: always()
+        run: |
+          for f in fotos/hora-*.jpg; do [ -f "$f" ] || continue; echo "IMG-INICIO $(basename "$f" .jpg)"; base64 -w 4000 "$f"; echo "IMG-FIM"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -33,7 +33,17 @@ const CONTAS = {
   ...Object.fromEntries([true, false].map((marca) => [`conta nova que parou no meio, chave ${marca ? "ligada" : "desligada"}`, { novo: true, marca, produto: { id: "p1", sale_price: 15 }, perfil: { plan_status: "trial", is_trial_active: true, trial_start: hojeBR(0), trial_end: hojeBR(3), created_at: dia(0), onboarding_completed: false, onboarding_step: 2 }, sub: null, oferta: { plano: "livre", motivo: null, apple: null, banco: "sem_plano" }, pro: false }])),
   "teste novo acabou, nunca vendeu": { resumo: { vendido: 0, dias_vendidos: 0, pode_dia_extra: true }, perfil: { plan_status: "expired", trial_end: hojeBR(-1), created_at: dia(-0.5) }, sub: null, oferta: { plano: "livre", motivo: null, apple: null, banco: "sem_plano" }, pro: false },
   "teste novo acabou, vendeu": { resumo: { vendido: 480, dias_vendidos: 2, vendas: 40, pode_dia_extra: false }, perfil: { plan_status: "expired", trial_end: hojeBR(-1), created_at: dia(-0.5) }, sub: null, oferta: { plano: "livre", motivo: null, apple: null, banco: "sem_plano" }, pro: false },
+  "a hora acabou com o app fechado": { defcon: true, perfil: { plan_status: "active" }, sub: { provider: "apple", status: "active", grace_until: dia(5) }, oferta: { plano: "trocar", motivo: null, apple: { produto: "app.vant.vendas.pro.mensal", renova: true, ate: dia(5) }, banco: "bloqueado" }, pro: true },
   "teste acabou, sem plano": { perfil: { plan_status: "expired", is_trial_active: false, trial_end: "2026-01-04" }, sub: null, oferta: { plano: "livre", motivo: null, apple: null, banco: "sem_plano" }, pro: false },
+};
+
+// a DEFCON whose 1st hour ended 9 seconds before the app is opened
+const inicioDaHora = new Date(Date.now() - 3609e3).toISOString(), uidTeste = "11111111-1111-4111-8111-111111111111";
+const DEFCON = {
+  daily_goal_plans: [{ id: "plano", user_id: uidTeste, date: hojeBR(0), daily_goal: 900 }],
+  challenge_sessions: [{ id: "sessao", user_id: uidTeste, date: hojeBR(0), status: "active", current_block_index: 0, total_blocks: 3, daily_goal: 900, total_sold: 372, started_at: inicioDaHora, ended_at: null, totais_servidor: true }],
+  hourly_goal_blocks: [0, 1, 2].map((i) => ({ id: `bloco${i}`, plan_id: "plano", user_id: uidTeste, hour_index: i, hour_label: `${11 + i}h`, target_amount: 300, achieved_amount: i ? 0 : 372, is_completed: false, valor_dinheiro: i ? 0 : 140, valor_cartao: 0, valor_pix: i ? 0 : 232, valor_calote: 0, valor_gorjeta: 0, timer_status: i ? "idle" : "running", timer_started_at: i ? null : inicioDaHora })),
+  challenge_blocks: [{ session_id: "sessao", block_index: 0, approaches_count: 41, sales_count: 17 }],
 };
 
 const navegador = await chromium.launch({ channel: "chrome" });
@@ -78,6 +88,7 @@ async function entrar(nome) {
     else if (nomeServ === "rpc/assinatura_apple_oferta") v = c.oferta;
     else if (nomeServ === "rpc/orbis_pro_status") v = [{ pro: c.pro, origem: c.pro ? c.sub.provider : null, ate: dia(20), bancos: 0, verificado: false }];
     else if (nomeServ === "rpc/vant_acesso") v = { plano: c.pro ? "pro" : "sem_plano", recursos_pro: c.pro, mentor_limite: 50, mentor_hoje: 0 };
+    else if (c.defcon && DEFCON[nomeServ]) { const d = u.searchParams.get("date"); v = d && d.startsWith("eq.") && d !== `eq.${hojeBR(0)}` ? [] : DEFCON[nomeServ]; }
     else if (nomeServ === "rpc/is_orbis_admin") v = false;
     else if (nomeServ === "rpc/comeco_marcar" || nomeServ === "rpc/comeco_agora") { const p = q.postDataJSON(); combinado = { dia: p.p_dia ?? hojeBR(0), hora: p.p_hora, tem_aviso: false }; v = estado(); }
     else if (nomeServ === "rpc/comeco_estado" && c.novo) v = estado();
@@ -97,7 +108,7 @@ async function entrar(nome) {
     await pg.waitForTimeout(500);
     return (await pg.evaluate(() => document.body.innerText)).trim();
   };
-  const foto = async (n) => { if (FOTOS) await pg.screenshot({ path: join(FOTOS, `${n}.png`) }); };
+  const foto = async (n) => { if (FOTOS) await pg.screenshot({ path: join(FOTOS, `${n}.png`) }); if (FOTOS && n.startsWith("hora-")) await pg.screenshot({ path: join(FOTOS, `${n}.jpg`), type: "jpeg", quality: 60, fullPage: true }); };
   return { ctx, pg, abrir, foto, chamadas, erros };
 }
 
@@ -170,6 +181,15 @@ for (const rodar of [
     anotar(/Suas vendas estão guardadas/.test(t) && /R\$\s?480/.test(t), "sold: what is kept is shown first");
     await pg.locator('[aria-label="Seu teste acabou"] button', { hasText: "VER OS PLANOS" }).click({ timeout: 5000 }); await pg.waitForTimeout(900); t = await pg.evaluate(() => document.body.innerText);
     anotar(PAREDE.test(t) && /R\$ (29,90|49,90|419,90)/.test(t), "sold: then Apple's plans, with Apple's prices");
+  }),
+  () => conta("a hora acabou com o app fechado", async ({ pg, abrir, foto, erros }) => {
+    const ler = async (ms) => { await pg.waitForTimeout(ms); return (await pg.evaluate(() => document.body.innerText)).replace(/\s+/g, " "); };
+    await abrir("/defcon"); let t = await ler(2500); await foto("hora-1-relatorio");
+    anotar(/Relatório do Bloco #1/i.test(t) && /R\$\s?372,00/.test(t) && !/Beba água/.test(t) && !erros.length, `hour over with the app closed: the report opens and stays ${erros[0] ?? ""} | ${t.slice(0, 200)}`);
+    await pg.getByRole("button", { name: /PRÓXIMO BLOCO/ }).click({ timeout: 5000 }); t = await ler(1500); await foto("hora-2-pausa");
+    anotar(/Beba água/.test(t) && /0?4\s?:?\s?5\d/.test(t), `the break starts only after the report | ${t.slice(0, 120)}`);
+    await abrir("/defcon"); t = await ler(1500);
+    anotar(/Beba água/.test(t) && !/Relatório do Bloco/i.test(t), `opened again during the break: the same break | ${t.slice(0, 120)}`);
   }),
   () => conta("teste acabou, sem plano", async ({ pg, abrir, foto }) => {
     const t = await abrir("/"); await pg.waitForTimeout(800); const t2 = await pg.evaluate(() => document.body.innerText); await foto("sem-plano");
