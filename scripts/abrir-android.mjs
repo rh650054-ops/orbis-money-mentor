@@ -31,6 +31,7 @@ const TERMOS = versao("src/shared/lib/termos.ts", "TERMOS_VERSAO"), TEXTO_IA = v
 const CONTAS = {
   semConta: { semSessao: true, perfil: {}, sub: null, pro: false },
   assinante: ativa,
+  comBanco: { ...ativa, banco: true },
   semResposta: { ...ativa, ia: [] },
   textoAntigo: { ...ativa, ia: [{ permitido: true, versao: "2026-11-28", texto_lido: null }] },
   semTermos: { ...ativa, ia: [], perfil: { ...ativa.perfil, termos_aceitos_versao: null, termos_aceitos_em: null } },
@@ -41,6 +42,26 @@ const CONTAS = {
   planoVenceu: { perfil: { plan_status: "expired", is_trial_active: false, trial_end: hojeBR(-60), created_at: dia(-90) }, sub: { provider: "hotmart", status: "expired", grace_until: dia(-9), hotmart_subscription_id: "x" }, pro: false },
 };
 
+let cofre = null;
+const agora = () => new Date().toISOString(), mesAtual = () => `${hojeBR(0).slice(0, 7)}-01`;
+const BANCOS = [{ id: "azul", nome: "Banco Azul", papel: "trabalho", saldo: 2310 }, { id: "verde", nome: "Banco Verde", papel: "pessoal", saldo: 1500 }];
+const conta = (id, name, amount, saved_amount, n) => ({ id, user_id: UID, name, amount, saved_amount, due_date: hojeBR(n), paid: false, recurring: true, payment_code: null, file_path: null, is_credit_card: false, installments: null, risco: "medio", paid_cycle: null, duration_months: null, cycles_paid: 0, plano_quitacao_dias: null, plano_quitacao_ate: null, pago_pelo_banco: null, created_at: agora() });
+const lerCofre = () => cofre && { falta_vista: 0, saldo_visto: 1500, marcas: [], ...cofre, banco: BANCOS.find((b) => b.id === cofre.conexao)?.nome ?? null, status: "UPDATED", ativo: cofre.tipo !== "nenhum", recebe_venda: false, saldo: BANCOS.find((b) => b.id === cofre.conexao)?.saldo ?? null, lido_em: agora() };
+const COM_BANCO = {
+  planned_bills: () => [conta("luz", "Luz", 180, 180, 9), conta("aluguel", "Aluguel", 1400, 900, 14)],
+  financial_goals: () => [{ id: "moto", user_id: UID, name: "Entrada da moto", target_amount: 2000, current_amount: 300, deadline: hojeBR(90), status: "active", icon: "🎯", percentual_distribuicao: 0, prazo: "medio", created_at: agora() }],
+  bank_connections: () => BANCOS.map((b) => ({ id: b.id, user_id: UID, item_id: b.id, institution_name: b.nome, institution_logo: null, status: "UPDATED", last_synced_at: agora(), created_at: agora(), papel: b.papel })),
+  "rpc/orbis_pro_status": () => [{ pro: true, origem: "pro", ate: dia(20), bancos: 2, verificado: true }],
+  "rpc/open_finance_contas": () => BANCOS.map((b) => ({ id: b.id, banco: b.nome, logo: null, papel: b.papel, saldo: b.saldo, sugestao: null, motivo: null, entradas_30d: 0, pode_trocar: true, troca_liberada_em: null, conta_venda: b.papel === "trabalho", papel_auto: false })),
+  "rpc/open_finance_caixinhas": () => [],
+  "rpc/extrato_meses": () => [{ mes: mesAtual() }],
+  "rpc/extrato_resumo": () => ({ mes: mesAtual(), saiu: 3460, entrou: 4180, lancamentos: 96, bancos: ["Banco Azul", "Banco Verde"], corre: 2400, pessoal: 1060, nao_identificados: 0, perguntas: 0, entre_contas: { saiu: 0, entrou: 0, qtd: 0, pares: 0 }, contas: [{ banco: "Banco Azul", uso: "vendas", saiu: 3310, entrou: 3540, qtd: 80 }, { banco: "Banco Verde", uso: "pessoal", saiu: 150, entrou: 640, qtd: 16 }], categorias: [{ categoria: "mercadoria", rotulo: "Mercadoria", esfera: "corre", total: 2400, qtd: 40, pct: 69, anterior: 2300 }] }),
+  "rpc/financas_rastreador": () => ({ tem_dados: false, mes: mesAtual(), corrente: true, dia: 1, dias_mes: 31 }),
+  "rpc/analise_revisar": () => ({ pendentes: [], total_pendentes: 0, organizados: 96, perguntas: 0 }),
+  "rpc/financas_cofre": () => lerCofre(),
+  "rpc/financas_cofre_escolher": (p) => { cofre = { tipo: p.p_tipo, conexao: p.p_conexao }; return lerCofre(); },
+  "rpc/financas_cofre_ciente": () => lerCofre(), "rpc/financas_cofre_marcar": () => lerCofre(),
+};
 let c = CONTAS.semConta, combinado = null, chamadas = [], repetido = null, iaDita = null, respostas = [];
 const erros = [];
 const perfilDe = () => ({ user_id: UID, nickname: "Teste", email: "teste@exemplo.com", phone: "11900000000", city: "Cotia", state: "SP", is_demo: false, billing_exempt: false, is_trial_active: false, trial_end: null, created_at: dia(-300), onboarding_completed: true, onboarding_step: 99,
@@ -55,6 +76,7 @@ async function servidor(r) {
   let v = u.pathname.includes("/rpc/") ? null : [];
   if (u.pathname.startsWith("/auth/")) v = usuario();
   else if (nome.startsWith("fn:")) v = {};
+  else if (c.banco && COM_BANCO[nome]) v = COM_BANCO[nome](q.method() === "POST" ? q.postDataJSON() : {});
   else if (nome === "profiles") v = [perfilDe()];
   else if (nome === "consentimento_ia") v = iaDita ?? c.ia ?? [{ permitido: true, versao: "2026-11-28", texto_lido: TEXTO_IA }];
   else if (nome === "rpc/responder_consentimento_ia") { const p = q.postDataJSON(); respostas.push(p); iaDita = [{ permitido: p.p_permitido, versao: "2026-11-28", texto_lido: p.p_versao }]; }
@@ -103,7 +125,7 @@ async function abrir(rota) {
   const t = await texto(); if (/deu uma travada/.test(t) && !erros.length) erros.push("the screen broke"); return t;
 }
 async function entrar(nome) {
-  c = CONTAS[nome]; combinado = null; chamadas = []; repetido = null; iaDita = null; respostas = [];
+  c = CONTAS[nome]; combinado = null; chamadas = []; cofre = null; repetido = null; iaDita = null; respostas = [];
   await pg.goto(`${APP}/termos`, { waitUntil: "domcontentloaded" });
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url"), fim = Math.floor(Date.now() / 1000) + 86400;
   const sessao = c.semSessao ? null : { access_token: `${b64({ alg: "HS256" })}.${b64({ sub: UID, exp: fim, role: "authenticated", aud: "authenticated" })}.x`, refresh_token: "r", token_type: "bearer", expires_in: 86400, expires_at: fim, user: usuario() };
@@ -117,7 +139,7 @@ async function entrar(nome) {
 const tocar = (n) => pg.getByRole("button", { name: n }).first().click();
 const semMissao = async () => { const b = pg.getByRole("button", { name: /^agora não$/ }); const veio = await b.waitFor({ timeout: 6000 }).then(() => true, () => false); if (veio) { await foto(`missao-${Math.round(performance.now())}`); await b.click(); await pg.waitForTimeout(700); } console.log(`     mission of the day on top: ${veio}`); return veio; };
 const ler = async (ms = 1200) => { await pg.waitForTimeout(ms); return texto(); };
-async function caso(nome, conta, tarefa) { if (process.env.RAPIDO && !["assinante", "semResposta", "textoAntigo"].includes(conta)) return; console.log(`\n== ${nome}`); try { await entrar(conta); await tarefa(); } catch (e) { await foto(`falhou-${conta}`); anotar(false, `${nome}: ${curto(e.message, 500)} | on screen: ${curto(await texto().catch(() => "?"), 300)}`); } }
+async function caso(nome, conta, tarefa) { if (process.env.RAPIDO && !["comBanco", "semResposta", "textoAntigo"].includes(conta)) return; console.log(`\n== ${nome}`); try { await entrar(conta); await tarefa(); } catch (e) { await foto(`falhou-${conta}`); anotar(false, `${nome}: ${curto(e.message, 500)} | on screen: ${curto(await texto().catch(() => "?"), 300)}`); } }
 
 console.log(await pg.evaluate(() => navigator.userAgent));
 anotar(await pg.evaluate(() => window.Capacitor?.getPlatform?.()) === "android", "the app knows it is the Android one");
@@ -152,15 +174,27 @@ await caso("quem assina: todas as telas", "assinante", async () => {
   anotar(sh("dumpsys", "activity", "activities").includes(`${PKG}/.MainActivity`) && pg.url() !== antes, `Android's back button goes back one screen | ${pg.url()}`);
 });
 
+await caso("cofre do Mês Blindado", "comBanco", async () => {
+  let t = await abrir("/finances?aba=raiox"); for (let i = 0; i < 2; i++) { await pg.getByRole("button", { name: "Entendi" }).click({ timeout: 3000 }).catch(() => undefined); }
+  await pg.getByRole("button", { name: /Escolher meu cofre/ }).first().scrollIntoViewIfNeeded(); await foto("30-cofre-convite");
+  await tocar(/Escolher meu cofre/); await pg.getByRole("radio").first().waitFor(); t = await ler(900); await foto("31-cofre-escolher");
+  anotar(/Qual é o seu cofre/.test(t) && await pg.getByRole("radio").count() === 2, `vault: the sheet opens with the two accounts | ${curto(t.slice(t.indexOf("Qual é o seu cofre")), 200)}`);
+  await tocar(/^Usar Banco Verde/); await ler(1500); anotar(cofre?.tipo === "conta" && cofre?.conexao === "verde", `vault: the choice goes to the server | ${JSON.stringify(cofre)}`);
+  t = await abrir("/finances?aba=planejar"); await pg.waitForTimeout(1500); t = await texto(); await foto("32-cofre-mes-blindado");
+  anotar(await pg.getByRole("region", { name: "Seu cofre" }).count() > 0 && !LOJA.test(t) && !erros.length, `vault: the strip shows in the Mês Blindado, no price ${erros[0] ?? ""} | ${curto(t, 260)}`);
+});
+
 await caso("permissão da IA: conta que ainda não respondeu", "semResposta", async () => {
   let t = await abrir("/"); await pg.getByRole("button", { name: "Autorizar" }).waitFor(); t = await ler(700); await foto("20-ia-pedido");
   anotar(/Posso usar IA/.test(t) && /Anthropic/.test(t) && /OpenAI/.test(t) && !respostas.length, "AI permission: the new sheet, both companies named, nothing answered by itself");
   const cabe = await pg.evaluate(() => [...document.querySelectorAll("button")].filter((b) => ["Autorizar", "Agora não"].includes(b.innerText.trim())).map((b) => { const q = b.getBoundingClientRect(); return q.top > 0 && q.bottom <= innerHeight && q.width > 100; }));
   anotar(cabe.length === 2 && cabe.every(Boolean), "AI permission: the two answers are inside the screen");
-  await semMissao(); await foto("20b-ia-depois-da-missao"); anotar(await pg.getByRole("button", { name: "Autorizar" }).isVisible(), "AI permission: still there and alive after closing the mission of the day");
+  anotar(!(await semMissao()) && await pg.getByRole("button", { name: "Autorizar" }).isVisible(), "AI permission: alone on the screen, the mission of the day waits"); await foto("20b-ia-sozinha");
   await tocar(/Ver tudo o que é enviado/); t = await ler(700); await foto("21-ia-lista"); anotar(/Tudo o que é enviado/.test(t) && t.length > 800, `AI permission: the whole list opens | ${t.length} letters`);
   await tocar("Voltar"); await pg.waitForTimeout(400); await tocar("Agora não"); await ler(1200);
   anotar(respostas.length === 1 && respostas[0].p_permitido === false && respostas[0].p_versao === TEXTO_IA, `AI permission: "Agora não" saves no | ${JSON.stringify(respostas)}`);
+  for (let i = 0; i < 2; i++) await pg.getByRole("button", { name: "Entendi" }).click({ timeout: 3000 }).catch(() => undefined);
+  await foto("21b-depois-da-resposta"); anotar(await semMissao(), "the mission of the day opens after the answer");
   t = await abrir("/"); anotar(!/Posso usar IA/.test(t), "AI permission: does not ask again after the answer");
 });
 
@@ -168,7 +202,7 @@ await caso("permissão da IA: quem respondeu o texto antigo", "textoAntigo", asy
   await abrir("/"); await pg.waitForTimeout(1500); const t = await texto();
   if (TEXTO_IA === "2026-11-28") { console.log("     the text version did not change"); return; }
   anotar(/Posso usar IA/.test(t), "AI permission: who answered the older text is asked once more");
-  await semMissao(); await tocar("Autorizar"); await ler(1200); anotar(respostas[0]?.p_permitido === true && respostas[0]?.p_versao === TEXTO_IA, `AI permission: "Autorizar" saves yes | ${JSON.stringify(respostas)}`);
+  anotar(!(await semMissao()), "AI permission (older text): the mission of the day waits too"); await tocar("Autorizar"); await ler(1200); anotar(respostas[0]?.p_permitido === true && respostas[0]?.p_versao === TEXTO_IA, `AI permission: "Autorizar" saves yes | ${JSON.stringify(respostas)}`);
 });
 
 await caso("Termos e privacidade", "semTermos", async () => {
