@@ -115,8 +115,9 @@ async function entrar(nome) {
   }, { sessao, uid: UID });
 }
 const tocar = (n) => pg.getByRole("button", { name: n }).first().click();
+const semMissao = async () => { const b = pg.getByRole("button", { name: /^agora não$/ }); const veio = await b.waitFor({ timeout: 6000 }).then(() => true, () => false); if (veio) { await foto(`missao-${Math.round(performance.now())}`); await b.click(); await pg.waitForTimeout(700); } console.log(`     mission of the day on top: ${veio}`); return veio; };
 const ler = async (ms = 1200) => { await pg.waitForTimeout(ms); return texto(); };
-async function caso(nome, conta, tarefa) { if (process.env.RAPIDO && ["horaAcabou", "planoVenceu"].includes(conta)) return; console.log(`\n== ${nome}`); try { await entrar(conta); await tarefa(); } catch (e) { await foto(`falhou-${conta}`); anotar(false, `${nome}: ${curto(e.message, 500)} | on screen: ${curto(await texto().catch(() => "?"), 300)}`); } }
+async function caso(nome, conta, tarefa) { if (process.env.RAPIDO && !["assinante", "semResposta", "textoAntigo"].includes(conta)) return; console.log(`\n== ${nome}`); try { await entrar(conta); await tarefa(); } catch (e) { await foto(`falhou-${conta}`); anotar(false, `${nome}: ${curto(e.message, 500)} | on screen: ${curto(await texto().catch(() => "?"), 300)}`); } }
 
 console.log(await pg.evaluate(() => navigator.userAgent));
 anotar(await pg.evaluate(() => window.Capacitor?.getPlatform?.()) === "android", "the app knows it is the Android one");
@@ -145,9 +146,9 @@ await caso("quem assina: todas as telas", "assinante", async () => {
   for (const r of ["/cla", "/x1", "/competitions", "/indica"]) { t = await abrir(r); await foto(`05${r.replaceAll("/", "-")}`); anotar(!LOJA.test(t) && !erros.length, `${r}${erros.length ? ` ERROR ${erros[0]}` : ""} | ${curto(t, 200)}`); }
   t = await abrir("/x1"); await pg.getByText("LIGAR MEU BANCO").first().scrollIntoViewIfNeeded(); await pg.waitForTimeout(600); t = await texto(); await foto("05-x1-trava");
   anotar(/LIGAR MEU BANCO/.test(t) && !/R\$\s?12,90/.test(t), "X1 without a bank: the lock is there, with no price");
-  await abrir("/"); await pg.getByRole("button", { name: "Entendi" }).click({ timeout: 4000 }).catch(() => undefined); await pg.waitForTimeout(500); await pg.getByRole("link", { name: /Perfil/ }).or(pg.getByRole("button", { name: /Perfil/ })).first().click(); await pg.waitForTimeout(1500);
-  const antes = pg.url(); console.log(`     before back: ${antes}`);
-  sh("input", "keyevent", "4"); await espera(1500);
+  await abrir("/"); await pg.getByRole("button", { name: "Entendi" }).click({ timeout: 4000 }).catch(() => undefined); await semMissao(); await pg.getByRole("link", { name: /Perfil/ }).or(pg.getByRole("button", { name: /Perfil/ })).first().click(); await pg.waitForTimeout(1500);
+  const antes = pg.url(); console.log(`     before back: ${antes}`); await foto("06-antes-do-voltar");
+  sh("input", "keyevent", "4"); await espera(2500); await foto("06-depois-do-voltar"); console.log(`     focus: ${sh("dumpsys", "window").match(/mCurrentFocus.*/)?.[0]}`);
   anotar(sh("dumpsys", "activity", "activities").includes(`${PKG}/.MainActivity`) && pg.url() !== antes, `Android's back button goes back one screen | ${pg.url()}`);
 });
 
@@ -156,6 +157,7 @@ await caso("permissão da IA: conta que ainda não respondeu", "semResposta", as
   anotar(/Posso usar IA/.test(t) && /Anthropic/.test(t) && /OpenAI/.test(t) && !respostas.length, "AI permission: the new sheet, both companies named, nothing answered by itself");
   const cabe = await pg.evaluate(() => [...document.querySelectorAll("button")].filter((b) => ["Autorizar", "Agora não"].includes(b.innerText.trim())).map((b) => { const q = b.getBoundingClientRect(); return q.top > 0 && q.bottom <= innerHeight && q.width > 100; }));
   anotar(cabe.length === 2 && cabe.every(Boolean), "AI permission: the two answers are inside the screen");
+  await semMissao(); await foto("20b-ia-depois-da-missao"); anotar(await pg.getByRole("button", { name: "Autorizar" }).isVisible(), "AI permission: still there and alive after closing the mission of the day");
   await tocar(/Ver tudo o que é enviado/); t = await ler(700); await foto("21-ia-lista"); anotar(/Tudo o que é enviado/.test(t) && t.length > 800, `AI permission: the whole list opens | ${t.length} letters`);
   await tocar("Voltar"); await pg.waitForTimeout(400); await tocar("Agora não"); await ler(1200);
   anotar(respostas.length === 1 && respostas[0].p_permitido === false && respostas[0].p_versao === TEXTO_IA, `AI permission: "Agora não" saves no | ${JSON.stringify(respostas)}`);
@@ -166,7 +168,7 @@ await caso("permissão da IA: quem respondeu o texto antigo", "textoAntigo", asy
   await abrir("/"); await pg.waitForTimeout(1500); const t = await texto();
   if (TEXTO_IA === "2026-11-28") { console.log("     the text version did not change"); return; }
   anotar(/Posso usar IA/.test(t), "AI permission: who answered the older text is asked once more");
-  await tocar("Autorizar"); await ler(1200); anotar(respostas[0]?.p_permitido === true && respostas[0]?.p_versao === TEXTO_IA, `AI permission: "Autorizar" saves yes | ${JSON.stringify(respostas)}`);
+  await semMissao(); await tocar("Autorizar"); await ler(1200); anotar(respostas[0]?.p_permitido === true && respostas[0]?.p_versao === TEXTO_IA, `AI permission: "Autorizar" saves yes | ${JSON.stringify(respostas)}`);
 });
 
 await caso("Termos e privacidade", "semTermos", async () => {
