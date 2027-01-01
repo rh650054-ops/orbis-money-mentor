@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { iaPermitida, VERSAO_DIVULGACAO_IA } from "@/shared/lib/consentimento-ia";
 
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
-const bd = vi.hoisted(() => ({ linha: null as { permitido: boolean; versao?: string } | null, rpc: vi.fn() }));
+const bd = vi.hoisted(() => ({ linha: null as { permitido: boolean; versao?: string; texto_lido?: string } | null, rpc: vi.fn() }));
 vi.mock("@/shared/api", async () => {
   const { createQueryKeys } = await import("@/shared/api/query-keys");
   return {
@@ -26,6 +26,7 @@ vi.mock("@/shared/hooks/use-toast", () => ({ toast: vi.fn() }));
 import { ConsentimentoIaGate } from "./components/consentimento-ia-gate";
 import { IaContaCard } from "./components/ia-conta-card";
 
+const PERGUNTA = "Posso usar IA pra te ajudar?";
 const montar = (ui: React.ReactNode) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <MemoryRouter>{ui}</MemoryRouter>
@@ -38,12 +39,12 @@ describe("recusa e revogação da IA", () => {
 
   it("recusa: 'Agora não' grava a recusa no texto atual, a IA fica fechada e a pergunta some", async () => {
     montar(<ConsentimentoIaGate />);
-    expect(await screen.findByText("A VANT usa IA. Você autoriza?")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: PERGUNTA })).toBeInTheDocument();
     fireEvent.click(screen.getByText("Agora não"));
     await waitFor(() => expect(bd.rpc).toHaveBeenCalledWith(expect.objectContaining(RECUSA)));
     expect(bd.rpc).toHaveBeenCalledTimes(1);
     expect(iaPermitida()).toBe(false);
-    await waitFor(() => expect(screen.queryByText("A VANT usa IA. Você autoriza?")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("heading", { name: PERGUNTA })).not.toBeInTheDocument());
   });
 
   it("revogação: desligar em Minha Conta grava a recusa e fecha a IA na hora", async () => {
