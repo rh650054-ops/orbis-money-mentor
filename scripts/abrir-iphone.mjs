@@ -194,7 +194,7 @@ for (const rodar of [
     anotar(/Beba água/.test(t) && !/Relatório do Bloco/i.test(t), `opened again during the break: the same break | ${t.slice(0, 120)}`);
   }),
   () => conta("telas de permissão: ia", async ({ pg, abrir, foto }) => {
-    await abrir("/"); await pg.waitForTimeout(1500); await foto("perm-1-ia");
+    await abrir("/my-account"); await pg.waitForTimeout(1500); await foto("perm-1-ia");
     await pg.getByRole("button", { name: /Ver tudo o que é enviado/ }).click({ timeout: 4000 }); await pg.waitForTimeout(400); await foto("perm-2-lista");
     await pg.getByRole("button", { name: "Agora não" }).click({ timeout: 4000 });
     for (const r of ["termos", "privacidade"]) { await abrir(`/${r}`); await pg.waitForTimeout(600); await foto(`perm-4-${r}`); }

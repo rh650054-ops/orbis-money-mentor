@@ -29,7 +29,7 @@ export function TextoIa() {
         {LINHAS.map((l) => (
           <li key={l.funcao} className="px-3.5 py-3">
             <b className="block text-[14px] font-extrabold" style={{ color: "#F4F1EA" }}>{l.funcao}</b>
-            <span className="block mt-0.5">{l.dados[0].toUpperCase() + l.dados.slice(1)}.</span>
+            <span className="block mt-0.5">{l.dados.charAt(0).toUpperCase() + l.dados.slice(1)}.</span>
             <span className="block mt-1 text-[12px] font-bold" style={{ color: "#F5B800" }}>Vai pra {l.quem}</span>
           </li>
         ))}
