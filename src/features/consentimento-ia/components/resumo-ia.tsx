@@ -6,7 +6,7 @@ import { Building2, Send, ToggleRight, type LucideIcon } from "lucide-react";
 
 const OURO = "#F5B800", TEXTO = "#F4F1EA", SUAVE = "#B9B3A6";
 /** Every kind of data the rows of TextoIa list. */
-export const TIPOS_DE_DADO = ["Apelido", "Vendas e metas", "Finanças e contas", "Banco", "Produtos", "Mensagens", "Voz", "Fotos", "Extratos", "Cidade", "Ranking"] as const;
+export const TIPOS_DE_DADO = ["Apelido", "Vendas e metas", "Finanças e contas", "Banco", "Produtos", "Mensagens", "Voz", "Fotos", "Cidade", "Ranking", "Extratos e arquivos"] as const;
 
 function Linha({ icone: Icone, titulo, children }: { icone: LucideIcon; titulo: string; children: React.ReactNode }) {
   return (

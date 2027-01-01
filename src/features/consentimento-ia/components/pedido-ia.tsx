@@ -14,7 +14,7 @@ export function PedidoIa({ aberta, titulo, ouro, sub, salvando, onFechar, onEsco
   const [lista, setLista] = useState(false);
   return (
     <Sheet open={aberta} onOpenChange={(v) => { if (!v) { setLista(false); onFechar(); } }}>
-      <SheetContent side="bottom" className="max-h-[94dvh] flex flex-col gap-0 overflow-hidden rounded-t-[26px] border-0 p-0 max-w-lg mx-auto font-body"
+      <SheetContent side="bottom" onOpenAutoFocus={(e) => e.preventDefault()} className="max-h-[94dvh] flex flex-col gap-0 overflow-hidden rounded-t-[26px] border-0 p-0 max-w-lg mx-auto font-body"
         style={{ background: "#0A0A0B", color: "#F4F1EA", borderTop: "1px solid rgba(245,184,0,.45)", boxShadow: "0 -20px 60px -20px rgba(245,184,0,.28)" }}>
         <div aria-hidden className="absolute inset-x-0 top-0 h-44 pointer-events-none" style={{ background: "radial-gradient(70% 100% at 50% 0%, rgba(245,184,0,.20), transparent 75%)" }} />
         <div className="relative flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pt-3">
