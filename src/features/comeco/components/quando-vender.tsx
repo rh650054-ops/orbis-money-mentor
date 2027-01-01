@@ -1,5 +1,6 @@
 /* The three ways in: now, tomorrow or another day (Rick, 27/12/2026). */
 import { CalendarDays, Moon, Sunrise, TreePalm, X, Zap } from "lucide-react";
+import { ehAppDaLoja } from "@/shared/lib/platform";
 import { Casca, Fantasma, Titulo } from "./casca";
 import { Opcao } from "./pecas";
 
@@ -9,7 +10,7 @@ export function QuandoVender({ salvando, onAgora, onAmanha, onOutro }: { salvand
       <Titulo linha="Quando você" ouro="vai vender?" />
       <div className="mt-7 space-y-3 orbis-stagger">
         <Opcao icone={Zap} forte titulo="Agora" texto="abre o DEFCON com um treino rápido" onClick={onAgora} disabled={salvando} />
-        <Opcao icone={Sunrise} titulo="Amanhã" texto="te mostro como funciona e te chamo na hora" onClick={onAmanha} disabled={salvando} />
+        <Opcao icone={Sunrise} titulo="Amanhã" texto={ehAppDaLoja() ? "te mostro como funciona e deixo tudo pronto" : "te mostro como funciona e te chamo na hora"} onClick={onAmanha} disabled={salvando} />
         <Opcao icone={CalendarDays} titulo="Outro dia" texto="até 7 dias, e o teste grátis espera" onClick={onOutro} disabled={salvando} />
       </div>
     </Casca>
