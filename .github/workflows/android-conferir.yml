@@ -1,0 +1,52 @@
+# Checks the signed file made by "Android build" (run id in scripts/final.txt): signature, what is inside, and
+# that the very same file opens in an emulator. Publishes nothing. Only on the branch teste/android-loja.
+name: Android conferir
+on:
+  push:
+    branches: [teste/android-loja]
+    paths: [scripts/final.txt]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  arquivo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - id: run
+        run: echo "id=$(tr -d '[:space:]' < scripts/final.txt)" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with: { run-id: "${{ steps.run.outputs.id }}", github-token: "${{ github.token }}", path: pacote, merge-multiple: true }
+      - name: Signature and contents
+        run: |
+          A=$(ls pacote/*.aab); ls -l "$A"; sha256sum "$A"
+          jarsigner -verify "$A" | tail -3; keytool -printcert -jarfile "$A" | head -8
+          curl -fsSL -o bundletool.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          java -jar bundletool.jar validate --bundle "$A" | head -20
+          java -jar bundletool.jar dump manifest --bundle "$A" > manifesto.xml
+          grep -oE '(package|android:versionCode|android:versionName|android:minSdkVersion|android:targetSdkVersion|android:debuggable)="[^"]*"' manifesto.xml | sort -u
+          grep -oE 'permission android:name="[^"]*"' manifesto.xml | sort -u
+          mkdir dentro && unzip -qo "$A" -d dentro && cd dentro/base
+          find . -name '*.so' | head; echo "web files: $(find assets/public -type f | wc -l)"
+          grep -rlE 'https://[a-z]+\.supabase\.co' assets/public --include=*.js | head -3
+          grep -rhoE 'https://[a-z]{15,}\.supabase\.co' assets/public --include=*.js | sort | uniq -c
+      - name: The same file, installed
+        timeout-minutes: 12
+        run: |
+          scripts/emulador.sh 36; export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          java -jar bundletool.jar build-apks --bundle "$(ls pacote/*.aab)" --output v.apks --mode universal
+          unzip -qo v.apks universal.apk; adb install universal.apk; adb logcat -c
+          adb shell am start -W -n app.vant.vendas/.MainActivity
+          sleep 15; adb shell uiautomator dump /sdcard/t.xml >/dev/null; adb pull /sdcard/t.xml . >/dev/null
+          grep -oE 'text="[^"]+"' t.xml | head -30; adb exec-out screencap -p > abriu.png
+          adb shell dumpsys package app.vant.vendas | grep -E 'versionName|versionCode'
+          ! adb logcat -d | grep -E 'FATAL EXCEPTION'
+          grep -q 'Bem-vindo de volta' t.xml
+      - name: The file and the picture, in the log
+        if: always()
+        run: |
+          convert abriu.png -resize 360x -quality 62 abriu.jpg && { echo "IMG-INICIO final"; base64 -w 4000 abriu.jpg; echo IMG-FIM; } || true
+          echo AAB-INICIO; base64 -w 8000 pacote/*.aab; echo AAB-FIM
