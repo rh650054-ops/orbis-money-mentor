@@ -32,7 +32,7 @@ const CONTAS = {
   semConta: { semSessao: true, perfil: {}, sub: null, pro: false },
   assinante: ativa,
   semResposta: { ...ativa, ia: [] },
-  textoAntigo: { ...ativa, ia: [{ permitido: true, versao: "2026-11-28" }] },
+  textoAntigo: { ...ativa, ia: [{ permitido: true, versao: "2026-11-28", texto_lido: null }] },
   semTermos: { ...ativa, ia: [], perfil: { ...ativa.perfil, termos_aceitos_versao: null, termos_aceitos_em: null } },
   nova,
   horaAcabou: { ...ativa, defcon: defcon(60.15) },
@@ -56,8 +56,8 @@ async function servidor(r) {
   if (u.pathname.startsWith("/auth/")) v = usuario();
   else if (nome.startsWith("fn:")) v = {};
   else if (nome === "profiles") v = [perfilDe()];
-  else if (nome === "consentimento_ia") v = iaDita ?? c.ia ?? [{ permitido: true, versao: TEXTO_IA }];
-  else if (nome === "rpc/responder_consentimento_ia") { const p = q.postDataJSON(); respostas.push(p); iaDita = [{ permitido: p.p_permitido, versao: p.p_versao }]; }
+  else if (nome === "consentimento_ia") v = iaDita ?? c.ia ?? [{ permitido: true, versao: "2026-11-28", texto_lido: TEXTO_IA }];
+  else if (nome === "rpc/responder_consentimento_ia") { const p = q.postDataJSON(); respostas.push(p); iaDita = [{ permitido: p.p_permitido, versao: "2026-11-28", texto_lido: p.p_versao }]; }
   else if (nome === "subscriptions") v = c.sub ? [c.sub] : [];
   else if (nome === "rpc/orbis_pro_status") v = [{ pro: c.pro, origem: c.pro ? "hotmart" : null, ate: dia(20), bancos: 0, verificado: false }];
   else if (nome === "rpc/vant_acesso") v = { plano: c.pro ? "pro" : "sem_plano", recursos_pro: c.pro, mentor_limite: 50, mentor_hoje: 0 };
