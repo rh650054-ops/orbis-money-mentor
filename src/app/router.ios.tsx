@@ -10,7 +10,7 @@ import PulsoOrbis from "@/components/PulsoOrbis";
 import PaywallGate from "@/components/PaywallGate";
 import FeatureErrorBoundary from "@/shared/components/feature-error-boundary";
 import { BoasVindasGate } from "@/features/boas-vindas";
-import { ConsentimentoIaGate } from "@/features/consentimento-ia";
+import { ConsentimentoIaGate, DepoisDaPermissao } from "@/features/consentimento-ia";
 import OfflineGate from "@/components/OfflineGate";
 
 const VigiaQuick = lazy(() => import("@/features/vant-quick").then((m) => ({ default: m.VigiaQuick })));
@@ -73,7 +73,7 @@ export function AppRouter() {
       {/* Sem internet → painel com "Ativar modo offline" (cobre todas as telas) */}
       <OfflineGate />
       {/* Ranking: "fulano te ultrapassou" / "você passou fulano" — em qualquer tela, inclusive no DEFCON */}
-      <RankingAlertas />
+      <DepoisDaPermissao><RankingAlertas /></DepoisDaPermissao>
       {/* Pulso: anota por onde ele andou e quanto tempo ficou. Não desenha nada.
           Fica aqui fora do Layout porque o DEFCON não passa pelo Layout — e é lá
           que a retenção mais importa. */}

@@ -27,6 +27,7 @@ import { DefconLunchPause } from "@/components/defcon/DefconLunchPause";
 import { DefconBlockReport } from "@/components/defcon/DefconBlockReport";
 import { DefconSinalSheet } from "@/components/defcon/DefconSinalSheet";
 import { ALVO_IOS } from "@/shared/lib/alvo";
+import { DepoisDaPermissao } from "@/features/consentimento-ia";
 
 export default function DefconChallenge() {
   const navigate = useNavigate();
@@ -373,7 +374,7 @@ export default function DefconChallenge() {
           {/* Popup do extrato do dia — ao terminar OU sair do DEFCON (não no treino). */}
           {/* Caça-Sinal: "seu ponto de hoje" — 1 toque, liga o DEFCON a um semáforo */}
           {["finished", "abandoned"].includes(defcon.phase) && !treino && defcon.sessionId && (
-            <DefconSinalSheet sessionId={String(defcon.sessionId)} userId={user.id} totalSold={Number(defcon.totalSold) || 0} />
+            <DepoisDaPermissao><DefconSinalSheet sessionId={String(defcon.sessionId)} userId={user.id} totalSold={Number(defcon.totalSold) || 0} /></DepoisDaPermissao>
           )}
         </FimDoDefcon>
       );
@@ -462,16 +463,16 @@ export default function DefconChallenge() {
       )}
       {/* the ending of the practice run is full screen: nothing of the DEFCON stays behind it */}
       {!(treino && novo && treinoConcluido) && screen}
-      {primeiroDia && !treino && defcon.phase === "running" && defcon.totalSalesCount === 0 && <DicaPrimeiraVenda />}
+      {primeiroDia && !treino && defcon.phase === "running" && defcon.totalSalesCount === 0 && <DepoisDaPermissao><DicaPrimeiraVenda /></DepoisDaPermissao>}
       {treino && user && !treinoConcluido && !["finished", "abandoned"].includes(defcon.phase) && (
-        <DefconTour
+        <DepoisDaPermissao><DefconTour
           phase={defcon.phase}
           totalApproaches={defcon.totalApproaches ?? 0}
           totalSalesCount={defcon.totalSalesCount ?? 0}
           totalCost={defcon.totalCost ?? 0}
           curto={novo}
           onConcluir={() => setTreinoConcluido(true)}
-        />
+        /></DepoisDaPermissao>
       )}
       {treino && comeco && novo && (treinoConcluido || defcon.phase === "finished") && (
         <FimDoTreino userId={user.id} estado={comeco} depois={params.get("depois") === "agora" ? "agora" : "marcado"} preco={defcon.quickSaleValue || 10}

@@ -19,6 +19,7 @@ import MissionOrchestrator from "@/components/onboarding/mission/MissionOrchestr
 import ScreenCoach from "@/components/onboarding/ScreenCoach";
 import MorningCommitModal from "@/components/MorningCommitModal";
 import AceiteTermosModal from "@/components/AceiteTermosModal";
+import { DepoisDaPermissao } from "@/features/consentimento-ia";
 import BackButton from "@/shared/components/back-button";
 import { PageTransition } from "@/shared/motion";
 import { useAbrirNoTopo } from "@/shared/hooks/use-abrir-no-topo";
@@ -261,7 +262,7 @@ export default function Layout({ children }: LayoutProps) {
             Na aba Vender a vitrine do Pro já mostra o teste (com cor): sem selo repetido (Rick, 25/10). */}
         {location.pathname !== "/verificar" && <SeloTeste />}
         {/* Lembrete de extrato removido (Rick, 09/09): a competição não usa mais extrato. */}
-        {user && <WeeklyChallengeTicket />}
+        {user && <DepoisDaPermissao><WeeklyChallengeTicket /></DepoisDaPermissao>}
         {user && <DesafioFluxoBar />}
         <PageTransition>{children}</PageTransition>
       </main>
@@ -349,7 +350,7 @@ export default function Layout({ children }: LayoutProps) {
 
       {/* Morning Commit Modal */}
       {user && onboardingCompleto && (
-        <MorningCommitModal userId={user.id} onDismiss={() => {}} />
+        <DepoisDaPermissao><MorningCommitModal userId={user.id} onDismiss={() => {}} /></DepoisDaPermissao>
       )}
 
       {/* LGPD: aceite único dos Termos/Política no primeiro login após a publicação */}

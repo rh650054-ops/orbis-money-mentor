@@ -22,6 +22,7 @@ import { avisar } from "@/shared/lib/avisar";
 import { createPortal } from "react-dom";
 import { Home, Zap, Trophy, Wallet, BarChart3, Package } from "lucide-react";
 import { useReducedMotion } from "@/shared/motion";
+import { DepoisDaPermissao } from "@/features/consentimento-ia";
 
 export type TelaIntro = "dashboard" | "foco" | "defcon" | "ranking" | "financas" | "relatorio" | "catalogo";
 
@@ -109,7 +110,12 @@ export function introJaVista(userId: string | undefined, tela: TelaIntro): boole
   try { return localStorage.getItem(chave(userId, tela)) === "1"; } catch { return true; }
 }
 
-export default function FirstTimeCard({ tela, userId }: { tela: TelaIntro; userId?: string }) {
+/** Waits for the Terms and the AI permission: it used to open first and end up under them. */
+export default function FirstTimeCard(p: { tela: TelaIntro; userId?: string }) {
+  return <DepoisDaPermissao><Cartao {...p} /></DepoisDaPermissao>;
+}
+
+function Cartao({ tela, userId }: { tela: TelaIntro; userId?: string }) {
   const reduced = useReducedMotion();
   const [aberto, setAberto] = useState(false);
   const [entrando, setEntrando] = useState(false);
