@@ -15,7 +15,8 @@ import { Briefcase, Home, Loader2, Sparkles, Lock } from "lucide-react";
 import { toast } from "@/shared/hooks/use-toast";
 import { BANCO_EXTRA_CHECKOUT, aoClicarCheckout } from "@/shared/lib/checkout";
 import { useCheckoutUrl } from "@/hooks/useCheckoutUrl";
-import { assinaPelaApple } from "@/shared/lib/cobranca-loja";
+import { assinaPelaApple, podeMostrarAssinatura } from "@/shared/lib/cobranca-loja";
+import { abrirLinkExterno } from "@/shared/lib/link-externo";
 
 const BancoAdicionalApple = lazy(() => import("@/features/assinatura-apple").then((m) => ({ default: m.BancoAdicionalApple })));
 import { definirPapel, type ContaVenda } from "@/components/conectar/pluggy";
@@ -136,7 +137,27 @@ export function BancoExtra(props: { usados: number; onFechar: () => void; email?
   // iPhone with native billing (27/11/2026): the add-on is bought through Apple, here, in the
   // management of the connected banks, and never on the main plans screen
   if (assinaPelaApple()) return <Suspense fallback={null}><BancoAdicionalApple usados={props.usados} onFechar={props.onFechar} /></Suspense>;
+  // store app: no price and no checkout on the screen
+  if (!podeMostrarAssinatura()) return <BancoExtraLoja {...props} />;
   return <BancoExtraHotmart {...props} />;
+}
+
+const SUPORTE = "https://wa.me/5511915054830?text=" + encodeURIComponent("Oi! Quero ligar mais um banco na VANT.");
+
+function BancoExtraLoja({ usados, onFechar }: { usados: number; onFechar: () => void }) {
+  return (
+    <div className="rounded-[20px] p-4 text-center" style={{ background: "linear-gradient(170deg,#1a1305,#0e0e10 70%)", border: "1px solid rgba(245,184,0,.42)" }}>
+      <p className="text-[10px] font-black tracking-[.16em]" style={{ color: GOLD }}>MAIS UM BANCO</p>
+      <p className="text-[12.5px] mt-1.5 leading-relaxed" style={{ color: "#b9b3a6" }}>
+        {usados > 0 ? `Você já usou os bancos do seu plano (${usados} ligado${usados === 1 ? "" : "s"}).` : "Seu plano ainda não tem vaga de banco."} Pra ligar mais um, fala com o suporte.
+      </p>
+      <button type="button" onClick={() => void abrirLinkExterno(SUPORTE)}
+        className="mt-3 w-full h-12 rounded-[14px] inline-flex items-center justify-center text-[14px] font-black" style={{ background: GOLD, color: "#1A1200" }}>
+        Falar com o suporte
+      </button>
+      <button type="button" onClick={onFechar} className="mt-2 w-full h-10 text-[12.5px] font-extrabold" style={{ color: MUTE }}>agora não</button>
+    </div>
+  );
 }
 
 function BancoExtraHotmart({ usados, onFechar, email }: { usados: number; onFechar: () => void; email?: string | null }) {

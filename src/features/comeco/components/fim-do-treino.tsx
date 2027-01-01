@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CalendarCheck, Zap } from "lucide-react";
 import { CorridaRanking, corridaDeExemplo, prepararSom } from "@/features/corrida-ranking";
 import { avisar } from "@/shared/lib/avisar";
+import { ehAppDaLoja } from "@/shared/lib/platform";
 import { useResponderQuando } from "../api/use-comeco";
 import { diaDeVenda, reais } from "../lib/dias";
 import { emVendas, quantasVendas } from "../lib/plano-do-comeco";
@@ -74,7 +75,7 @@ export function FimDoTreino({ userId, estado, depois, preco, onVender, onInicio 
       <Caixa>
         <Linha nome="Meta do dia" valor={reais(diaria)} cor={COR.ouro} />
         {c && <Linha nome="Teste grátis" valor="começa nesse dia" cor={COR.ok} />}
-        {c && <Linha nome="Aviso no celular" valor={c.tem_aviso ? "ligado" : "desligado"} />}
+        {!ehAppDaLoja() && c && <Linha nome="Aviso no celular" valor={c.tem_aviso ? "ligado" : "desligado"} />}
       </Caixa>
     </Casca>
   );
