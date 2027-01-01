@@ -10,6 +10,7 @@ import { guardarCacheConta, lerCacheConta, quandoFoiSalvo, semConexao } from "@/
 import { getBrazilDate, getBrazilMonthStart, getBrazilDateDaysAgo } from "@/shared/lib/date-utils";
 import { useRefetchOnFocus } from "@/shared/hooks/use-refetch-on-focus";
 import { ComecoCard, SeuDiaCard } from "@/features/comeco";
+import { emSilencio, useVolta, VoltaCard } from "@/features/volta";
 import { MissaoDoDia } from "@/components/jornada/MissaoDoDia";
 import { EditPlanningModal } from "@/components/EditPlanningModal";
 import { NovoDesafioSheet } from "@/features/objetivo-lucro";
@@ -47,6 +48,8 @@ export default function Index() {
   const { user, loading } = useAuth();
   const permissaoPendente = usePermissaoPendente(user?.id); // Terms / AI permission first: no other window on top of them
   const core = useFinanceiroMes(user?.id);
+  // 01/01/2027: said "dei uma parada" or marked a day ahead = nothing here asks for a sale until then
+  const quieto = emSilencio(useVolta(user?.id).data);
   const jornada = useJornada();
   const { toast } = useToast();
 
@@ -552,6 +555,8 @@ export default function Index() {
         <div><ComecoCard userId={user.id} diaria={dailyGoal} vendidoHoje={dailyProfit} /></div>
         {/* 27/12: the day of a new account: what to do and what to try (empty for the others) */}
         <div><SeuDiaCard userId={user.id} diaria={dailyGoal} /></div>
+        {/* 01/01/2027: a subscriber 3+ working days without a sale (empty for the others) */}
+        <div><VoltaCard userId={user.id} diaria={dailyGoal} vendidoHoje={dailyProfit} /></div>
         {/* Teste (dia 0 + 3 dias): a missão do dia vem antes de tudo e some fora do teste */}
         <div><MissaoDoDia /></div>
         <div>
@@ -579,7 +584,7 @@ export default function Index() {
         </div>
         <div><ClaAvisoHome userId={user.id} /></div>
         <div><ConfirmarEmailNudge userId={user.id} /></div>
-        <div><CobrancaDoCorre userId={user.id} vendidoHoje={dailyProfit} onComecar={() => navigate("/daily-goals")} /></div>
+        <div>{!quieto && <CobrancaDoCorre userId={user.id} vendidoHoje={dailyProfit} onComecar={() => navigate("/daily-goals")} />}</div>
         <div><WeeklyChallengeDashboardCard /></div>
         {/* 22/11 (Etapa 2): last in the queue on purpose — the product invite never jumps ahead */}
         <div><ConviteCadastro userId={user.id} /></div>
@@ -662,7 +667,7 @@ export default function Index() {
       })()}
       {user && <NovoDesafioSheet open={desafioOpen} onOpenChange={(o) => { setDesafioOpen(o); if (!o) loadDashboardData(); }} />}
 
-      {user && !permissaoPendente && !descansoHoje && !isMonthlyGoalRequired && localStorage.getItem(`orbis_mission_completed_${user.id}`) === 'true' && (
+      {user && !permissaoPendente && !quieto && !descansoHoje && !isMonthlyGoalRequired && localStorage.getItem(`orbis_mission_completed_${user.id}`) === 'true' && (
         <DayStartPopup
           userId={user.id}
           onStart={() => navigate('/daily-goals')}

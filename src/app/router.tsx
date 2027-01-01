@@ -50,6 +50,7 @@ const MeuExtrato = lazyWithReload(() => import("@/pages/MeuExtrato"));
 const RaioXExtrato = lazyWithReload(() => import("@/pages/RaioXExtrato"));
 const Install = lazyWithReload(() => import("@/pages/Install"));
 const OnboardingNovo = lazyWithReload(() => import("@/pages/onboarding/OnboardingNovo"));
+const VoltaPage = lazyWithReload(() => import("@/features/volta/routes/volta-page"));
 const ModoOffline = lazyWithReload(() => import("@/pages/ModoOffline"));
 const NotFound = lazyWithReload(() => import("@/pages/NotFound"));
 const DailyGoals = lazyWithReload(() => import("@/pages/DailyGoals"));
@@ -127,6 +128,8 @@ export function AppRouter() {
           <Route path="/install" element={<Install />} />
           {/* Onboarding 2.0 (contas novas): fora do Layout — sem nav, tela cheia */}
           <Route path="/onboarding-novo" element={<OnboardingNovo />} />
+          {/* Quem parou de vender (01/01/2027): tela cheia, aberta pelo cartão do Início e pelos avisos */}
+          <Route path="/volta" element={<FeatureErrorBoundary title="Volta"><VoltaPage /></FeatureErrorBoundary>} />
           {/* Placar Offline: fora do Layout — não depende de nada do servidor */}
           <Route path="/offline" element={<ModoOffline />} />
           <Route path="/defcon" element={<DefconChallenge />} />

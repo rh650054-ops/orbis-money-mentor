@@ -4,6 +4,7 @@ import { ArrowLeft, Bell, Volume2, Vibrate, Shield, HelpCircle, Info, ChevronRig
 import { Card, CardContent } from "@/shared/ui/card";
 import { Button } from "@/shared/ui/button";
 import { Switch } from "@/shared/ui/switch";
+import { VoltaAvisoConfig } from "@/features/volta";
 import { useToast } from "@/shared/hooks/use-toast";
 import { celebrationSounds } from "@/shared/lib/celebration-sounds";
 import { avisarPreferencias, definirVibracao, vibracaoLigada } from "@/shared/lib/feedback-venda";
@@ -116,6 +117,8 @@ export default function Settings() {
             />
           </CardContent>
         </Card>
+
+        <VoltaAvisoConfig userId={user?.id} />
 
         <Card>
           <CardContent className="p-4 flex items-center gap-4">
