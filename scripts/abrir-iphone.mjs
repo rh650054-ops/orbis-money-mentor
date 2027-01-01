@@ -195,6 +195,8 @@ for (const rodar of [
   }),
   () => conta("telas de permissão: ia", async ({ pg, abrir, foto }) => {
     await abrir("/"); await pg.waitForTimeout(1500); await foto("perm-1-ia");
+    await pg.getByRole("button", { name: /Ver tudo o que é enviado/ }).click({ timeout: 4000 }); await pg.waitForTimeout(400); await foto("perm-2-lista");
+    await pg.getByRole("button", { name: "Agora não" }).click({ timeout: 4000 });
     for (const r of ["termos", "privacidade"]) { await abrir(`/${r}`); await pg.waitForTimeout(600); await foto(`perm-4-${r}`); }
   }),
   () => conta("telas de permissão: termos", async ({ pg, abrir, foto }) => {

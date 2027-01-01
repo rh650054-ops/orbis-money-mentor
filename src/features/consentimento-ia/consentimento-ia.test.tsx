@@ -24,6 +24,7 @@ vi.mock("@/shared/api", async () => {
 vi.mock("@/shared/hooks/use-toast", () => ({ toast: vi.fn() }));
 import { ConsentimentoIaGate } from "./components/consentimento-ia-gate";
 
+const PERGUNTA = "Posso usar IA pra te ajudar?";
 const montar = (rota = "/") => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <MemoryRouter initialEntries={[rota]}><ConsentimentoIaGate /></MemoryRouter>
@@ -35,17 +36,28 @@ describe("consentimento de IA", () => {
 
   it("quem ainda não respondeu vê a pergunta; Permitir salva e libera a IA", async () => {
     montar();
-    expect(await screen.findByText("A VANT usa IA. Você autoriza?")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: PERGUNTA })).toBeInTheDocument();
     expect(screen.getAllByText(/Anthropic \(Claude\)/).length).toBeGreaterThan(0);
     expect(screen.getByText("OpenAI (ChatGPT)")).toBeInTheDocument();
     // two providers only (26/11): nothing on screen names Google, Gemini or Cerebras
     expect(screen.queryByText(/Google|Gemini|Cerebras/)).not.toBeInTheDocument();
     expect(screen.queryByText(/X1/)).not.toBeInTheDocument(); // the X1 wallet is gone (25/12)
+    fireEvent.click(screen.getByText(/Ver tudo o que é enviado/));
     expect(screen.getByText("Importar histórico")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Voltar"));
     expect(iaPermitida()).toBe(false);
-    fireEvent.click(screen.getByText("Permitir"));
+    fireEvent.click(screen.getByText("Autorizar"));
     await waitFor(() => expect(bd.upsert).toHaveBeenCalledWith(expect.objectContaining({ fn: "responder_consentimento_ia", p_permitido: true, p_versao: VERSAO_DIVULGACAO_IA })));
     await waitFor(() => expect(iaPermitida()).toBe(true));
+  });
+
+  it("fechar no X não é resposta: a pergunta sai da frente, nada é gravado e a IA continua fechada", async () => {
+    montar();
+    await screen.findByRole("heading", { name: PERGUNTA });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: PERGUNTA })).not.toBeInTheDocument());
+    expect(bd.upsert).not.toHaveBeenCalled();
+    expect(iaPermitida()).toBe(false);
   });
 
   it("com os Termos desatualizados não abre: a tela dos Termos pergunta as duas coisas juntas", async () => {
@@ -53,19 +65,19 @@ describe("consentimento de IA", () => {
     montar();
     await waitFor(() => expect(iaPermitida()).toBe(false));
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.queryByText("A VANT usa IA. Você autoriza?")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: PERGUNTA })).not.toBeInTheDocument();
   });
 
   it("nunca abre por cima do onboarding (roubava o foco e o teclado do iPhone piscava)", async () => {
     montar("/onboarding-novo");
     await new Promise((r) => setTimeout(r, 30));
-    expect(screen.queryByText("A VANT usa IA. Você autoriza?")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: PERGUNTA })).not.toBeInTheDocument();
   });
 
   it("autorização dada no texto de 26/11 (Missão e DEFCON sem a Anthropic) não vale: pergunta de novo", async () => {
     bd.linha = { permitido: true, versao: "2026-11-26" };
     montar();
-    expect(await screen.findByText("A VANT usa IA. Você autoriza?")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: PERGUNTA })).toBeInTheDocument();
     expect(iaPermitida()).toBe(false);
   });
 
@@ -74,7 +86,7 @@ describe("consentimento de IA", () => {
     bd.linha = { permitido: true, versao: "2026-11-27" };
     montar();
     await waitFor(() => expect(iaPermitida()).toBe(true));
-    expect(screen.queryByText("A VANT usa IA. Você autoriza?")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: PERGUNTA })).not.toBeInTheDocument();
     // …but a feature that only the current text lists stays closed until they allow it
     expect(iaPermitidaPara("import-financial-pdf")).toBe(false);
     expect(iaPermitidaPara("bright-action")).toBe(true);
@@ -84,7 +96,7 @@ describe("consentimento de IA", () => {
     bd.linha = { permitido: false, versao: "2026-11-27" };
     montar();
     await waitFor(() => expect(bd.lidas).toBeGreaterThan(0));
-    expect(screen.queryByText("A VANT usa IA. Você autoriza?")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: PERGUNTA })).not.toBeInTheDocument();
     expect(iaPermitida()).toBe(false);
   });
 
@@ -94,19 +106,19 @@ describe("consentimento de IA", () => {
     await waitFor(() => expect(iaPermitida()).toBe(true));
     const resp = bloqueioIa("https://x.supabase.co/functions/v1/import-financial-pdf");
     expect(resp?.status).toBe(403);
-    expect(await screen.findByText("Essa função é nova na IA")).toBeInTheDocument();
-    expect(screen.getByText(/entrou na lista abaixo depois da sua autorização/)).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Permitir"));
+    expect(await screen.findByRole("heading", { name: "Essa função é nova na IA" })).toBeInTheDocument();
+    expect(screen.getByText(/entrou na lista depois da sua autorização/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Autorizar"));
     await waitFor(() => expect(bd.upsert).toHaveBeenCalledWith({ fn: "responder_consentimento_ia", p_permitido: true, p_versao: VERSAO_DIVULGACAO_IA }));
     await waitFor(() => expect(iaPermitidaPara("import-financial-pdf")).toBe(true));
-    await waitFor(() => expect(screen.queryByText("Essa função é nova na IA")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Essa função é nova na IA" })).not.toBeInTheDocument());
     expect(bloqueioIa("https://x.supabase.co/functions/v1/import-financial-pdf")).toBeNull();
   });
 
   it("autorização dada no texto antigo (sem Cerebras) não vale: pergunta de novo e a IA fica fechada", async () => {
     bd.linha = { permitido: true, versao: "2026-11-23" };
     montar();
-    expect(await screen.findByText("A VANT usa IA. Você autoriza?")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: PERGUNTA })).toBeInTheDocument();
     expect(iaPermitida()).toBe(false);
   });
 
@@ -114,6 +126,6 @@ describe("consentimento de IA", () => {
     bd.linha = { permitido: false, versao: VERSAO_DIVULGACAO_IA };
     montar();
     await waitFor(() => expect(iaPermitida()).toBe(false));
-    expect(screen.queryByText("A VANT usa IA. Você autoriza?")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: PERGUNTA })).not.toBeInTheDocument();
   });
 });
