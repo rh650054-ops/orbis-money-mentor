@@ -55,7 +55,7 @@ jobs:
       - name: Pictures in the log (made-up numbers)
         if: success() || failure()
         run: |
-          adb="$ANDROID_HOME/platform-tools/adb"; timeout 30 "$adb" logcat -d | grep -iE "AndroidRuntime|FATAL|app.vant.vendas.*(crash|died)" | tail -20 || true
+          adb="$ANDROID_HOME/platform-tools/adb"; timeout 30 "$adb" logcat -d | grep -iE "AndroidRuntime|FATAL|app.vant.vendas.*(crash|died)|Process app.vant.vendas|am_kill|am_proc_died|lowmemorykiller|lmkd|Force stopping|Killing [0-9]+:|Renderer process|render process|OutOfMemory" | cut -c1-260 | tail -60 || true; "$adb" shell dumpsys activity exit-info app.vant.vendas | head -40 || true; "$adb" shell cat /proc/meminfo | head -3; free -m
           for f in fotos/*.jpg; do [ -f "$f" ] || continue; echo "IMG-INICIO $(basename "$f" .jpg)"; base64 -w 4000 "$f"; echo "IMG-FIM"; done
       - uses: actions/upload-artifact@v4
         if: success() || failure()

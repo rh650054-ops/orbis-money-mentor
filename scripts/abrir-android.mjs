@@ -134,7 +134,7 @@ async function entrar(nome) {
     localStorage.clear(); sessionStorage.clear();
     for (const d of (await indexedDB.databases?.()) ?? []) await new Promise((ok) => { const x = indexedDB.deleteDatabase(d.name); x.onsuccess = x.onerror = x.onblocked = ok; });
     if (sessao) localStorage.setItem("sb-exemplo-auth-token", JSON.stringify(sessao));
-    localStorage.setItem("vant_boas_vindas_v1", "1"); localStorage.setItem(`orbis_tour_celebrado_${uid}`, "1"); if (jaUsa) localStorage.setItem(`orbis_mission_completed_${uid}`, "true");
+    localStorage.setItem("vant_boas_vindas_v1", "1"); localStorage.setItem(`orbis_tour_celebrado_${uid}`, "1"); if (jaUsa) { localStorage.setItem(`orbis_mission_completed_${uid}`, "true"); for (const t of ["dashboard", "foco", "financas"]) localStorage.setItem(`orbis_intro_vista_${uid}_${t}`, "1"); }
   }, { sessao, uid: UID, jaUsa: c.perfil.monthly_goal > 0 });
 }
 const tocar = (n) => pg.getByRole("button", { name: n }).first().click();
@@ -181,7 +181,7 @@ await caso("cofre do Mês Blindado", "comBanco", async () => {
   await tocar(/Escolher meu cofre/); await pg.getByRole("radio").first().waitFor(); t = await ler(900); await foto("31-cofre-escolher");
   anotar(/Qual é o seu cofre/.test(t) && await pg.getByRole("radio").count() === 2, `vault: the sheet opens with the two accounts | ${curto(t.slice(t.indexOf("Qual é o seu cofre")), 200)}`);
   await tocar(/^Usar Banco Verde/); await ler(1500); anotar(cofre?.tipo === "conta" && cofre?.conexao === "verde", `vault: the choice goes to the server | ${JSON.stringify(cofre)}`);
-  t = await abrir("/finances?aba=planejar"); await pg.waitForTimeout(1500); t = await texto(); await foto("32-cofre-mes-blindado");
+  await abrir("/finances?aba=planejar"); await pg.getByRole("region", { name: "Seu cofre" }).waitFor({ timeout: 15_000 }).catch(() => undefined); await pg.getByRole("region", { name: "Seu cofre" }).scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => undefined); t = await texto(); await foto("32-cofre-mes-blindado");
   anotar(await pg.getByRole("region", { name: "Seu cofre" }).count() > 0 && !LOJA.test(t) && !erros.length, `vault: the strip shows in the Mês Blindado, no price ${erros[0] ?? ""} | ${curto(t, 260)}`);
 });
 
