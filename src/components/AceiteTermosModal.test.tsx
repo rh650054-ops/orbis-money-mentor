@@ -29,7 +29,7 @@ describe("aceite dos Termos + permissão de IA na mesma tela", () => {
     montar();
     const caixa = await screen.findByRole("checkbox");
     expect(caixa).not.toBeChecked();
-    fireEvent.click(screen.getByText("Concordo e continuar"));
+    fireEvent.click(screen.getByText("Li e concordo com os Termos"));
     await waitFor(() => expect(bd.responder).toHaveBeenCalledWith(false));
     expect(bd.update).toHaveBeenCalledWith(expect.objectContaining({ termos_aceitos_versao: "2026-11-26" }));
   });
@@ -37,7 +37,7 @@ describe("aceite dos Termos + permissão de IA na mesma tela", () => {
   it("marcando a caixa, grava a permissão de IA", async () => {
     montar();
     fireEvent.click(await screen.findByRole("checkbox"));
-    fireEvent.click(screen.getByText("Concordo e continuar"));
+    fireEvent.click(screen.getByText("Li e concordo com os Termos"));
     await waitFor(() => expect(bd.responder).toHaveBeenCalledWith(true));
   });
 });
