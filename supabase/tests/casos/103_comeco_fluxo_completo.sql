@@ -140,7 +140,7 @@ update public.ranking_fechamentos set dia = dia - 1 where user_id = pg_temp.id('
 delete from public.ranking_fechamentos where user_id = pg_temp.id('lia') and dia = t.dia(0);
 select pg_temp.rank('r1', 5000), pg_temp.rank('r2', 5000);
 select t.igual('passaram a pessoa: desce de onde estava', (public.ranking_corrida() ->> 'depois')::numeric, 7);
-select t.igual('passaram a pessoa: partiu do fechamento de ontem', (public.ranking_corrida() ->> 'antes')::numeric, case when extract(day from t.dia(0)) > 1 then 5 else 10 end);  -- on the 1st: 200 without today, the 9 others above
+select t.igual('passaram a pessoa: partiu do fechamento de ontem', (public.ranking_corrida() ->> 'antes')::numeric, case when extract(day from t.dia(0)) > 1 then 5 else 10 end);  -- on the 1st there is no closing of this month yet: from the last place
 select t.verdade('sem venda no mês: sem corrida', pg_temp.erro('eva', 'select public.ranking_corrida()') = 'ok');
 select t.logar(pg_temp.id('eva'));
 select t.verdade('sem venda no mês: nulo', public.ranking_corrida() is null);

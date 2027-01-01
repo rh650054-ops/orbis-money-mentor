@@ -153,16 +153,15 @@ export default function Auth() {
         // 1 conta por pessoa: telefone e e-mail também são únicos (CPF já é único
         // pelo login interno). check_signup_available roda no servidor (ignora RLS)
         // e só diz QUAL campo já está em uso — sem expor dados de ninguém.
-        const { data: takenField } = await supabase.rpc("check_signup_available", {
+        const { data: repetido, error: erroChecagem } = await supabase.rpc("check_signup_available", {
           p_phone: cleanedPhone,
           // SQL accepts NULL (no e-mail); generated RPC arg types don't model nullable params.
           p_email: (email.trim() || null) as string,
         });
-        if (takenField === "phone") {
-          throw new Error("Já existe uma conta com esse telefone.");
-        }
-        if (takenField === "email") {
-          throw new Error("Já existe uma conta com esse e-mail.");
+        // sem resposta o cadastro segue (os índices únicos do banco ainda barram), mas a falha fica registrada
+        if (erroChecagem) avisar.erro("Auth: checar telefone e e-mail repetidos", erroChecagem);
+        if (repetido === "phone_invalido") {
+          throw new Error("WhatsApp inválido: use DDD e o 9 na frente. Ex.: (11) 91234-5678.");
         }
 
         const internalEmail = cpfToInternalEmail(cleanedCpf);
@@ -178,6 +177,16 @@ export default function Auth() {
         let userId: string | null = null;
         const { data: { session: jaLogado } } = await supabase.auth.getSession();
         if (jaLogado?.user?.email === internalEmail) userId = jaLogado.user.id;
+        // Telefone ou e-mail repetido: avisa ANTES de criar o login. Só passa quem é o dono (CPF e senha certos),
+        // que logo abaixo entra na conta que já tem.
+        if (repetido === "phone" || repetido === "email") {
+          if (!userId) userId = (await supabase.auth.signInWithPassword({ email: internalEmail, password })).data?.user?.id ?? null;
+          const { data: dono } = userId ? await supabase.from("profiles").select("cpf").eq("user_id", userId).maybeSingle() : { data: null };
+          if (!dono?.cpf) {
+            sessionStorage.removeItem("orbis_signup_novo"); // não nasceu conta nenhuma: o login depois vai pro Início
+            throw new Error(`Já existe uma conta com esse ${repetido === "phone" ? "telefone" : "e-mail"}. Se for sua, entre com o CPF e a senha dela.`);
+          }
+        }
         if (!userId) {
           const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
             email: internalEmail,
