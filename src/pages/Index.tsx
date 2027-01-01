@@ -33,6 +33,7 @@ import { useMissaoResumo } from "@/features/objetivo-lucro";
 import { financeiroDashboard, useFinanceiroMes } from "@/features/financas-resumo";
 import { ChamaTopo, ConstanciaPainel, FimDoDia, fimDoDiaPendente, limparFimDoDia, useCelebrarConstancia, useConstanciaQuery } from "@/features/constancia";
 import { garantirPlanoDoDia } from "@/shared/lib/plano-do-dia";
+import { usePermissaoPendente } from "@/features/consentimento-ia";
 
 const REWARD_TIERS = [
   { name: "Semente", emoji: "🌱", threshold: 10_000, accent: "140 70% 45%", rarity: "Comum" },
@@ -44,6 +45,7 @@ const REWARD_TIERS = [
 export default function Index() {
   const navigate = useNavigate();
   const { user, loading } = useAuth();
+  const permissaoPendente = usePermissaoPendente(user?.id); // Terms / AI permission first: no other window on top of them
   const core = useFinanceiroMes(user?.id);
   const jornada = useJornada();
   const { toast } = useToast();
@@ -104,7 +106,7 @@ export default function Index() {
   const celebrar = useCelebrarConstancia();
   const celebrarAgora = celebrar.mutate;
   useEffect(() => {
-    if (!user?.id || !constancia.data) return;
+    if (!user?.id || !constancia.data || permissaoPendente) return; // waits for the permission: marked as seen only when it really opens
     // 05/12 (constância v2): the server says when a day was conquered and its animation did not play on
     // any device; marked on the server the moment it opens (no replay on reopen, reconnect or another phone)
     if (constancia.data.versao === 2) {
@@ -113,7 +115,7 @@ export default function Index() {
     }
     // 06/11: cleared as soon as it opens — closing the app mid-animation must not replay it on every open
     if (fimDoDiaPendente(user.id)) { limparFimDoDia(user.id); setFimDoDia(true); }
-  }, [user?.id, constancia.data, celebrarAgora, fimDoDia]);
+  }, [user?.id, constancia.data, celebrarAgora, fimDoDia, permissaoPendente]);
   const [isRestDay, setIsRestDay] = useState(false);
   // 01/11 (Rick): com missão de lucro ativa, a meta do mês é o faturamento do plano dela e a
   // folga é a do plano (o perfil volta a valer quando a missão acabar)
@@ -635,7 +637,7 @@ export default function Index() {
         // senão o usuário não consegue definir a meta e fica preso (tinha que pular).
         const missionDone = localStorage.getItem(`orbis_mission_completed_${user.id}`) === 'true';
         // Não força a meta enquanto o bilhete do dia 1 ainda não terminou (evita 2 telas juntas).
-        const forced = isMonthlyGoalRequired && missionDone && !ticketPending;
+        const forced = isMonthlyGoalRequired && missionDone && !ticketPending && !permissaoPendente;
         const open = showEditPlanning || forced;
         if (!open) return null;
         return (
@@ -660,7 +662,7 @@ export default function Index() {
       })()}
       {user && <NovoDesafioSheet open={desafioOpen} onOpenChange={(o) => { setDesafioOpen(o); if (!o) loadDashboardData(); }} />}
 
-      {user && !descansoHoje && !isMonthlyGoalRequired && localStorage.getItem(`orbis_mission_completed_${user.id}`) === 'true' && (
+      {user && !permissaoPendente && !descansoHoje && !isMonthlyGoalRequired && localStorage.getItem(`orbis_mission_completed_${user.id}`) === 'true' && (
         <DayStartPopup
           userId={user.id}
           onStart={() => navigate('/daily-goals')}

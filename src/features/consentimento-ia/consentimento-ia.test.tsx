@@ -23,6 +23,7 @@ vi.mock("@/shared/api", async () => {
 });
 vi.mock("@/shared/hooks/use-toast", () => ({ toast: vi.fn() }));
 import { ConsentimentoIaGate } from "./components/consentimento-ia-gate";
+import { adiarPedidoIa } from "./hooks/use-permissao-pendente";
 
 const PERGUNTA = "Posso usar IA pra te ajudar?";
 const montar = (rota = "/") => render(
@@ -32,7 +33,7 @@ const montar = (rota = "/") => render(
 );
 
 describe("consentimento de IA", () => {
-  beforeEach(() => { bd.linha = null; bd.termos = "2026-11-26"; bd.lidas = 0; bd.upsert.mockReset(); });
+  beforeEach(() => { adiarPedidoIa(null); bd.linha = null; bd.termos = "2026-11-26"; bd.lidas = 0; bd.upsert.mockReset(); });
 
   it("quem ainda não respondeu vê a pergunta; Permitir salva e libera a IA", async () => {
     montar();
