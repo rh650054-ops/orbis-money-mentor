@@ -1,4 +1,5 @@
 /* /cla/ranking — the month of the clans: one ranking, biggest total first. */
+import { DepoisDaPermissao } from "@/features/consentimento-ia";
 import { useState } from "react";
 import { Swords } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -34,7 +35,7 @@ export default function RankingClasPage() {
       <ListaClas ranking={r} />
       <p className="text-center text-[12.5px]" style={{ color: "#8f887c" }}>Vale o total vendido no mês. Dia 1º, todos recomeçam.</p>
       <DenunciarNome clas={r.filter((c) => !c.meu)} />
-      {eu && nova !== null && nova !== fechada && <SubiuLiga nivel={nova} brasao={eu.brasao} total={eu.total} mes={nomeDoMes(hoje)} onFechar={() => { guardarLiga(eu.cla_id, hoje.slice(0, 7), nova); setFechada(nova); }} />}
+      {eu && nova !== null && nova !== fechada && <DepoisDaPermissao><SubiuLiga nivel={nova} brasao={eu.brasao} total={eu.total} mes={nomeDoMes(hoje)} onFechar={() => { guardarLiga(eu.cla_id, hoje.slice(0, 7), nova); setFechada(nova); }} /></DepoisDaPermissao>}
     </Tela>
   );
 }

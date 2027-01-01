@@ -11,7 +11,7 @@ import FeatureErrorBoundary from "@/shared/components/feature-error-boundary";
 import { AvisoNovoDominio } from "@/features/novo-dominio";
 import { BoasVindasGate } from "@/features/boas-vindas";
 import { CaminhoAssinaturaSheet } from "@/features/renovacao";
-import { ConsentimentoIaGate } from "@/features/consentimento-ia";
+import { ConsentimentoIaGate, DepoisDaPermissao } from "@/features/consentimento-ia";
 import OfflineGate from "@/components/OfflineGate";
 
 const VigiaQuick = lazy(() => import("@/features/vant-quick").then((m) => ({ default: m.VigiaQuick })));
@@ -94,13 +94,13 @@ export function AppRouter() {
       <CaminhoAssinaturaSheet />
       {/* "A Vant mudou de endereço": só em app.orbis.inf.br e só depois que o Rick liga
           (app_settings.aviso_novo_dominio = 'on') */}
-      <AvisoNovoDominio />
+      <DepoisDaPermissao><AvisoNovoDominio /></DepoisDaPermissao>
       {/* Sem internet → painel com "Ativar modo offline" (cobre todas as telas) */}
       <OfflineGate />
       {/* Ranking: "fulano te ultrapassou" / "você passou fulano" — em qualquer tela, inclusive no DEFCON */}
-      <RankingAlertas />
+      <DepoisDaPermissao><RankingAlertas /></DepoisDaPermissao>
       {/* X1: convite pra aceitar/recusar em qualquer tela (24/10) */}
-      <X1ConviteGlobal />
+      <DepoisDaPermissao><X1ConviteGlobal /></DepoisDaPermissao>
       {/* Clã: link de convite aberto sem login fica guardado até entrar (25/12) */}
       <ClaLinkPendente />
       {/* Pulso: anota por onde ele andou e quanto tempo ficou. Não desenha nada.

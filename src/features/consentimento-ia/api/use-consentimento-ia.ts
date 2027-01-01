@@ -14,11 +14,9 @@ type Tabela = {
 type Rpc = (fn: string, args: Record<string, unknown>) => PromiseLike<{ error: unknown }>;
 const tabela = () => (supabase as unknown as { from: (t: string) => Tabela }).from("consentimento_ia");
 
-/** data: true = allowed, false = refused, null = not answered on a text that counts (no answer,
- *  or an answer to a text that no longer covers what the app sends).
- *  textoAtual: the answer is on the current text. Also feeds the fetch gate (consentimento-ia.ts). */
-export function useConsentimentoIa(userId: string | undefined) {
-  const q = useQuery({
+/** The saved answer, read only (one query per person, shared by every caller). */
+export function useConsentimentoLido(userId: string | undefined) {
+  return useQuery({
     queryKey: consentimentoIaKeys.byUser(userId ?? ""),
     enabled: !!userId,
     queryFn: async (): Promise<EstadoConsentimentoIa> => {
@@ -27,6 +25,13 @@ export function useConsentimentoIa(userId: string | undefined) {
       return estadoDoConsentimento(linhaSchema.parse(data));
     },
   });
+}
+
+/** data: true = allowed, false = refused, null = not answered on a text that counts (no answer,
+ *  or an answer to a text that no longer covers what the app sends).
+ *  textoAtual: the answer is on the current text. Also feeds the fetch gate (consentimento-ia.ts). */
+export function useConsentimentoIa(userId: string | undefined) {
+  const q = useConsentimentoLido(userId);
   const resposta = q.data?.resposta;
   const textoAtual = q.data?.textoAtual === true;
   useEffect(() => { definirConsentimentoIa(resposta === true, textoAtual); }, [resposta, textoAtual]);

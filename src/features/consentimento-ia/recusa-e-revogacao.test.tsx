@@ -24,6 +24,7 @@ vi.mock("@/shared/api", async () => {
 });
 vi.mock("@/shared/hooks/use-toast", () => ({ toast: vi.fn() }));
 import { ConsentimentoIaGate } from "./components/consentimento-ia-gate";
+import { adiarPedidoIa } from "./hooks/use-permissao-pendente";
 import { IaContaCard } from "./components/ia-conta-card";
 
 const PERGUNTA = "Posso usar IA pra te ajudar?";
@@ -35,7 +36,7 @@ const montar = (ui: React.ReactNode) => render(
 const RECUSA = { fn: "responder_consentimento_ia", p_permitido: false, p_versao: VERSAO_DIVULGACAO_IA };
 
 describe("recusa e revogação da IA", () => {
-  beforeEach(() => { bd.linha = null; bd.rpc.mockReset(); });
+  beforeEach(() => { adiarPedidoIa(null); bd.linha = null; bd.rpc.mockReset(); });
 
   it("recusa: 'Agora não' grava a recusa no texto atual, a IA fica fechada e a pergunta some", async () => {
     montar(<ConsentimentoIaGate />);
