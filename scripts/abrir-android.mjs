@@ -54,6 +54,7 @@ const COM_BANCO = {
   "rpc/orbis_pro_status": () => [{ pro: true, origem: "pro", ate: dia(20), bancos: 2, verificado: true }],
   "rpc/open_finance_contas": () => BANCOS.map((b) => ({ id: b.id, banco: b.nome, logo: null, papel: b.papel, saldo: b.saldo, sugestao: null, motivo: null, entradas_30d: 0, pode_trocar: true, troca_liberada_em: null, conta_venda: b.papel === "trabalho", papel_auto: false })),
   "rpc/open_finance_caixinhas": () => [],
+  "rpc/financas_home": () => ({ tem_banco: true, tem_saldo: true, saldo: 3810, bancos: BANCOS.map((x) => ({ banco: x.nome, saldo: x.saldo })), atualizado: agora(), fixas_mes: 2560, folego_dias: 30, entrou: 4180, saiu: 3460, sobrou: 720, alerta: null, causas: null, piloto: { lancamentos: 96, conferir: 0 }, precisa_papel: false, saldo_trabalho: 2310, saldo_pessoal: 1500, contas: BANCOS.map((x) => ({ id: x.id, banco: x.nome, papel: x.papel, saldo: x.saldo })) }),
   "rpc/extrato_meses": () => [{ mes: mesAtual() }],
   "rpc/extrato_resumo": () => ({ mes: mesAtual(), saiu: 3460, entrou: 4180, lancamentos: 96, bancos: ["Banco Azul", "Banco Verde"], corre: 2400, pessoal: 1060, nao_identificados: 0, perguntas: 0, entre_contas: { saiu: 0, entrou: 0, qtd: 0, pares: 0 }, contas: [{ banco: "Banco Azul", uso: "vendas", saiu: 3310, entrou: 3540, qtd: 80 }, { banco: "Banco Verde", uso: "pessoal", saiu: 150, entrou: 640, qtd: 16 }], categorias: [{ categoria: "mercadoria", rotulo: "Mercadoria", esfera: "corre", total: 2400, qtd: 40, pct: 69, anterior: 2300 }] }),
   "rpc/financas_rastreador": () => ({ tem_dados: false, mes: mesAtual(), corrente: true, dia: 1, dias_mes: 31 }),
@@ -129,12 +130,12 @@ async function entrar(nome) {
   await pg.goto(`${APP}/termos`, { waitUntil: "domcontentloaded" });
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url"), fim = Math.floor(Date.now() / 1000) + 86400;
   const sessao = c.semSessao ? null : { access_token: `${b64({ alg: "HS256" })}.${b64({ sub: UID, exp: fim, role: "authenticated", aud: "authenticated" })}.x`, refresh_token: "r", token_type: "bearer", expires_in: 86400, expires_at: fim, user: usuario() };
-  await pg.evaluate(async ({ sessao, uid }) => {
+  await pg.evaluate(async ({ sessao, uid, jaUsa }) => {
     localStorage.clear(); sessionStorage.clear();
     for (const d of (await indexedDB.databases?.()) ?? []) await new Promise((ok) => { const x = indexedDB.deleteDatabase(d.name); x.onsuccess = x.onerror = x.onblocked = ok; });
     if (sessao) localStorage.setItem("sb-exemplo-auth-token", JSON.stringify(sessao));
-    localStorage.setItem("vant_boas_vindas_v1", "1"); localStorage.setItem(`orbis_tour_celebrado_${uid}`, "1");
-  }, { sessao, uid: UID });
+    localStorage.setItem("vant_boas_vindas_v1", "1"); localStorage.setItem(`orbis_tour_celebrado_${uid}`, "1"); if (jaUsa) localStorage.setItem(`orbis_mission_completed_${uid}`, "true");
+  }, { sessao, uid: UID, jaUsa: c.perfil.monthly_goal > 0 });
 }
 const tocar = (n) => pg.getByRole("button", { name: n }).first().click();
 const semMissao = async () => { const b = pg.getByRole("button", { name: /^agora não$/ }); const veio = await b.waitFor({ timeout: 6000 }).then(() => true, () => false); if (veio) { await foto(`missao-${Math.round(performance.now())}`); await b.click(); await pg.waitForTimeout(700); } console.log(`     mission of the day on top: ${veio}`); return veio; };
