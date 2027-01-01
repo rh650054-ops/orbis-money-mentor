@@ -1,9 +1,9 @@
 # Checks the signed file made by "Android build" (run id in scripts/final.txt): signature, what is inside, and
-# that the very same file opens in an emulator. Publishes nothing. Only on the branch teste/android-loja.
+# that the very same file opens in an emulator. Publishes nothing. Only on the branch teste/android-final.
 name: Android conferir
 on:
   push:
-    branches: [teste/android-loja]
+    branches: [teste/android-final]
     paths: [scripts/final.txt]
 permissions:
   contents: read
