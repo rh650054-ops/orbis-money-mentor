@@ -49,4 +49,6 @@ jobs:
       - name: The file and the picture, in the log
         if: always()
         run: |
+          sudo apt-get install -y -q imagemagick >/dev/null 2>&1
           convert abriu.png -resize 360x -quality 62 abriu.jpg && { echo "IMG-INICIO final"; base64 -w 4000 abriu.jpg; echo IMG-FIM; } || true
+          sha256sum pacote/*.aab; echo AAB-INICIO; base64 -w 8000 pacote/*.aab; echo AAB-FIM
