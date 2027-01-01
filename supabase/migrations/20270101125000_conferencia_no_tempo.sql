@@ -7,9 +7,9 @@
 --     wrote a customer's full name: now it leaves at once;
 --   * banco_mesma_pessoa split both names with regular expressions for every pair: now the pairs that
 --     cannot match leave before that.
--- Proof of "same answer": supabase/tests/casos/107_conferencia_no_tempo.sql compares old and new.
+-- Proof of "same answer": supabase/tests/casos/108_conferencia_no_tempo.sql compares old and new.
 -- Visible effect: days that were stuck get rebuilt (last 6 days) and may now show money missing.
--- Rollback: supabase/rollback/rollback_20270101110000_conferencia_no_tempo.sql
+-- Rollback: supabase/rollback/rollback_20270101125000_conferencia_no_tempo.sql
 
 create or replace function public.banco_mesma_pessoa(a text, b text)
 returns boolean language plpgsql immutable set search_path to 'public' as $function$

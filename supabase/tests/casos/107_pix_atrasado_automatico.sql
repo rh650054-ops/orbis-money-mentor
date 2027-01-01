@@ -209,10 +209,10 @@ select t.igual('S2 a decision made before the homologation is kept as it was', p
 commit;
 
 -- T rollback gives the old answer back and leaves nothing behind
-\ir ../../rollback/rollback_20270101120000_pix_atrasado_automatico.sql
+\ir ../../rollback/rollback_20270101130000_pix_atrasado_automatico.sql
 select t.igual('T1 after the rollback the Pix is counted today again', t.caiu(:'g', 1), 80);
 select public.banco_reconciliar(:'g');
 select t.igual('T2 ...and the next bank read redoes yesterday', pg_temp.falta(:'g', 2), 30);
 select t.verdade('T3 nothing left behind', to_regclass('public.banco_pix_atrasado') is null and to_regproc('public.banco_entradas_base') is null and to_regproc('public.banco_pix_atrasado_decidir') is null);
-\ir ../../migrations/20270101120000_pix_atrasado_automatico.sql
+\ir ../../migrations/20270101130000_pix_atrasado_automatico.sql
 select t.igual('T4 it can be applied again', t.caiu(:'g', 1), 80);

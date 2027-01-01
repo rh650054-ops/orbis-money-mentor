@@ -1,4 +1,4 @@
--- Undo of 20270101120000 (late Pix back to the day of the sale).
+-- Undo of 20270101130000 (late Pix back to the day of the sale).
 -- 1) gives the two functions back exactly as they were (20261204170000); 2) drops what was added.
 -- The days of the last 6 days go back to the old numbers at the next bank read. To redo them now, run
 -- banco_reconciliar(user) for the users of the query below BEFORE dropping the table:

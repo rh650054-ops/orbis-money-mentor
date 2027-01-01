@@ -24,7 +24,7 @@
 --
 -- Limits: nothing before banco_pix_atrasado_desde(); no homologated period (ranking_congelado_ate());
 -- decisions are only reviewed inside the days the reconciliation rebuilds.
--- Rollback: supabase/rollback/rollback_20270101120000_pix_atrasado_automatico.sql
+-- Rollback: supabase/rollback/rollback_20270101130000_pix_atrasado_automatico.sql
 
 create or replace function public.banco_pix_atrasado_desde() returns date
 language sql immutable set search_path = '' as $$ select date '2027-01-01' $$;

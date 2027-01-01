@@ -1,4 +1,4 @@
--- Undo of 20270101110000: the two functions exactly as they were (speed only, no data changes).
+-- Undo of 20270101125000: the two functions exactly as they were (speed only, no data changes).
 create or replace function public.banco_mesma_pessoa(a text, b text)
 returns boolean language plpgsql immutable set search_path to 'public' as $function$
 declare pa text[]; pb text[]; w text; ok boolean := true; n int := 0;
