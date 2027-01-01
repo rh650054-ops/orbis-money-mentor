@@ -59,6 +59,8 @@ import { avatarThumb } from "@/shared/lib/avatar";
 import { AbasNav, abaValida, ParaResolver, ConviteBanco, type AbaFinancas } from "@/components/financas/FinancasAbas";
 import { TopoResumo, MovimentoHojeCard, MesBlindadoResumo, VantPercebeuResumo, useMovimentoHoje, mesBlindado, MeuNegocio, MeuNegocioCore, ResultadoCaixa, useFinanceiroMes, FolegoFinanceiro, FluxoDeCaixa, EsqueletoResumo, SecaoResumo, mesDoResumo } from "@/features/financas-resumo";
 import { RaioXAba } from "@/features/raiox";
+import { AvisoCofreFolha, ConviteCofre, EscolherCofreFolha, FaixaCofre, aplicarCofre, deveAvisar, deveLembrar, nomeDoCofre, quandoLeu, reaisCofre, somarAoMarcado, useCofre } from "@/features/cofre";
+import { proximoVencimento } from "@/components/financas/proximo-vencimento";
 import { ToastAction } from "@/shared/ui/toast";
 import { MesBlindadoHero } from "@/components/financas/planejar/MesBlindadoHero";
 import { VantPercebeuPlanejar, leituraPlanejar } from "@/components/financas/planejar/VantPercebeuPlanejar";
@@ -195,8 +197,23 @@ export default function Finances() {
     try { window.scrollTo({ top: 0 }); } catch { /* sem scroll */ }
   };
   const { toast } = useToast();
-  const [bills, setBills] = useState<PlannedBill[]>([]);
-  const [goals, setGoals] = useState<Goal[]>([]);
+  // COFRE (01/01/2027, Rick): what is in the database is what the person MARKED. `bills`/`goals`, used by the whole
+  // page, are the same lists adjusted to the balance of the account chosen as the vault. Without a vault they ARE
+  // the marked lists (same arrays), so nothing changes. Writes add to the marked value (somarNaConta/somarNaMeta).
+  const [contasMarcadas, setBills] = useState<PlannedBill[]>([]);
+  const [metasMarcadas, setGoals] = useState<Goal[]>([]);
+  const [escolherCofre, setEscolherCofre] = useState(false);
+  const cofre = useCofre(user?.id, comBanco, escolherCofre);
+  const limiteCofre = cofre.leitura?.limite ?? null;
+  const ajuste = useMemo(() => aplicarCofre(contasMarcadas, metasMarcadas, limiteCofre, (b) => proximoVencimento(b)?.getTime() ?? null), [contasMarcadas, metasMarcadas, limiteCofre]);
+  const bills = ajuste.contas;
+  const goals = ajuste.metas;
+  const marcadoNaConta = (b: PlannedBill) => Number(contasMarcadas.find((x) => x.id === b.id)?.saved_amount ?? b.saved_amount);
+  const marcadoNaMeta = (g: Goal) => Number(metasMarcadas.find((x) => x.id === g.id)?.current_amount ?? g.current_amount);
+  const somarNaConta = (b: PlannedBill, add: number) =>
+    somarAoMarcado(marcadoNaConta(b), Number(b.saved_amount), add);
+  const somarNaMeta = (g: Goal, add: number) =>
+    somarAoMarcado(marcadoNaMeta(g), Number(g.current_amount), add);
   /** Qual porta está aberta (Rick, 09/09). null = nenhuma; uma por vez. */
   const [porta, setPorta] = useState<"contas" | "objetivos" | null>(null);
   const [summary, setSummary] = useState<FinancialSummary>({
@@ -659,7 +676,7 @@ export default function Finances() {
     try {
       if (depositTarget.kind === "bill") {
         const bill = depositTarget.bill;
-        const newSaved = Number(bill.saved_amount) + value;
+        const newSaved = somarNaConta(bill, value);
         const { error } = await supabase
           .from("planned_bills")
           .update({ saved_amount: newSaved })
@@ -675,7 +692,7 @@ export default function Finances() {
         const newStatus = newAmount >= goal.target_amount ? "completed" : "active";
         const { error } = await supabase
           .from("financial_goals")
-          .update({ current_amount: newAmount, status: newStatus })
+          .update({ current_amount: somarNaMeta(goal, value), status: newStatus })
           .eq("id", goal.id);
         if (error) throw error;
         if (newStatus === "completed") {
@@ -693,6 +710,7 @@ export default function Finances() {
       // Conta no "guardado hoje" (abate do alvo do dia). Não fecha o dia à força —
       // deixa o card mostrar o quanto ainda falta.
       await registrarGuardadoHoje(value);
+      await cofre.avisarMarca(value);
       setDepositTarget(null);
       setDepositValue("");
       loadFinancialData();
@@ -723,11 +741,22 @@ export default function Finances() {
   // proporcionalmente entre as contas abertas (mantém a proporção de cada uma). Se estava
   // tudo zerado, distribui proporcional ao VALOR de cada conta. Cada conta é limitada ao
   // seu próprio valor (não fica "guardado" acima do que ela custa).
+  // COFRE: a typed value cannot be more than the vault has (the other bills keep theirs; goals give way).
+  const passaDoCofre = (valor: number, outrasContas: number): boolean => {
+    if (limiteCofre === null || valor + outrasContas <= limiteCofre + 0.005) return false;
+    toast({
+      title: `No cofre tem ${reaisCofre(limiteCofre)}`,
+      description: outrasContas > 0.005 ? `As outras contas já usam ${reaisCofre(outrasContas)}. Aqui dá pra marcar até ${reaisCofre(Math.max(0, limiteCofre - outrasContas))}.` : "Não dá pra marcar mais do que o saldo.",
+      variant: "destructive",
+    });
+    return true;
+  };
   const handleAjustarGuardadoContas = async () => {
     if (!user) return;
     const alvo = Math.max(0, ajusteGuardadoValor);
     const abertas = bills.filter((b) => !b.paid);
     if (abertas.length === 0) { setAjusteGuardadoOpen(false); return; }
+    if (passaDoCofre(alvo, 0)) return;
     const somaSaved = abertas.reduce((s, b) => s + (Number(b.saved_amount) || 0), 0);
     const somaAmount = abertas.reduce((s, b) => s + (Number(b.amount) || 0), 0);
     const usarSaved = somaSaved > 0.005;
@@ -764,6 +793,7 @@ export default function Finances() {
           supabase.from("planned_bills").update({ saved_amount: novo } as never).eq("id", b.id),
         ),
       );
+      await cofre.avisarMarca(0);
       toast({ title: "Guardado ajustado ✓", description: `Total agora: ${formatCurrency(alvo)}` });
       setAjusteGuardadoOpen(false);
       loadFinancialData();
@@ -778,32 +808,49 @@ export default function Finances() {
   // que passar do que ela precisa TRANSBORDA pra próxima, e assim por diante. Assim nunca fica
   // "guardado" acima do alvo (era o que confundia: mandava R$666 numa meta de R$600 — os R$66
   // extras eram, na verdade, da meta seguinte).
-  const handleGuardarSobraMetas = () => runOnce(async () => {
-    if (!user) return;
-    let resto = Math.round(Math.max(0, sobraMetasHoje) * 100) / 100;
-    if (resto <= 0.005) return;
+  const distribuirMetas = async (valor: number): Promise<number> => {
+    let resto = Math.round(Math.max(0, valor) * 100) / 100;
     const inicial = resto;
+    // Calcula o transbordo primeiro (serial por natureza) e grava tudo em paralelo.
+    const writes: PromiseLike<unknown>[] = [];
+    for (const g of goalsOrdenadas) {
+      if (resto <= 0.005) break;
+      if (g.status !== "active") continue;
+      const falta = Math.max(0, Number(g.target_amount) - Number(g.current_amount));
+      if (falta <= 0.005) continue;
+      const add = Math.min(resto, falta);
+      const novo = Math.round((Number(g.current_amount) + add) * 100) / 100;
+      writes.push(
+        supabase
+          .from("financial_goals")
+          .update({ current_amount: Math.round(somarNaMeta(g, add) * 100) / 100, status: novo >= Number(g.target_amount) ? "completed" : "active" })
+          .eq("id", g.id),
+      );
+      resto = Math.round((resto - add) * 100) / 100;
+    }
+    await Promise.all(writes);
+    return Math.round((inicial - resto) * 100) / 100;
+  };
+  const handleGuardarSobraMetas = () => runOnce(async () => {
+    if (!user || sobraMetasHoje <= 0.005) return;
     try {
-      // Calcula o transbordo primeiro (serial por natureza) e grava tudo em paralelo.
-      const writes: PromiseLike<unknown>[] = [];
-      for (const g of goalsOrdenadas) {
-        if (resto <= 0.005) break;
-        if (g.status !== "active") continue;
-        const falta = Math.max(0, Number(g.target_amount) - Number(g.current_amount));
-        if (falta <= 0.005) continue;
-        const add = Math.min(resto, falta);
-        const novo = Math.round((Number(g.current_amount) + add) * 100) / 100;
-        writes.push(
-          supabase
-            .from("financial_goals")
-            .update({ current_amount: novo, status: novo >= Number(g.target_amount) ? "completed" : "active" })
-            .eq("id", g.id),
-        );
-        resto = Math.round((resto - add) * 100) / 100;
-      }
-      await Promise.all(writes);
-      const guardado = Math.round((inicial - resto) * 100) / 100;
+      const guardado = await distribuirMetas(sobraMetasHoje);
+      await cofre.avisarMarca(guardado);
       toast({ title: "Guardado nas metas ✓", description: `${formatCurrency(guardado)} distribuídos por prioridade.` });
+      loadFinancialData();
+    } catch {
+      toast({ title: "Erro ao guardar", variant: "destructive" });
+    }
+  });
+
+  // COFRE: "Guardar R$ X também" — money that is already in the vault and nobody marked. Bills first, then goals.
+  const handleGuardarSobraCofre = (valor: number) => runOnce(async () => {
+    try {
+      const nasContas = await distribuirGuardado(valor);
+      const nasMetas = await distribuirMetas(valor - nasContas.entrou);
+      await registrarGuardadoHoje(nasContas.entrou + nasMetas);
+      await cofre.avisarMarca(0); // the bank already shows this money: nothing to wait for
+      toast({ title: "Valor registrado ✓", description: `${formatCurrency(nasContas.entrou + nasMetas)} guardado.` });
       loadFinancialData();
     } catch {
       toast({ title: "Erro ao guardar", variant: "destructive" });
@@ -842,12 +889,17 @@ export default function Finances() {
       // Já guardado: nunca negativo e nunca maior que o valor da conta (senão a conta
       // ficaria "quitada" por engano). O "guardar por dia" é derivado disso — recalcula sozinho.
       const novoSaved = Math.max(0, Math.min(parseFloat(editBillForm.savedAmount) || 0, novoAmount));
+      // COFRE: the form shows the adjusted value. Untouched, the value the person marked stays as it is.
+      const marcado = Number(contasMarcadas.find((b) => b.id === editBill.id)?.saved_amount ?? editBill.saved_amount);
+      const mexeuNoGuardado = Math.abs(novoSaved - Number(editBill.saved_amount)) > 0.005 || marcado > novoAmount;
+      const outras = bills.filter((b) => !b.paid && b.id !== editBill.id).reduce((t, b) => t + Math.min(Number(b.saved_amount) || 0, Number(b.amount) || 0), 0);
+      if (novoSaved > Number(editBill.saved_amount) + 0.005 && passaDoCofre(novoSaved, outras)) return;
       const { error } = await supabase
         .from("planned_bills")
         .update({
           name: editBillForm.name,
           amount: novoAmount,
-          saved_amount: novoSaved,
+          ...(mexeuNoGuardado ? { saved_amount: novoSaved } : {}),
           due_date: editBillForm.due_date || null,
           recurring: editBillForm.tipoTempo !== "unica",
           payment_code: editBillForm.payment_code.trim() || null,
@@ -858,6 +910,7 @@ export default function Finances() {
         } as never)
         .eq("id", editBill.id);
       if (error) throw error;
+      if (mexeuNoGuardado) await cofre.avisarMarca(0);
       toast({
         title: "Conta atualizada",
         description: `"${editBillForm.name}" foi salva.`,
@@ -909,6 +962,9 @@ export default function Finances() {
       }
       const { error } = await supabase.from("planned_bills").update(update as never).eq("id", bill.id);
       if (error) throw error;
+      // COFRE: money of a paid bill may still show in the bank for some hours (undoing takes the note back)
+      const pagou = bill.recurring ? bill.paid_cycle !== cicloAtual : !bill.paid;
+      await cofre.avisarMarca((pagou ? 1 : -1) * Math.min(Number(bill.saved_amount) || 0, Number(bill.amount) || 0), "pagou");
       toast({ title: titulo, description: descricao });
       loadFinancialData();
     } catch (error) {
@@ -1270,42 +1326,8 @@ export default function Finances() {
     return falta / dias;
   };
 
-  // Próximo vencimento "efetivo" da conta (ao meio-dia local).
-  // - Recorrente: próxima ocorrência mensal do dia do due_date. Pega o dia do mês
-  //   do due_date; a próxima ocorrência é a deste mês se hoje <= esse dia, senão a
-  //   do mês que vem. O dia é limitado ao último dia do mês (ex.: 31 em mês de 30 → 30).
-  // - Não recorrente: o próprio due_date (meio-dia local). Sem due_date → null.
-  const nextDueDate = (bill: PlannedBill): Date | null => {
-    if (bill.recurring) {
-      if (!bill.due_date) {
-        // Recorrente sem data definida: usa o dia de hoje como "dia da conta"
-        const base = new Date();
-        return new Date(base.getFullYear(), base.getMonth(), base.getDate(), 12, 0, 0, 0);
-      }
-      // Se a data cadastrada ainda NÃO chegou (ex.: cadastrou hoje 15/07 com vencimento
-      // 20/08), o primeiro vencimento é ela mesma — não o dia 20 deste mês. Sem isso a
-      // tela mostrava um mês diferente do que a pessoa digitou.
-      if (bill.due_date > getBrazilDate()) {
-        return new Date(bill.due_date + "T12:00:00");
-      }
-      const dueDay = Number(bill.due_date.slice(8, 10)); // dia-do-mês do due_date (1–31)
-      const now = new Date();
-      const cicloAtual = getBrazilDate().slice(0, 7);
-      let year = now.getFullYear();
-      let month = now.getMonth(); // 0-based
-      // Se o ciclo (mês) atual JÁ foi pago, mira o vencimento do mês que vem (começa a juntar
-      // pro próximo). Senão, mira o vencimento DESTE mês (mesmo se já passou → vira vencida).
-      if (bill.paid_cycle === cicloAtual) {
-        month += 1;
-        if (month > 11) { month = 0; year += 1; }
-      }
-      const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
-      const day = Math.min(dueDay, lastDayOfMonth); // clamp ao último dia do mês
-      return new Date(year, month, day, 12, 0, 0, 0);
-    }
-    if (!bill.due_date) return null;
-    return new Date(bill.due_date + "T12:00:00");
-  };
+  // Próximo vencimento "efetivo" da conta: a regra mora em components/financas/proximo-vencimento.ts.
+  const nextDueDate = (bill: PlannedBill): Date | null => proximoVencimento(bill);
 
   // Vencida: COM due_date, ainda não quitada (saved < amount E não paga), e o vencimento
   // já passou. Para RECORRENTE, considera o DIA do vencimento deste mês: se hoje já passou
@@ -1374,7 +1396,7 @@ export default function Finances() {
     const novo = Math.max(guardar.alvo, alvo);
     if (novo - guardar.alvo > 0.005) void guardar.setAlvo(novo);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoadingData, guardar.carregando, guardar.dia, guardar.alvo]);
+  }, [isLoadingData, guardar.carregando, guardar.dia, guardar.alvo, ajuste.falta]);
 
   // COMEMORAÇÃO: quando um objetivo passa a "completed" nesta sessão, mostra o card (1x por objetivo).
   useEffect(() => {
@@ -1797,6 +1819,7 @@ export default function Finances() {
   const handleGuardeiTudo = () => runOnce(async (): Promise<boolean> => {
     if (!user || totalGuardarHoje <= 0) return false;
     try {
+      let entrouDeVerdade = 0;
       const billDeltas: { id: string; delta: number }[] = [];
       const goalDeltas: { id: string; delta: number; prevStatus: string }[] = [];
       // Calcula tudo primeiro e grava em PARALELO (antes era 1 requisição por conta,
@@ -1810,10 +1833,11 @@ export default function Finances() {
           billWrites.push(
             supabase
               .from("planned_bills")
-              .update({ saved_amount: Number(bill.saved_amount) + add })
+              .update({ saved_amount: somarNaConta(bill, add) })
               .eq("id", bill.id),
           );
-          billDeltas.push({ id: bill.id, delta: add });
+          entrouDeVerdade += add;
+          billDeltas.push({ id: bill.id, delta: somarNaConta(bill, add) - marcadoNaConta(bill) });
         }
       }
       await Promise.all(billWrites);
@@ -1832,10 +1856,11 @@ export default function Finances() {
             goalWrites.push(
               supabase
                 .from("financial_goals")
-                .update({ current_amount: newAmount, status: newAmount >= Number(goal.target_amount) ? "completed" : "active" })
+                .update({ current_amount: somarNaMeta(goal, share), status: newAmount >= Number(goal.target_amount) ? "completed" : "active" })
                 .eq("id", goal.id),
             );
-            goalDeltas.push({ id: goal.id, delta: share, prevStatus: goal.status });
+            entrouDeVerdade += share;
+            goalDeltas.push({ id: goal.id, delta: somarNaMeta(goal, share) - marcadoNaMeta(goal), prevStatus: goal.status });
           }
         }
         await Promise.all(goalWrites);
@@ -1844,12 +1869,12 @@ export default function Finances() {
       // antes somava o alvo do dia (ex.: R$ 1.280) mesmo quando uma conta vencida
       // ficava de fora e só R$ 380 eram creditados. Se nada entrou, fecha o dia
       // com o alvo (comportamento antigo) pra não travar o botão.
-      const entrouDeVerdade = billDeltas.reduce((s, d) => s + d.delta, 0) + goalDeltas.reduce((s, d) => s + d.delta, 0);
       const savedHojeDelta = entrouDeVerdade > 0.005 ? entrouDeVerdade : (restanteGuardarHoje > 0 ? restanteGuardarHoje : totalGuardarHoje);
       await registrarGuardadoHoje(savedHojeDelta);
       // Marca "já guardou hoje" + persiste o "último guardei" no banco pra o botão de
       // desfazer sobreviver a fechar/abrir o app (e a trocar de aparelho).
       await guardar.marcarSalvo({ billDeltas, goalDeltas, savedHojeDelta });
+      await cofre.avisarMarca(entrouDeVerdade);
       toastDesfazer("Valor registrado ✓", `${formatCurrency(savedHojeDelta)} guardado.`, async () => { await handleDesfazerGuardei(); });
       loadFinancialData();
       return true;
@@ -1871,7 +1896,7 @@ export default function Finances() {
       if (ultimoGuardei) {
         const writes: PromiseLike<unknown>[] = [];
         for (const { id, delta } of ultimoGuardei.billDeltas) {
-          const bill = bills.find((b) => b.id === id);
+          const bill = contasMarcadas.find((b) => b.id === id);
           if (bill) {
             writes.push(
               supabase
@@ -1882,7 +1907,7 @@ export default function Finances() {
           }
         }
         for (const { id, delta, prevStatus } of ultimoGuardei.goalDeltas) {
-          const goal = goals.find((g) => g.id === id);
+          const goal = metasMarcadas.find((g) => g.id === id);
           if (goal) {
             writes.push(
               supabase
@@ -1894,6 +1919,7 @@ export default function Finances() {
         }
         await Promise.all(writes);
         novoSaved = Math.max(0, savedTodayAmount - ultimoGuardei.savedHojeDelta);
+        await cofre.avisarMarca(-ultimoGuardei.savedHojeDelta);
       }
       gravarDiaGuardado(getBrazilDate(), novoSaved);
       // Reabre o dia no banco: guardado revertido, "já salvou" e "último guardei" limpos.
@@ -1917,7 +1943,7 @@ export default function Finances() {
     const billPortion = value * (billsShareToday / totalGuardarHoje);
     try {
       // Contas: paga em cascata (vencimento mais próximo primeiro).
-      await distribuirGuardado(billPortion);
+      let entrou = (await distribuirGuardado(billPortion)).entrou;
       // Metas: mesma regra do "Guardei tudo" — só no modo "junto", proporcional ao que
       // foi guardado (factor) e sem passar do que falta.
       if (metasModo === "junto") {
@@ -1927,8 +1953,9 @@ export default function Finances() {
             const newAmount = Number(goal.current_amount) + share;
             await supabase
               .from("financial_goals")
-              .update({ current_amount: newAmount, status: newAmount >= Number(goal.target_amount) ? "completed" : "active" })
+              .update({ current_amount: somarNaMeta(goal, share), status: newAmount >= Number(goal.target_amount) ? "completed" : "active" })
               .eq("id", goal.id);
+            entrou += share;
           }
         }
       }
@@ -1936,6 +1963,7 @@ export default function Finances() {
       // guardado (ex.: 602 − 392 = 210). Não cobra o restante amortizado no mesmo dia;
       // reinicia à meia-noite com o valor recalculado.
       await registrarGuardadoHoje(value);
+      await cofre.avisarMarca(entrou);
       setCustomSaveOpen(false);
       setCustomSaveValue("");
       const restanteAgora = Math.max(0, alvoHoje - (savedTodayAmount + value));
@@ -1954,7 +1982,7 @@ export default function Finances() {
   // CASCATA: guardar paga o VENCIMENTO MAIS PRÓXIMO primeiro (não divide igual entre
   // todas). Assim os dias mais perto caem mais quando você guarda, de forma consistente
   // (vem do estado real das contas) e financeiramente esperta (quita o que vence antes).
-  const distribuirGuardado = async (value: number): Promise<string[]> => {
+  const distribuirGuardado = async (value: number): Promise<{ tocadas: string[]; entrou: number }> => {
     const tocadas: string[] = [];
     let restante = value;
     // Inclui VENCIDAS e paga elas primeiro: como a vencida tem vencimento no passado, ela
@@ -1970,17 +1998,17 @@ export default function Finances() {
       if (add > 0) {
         await supabase
           .from("planned_bills")
-          .update({ saved_amount: Number(item.b.saved_amount) + add })
+          .update({ saved_amount: somarNaConta(item.b, add) })
           .eq("id", item.b.id);
         tocadas.push(item.b.id);
         restante -= add;
       }
     }
-    return tocadas;
+    return { tocadas, entrou: value - restante };
   };
 
   // Distribui um valor SÓ nas contas vencidas (mais antiga primeiro), até acabar o valor.
-  const distribuirVencidas = async (value: number) => {
+  const distribuirVencidas = async (value: number): Promise<number> => {
     let restante = value;
     const vencidas = overdueBills
       .map((b) => ({ b, falta: remaining(b) }))
@@ -1991,21 +2019,22 @@ export default function Finances() {
       if (add > 0) {
         await supabase
           .from("planned_bills")
-          .update({ saved_amount: Number(item.b.saved_amount) + add })
+          .update({ saved_amount: somarNaConta(item.b, add) })
           .eq("id", item.b.id);
         restante -= add;
       }
     }
+    return value - restante;
   };
 
   // ===== PLANEJAR (05/10): ações com "Desfazer" =====
   // Foto do antes (contas, metas, guardado de hoje): desfazer = voltar exatamente a ela.
   const fotoAntes = () => ({
-    contas: new Map(bills.map((b) => [b.id, { saved_amount: Number(b.saved_amount) || 0, paid: b.paid, paid_cycle: b.paid_cycle ?? null, cycles_paid: b.cycles_paid ?? 0 }])),
-    metas: new Map(goals.map((g) => [g.id, { current_amount: Number(g.current_amount) || 0, status: g.status }])),
+    contas: new Map(contasMarcadas.map((b) => [b.id, { saved_amount: Number(b.saved_amount) || 0, paid: b.paid, paid_cycle: b.paid_cycle ?? null, cycles_paid: b.cycles_paid ?? 0 }])),
+    metas: new Map(metasMarcadas.map((g) => [g.id, { current_amount: Number(g.current_amount) || 0, status: g.status }])),
     guardadoHoje: savedTodayAmount,
   });
-  const voltarFoto = async (foto: ReturnType<typeof fotoAntes>, contaIds: string[], metaIds: string[], hoje: boolean) => {
+  const voltarFoto = async (foto: ReturnType<typeof fotoAntes>, contaIds: string[], metaIds: string[], hoje: boolean, marca: { valor: number; motivo: "guardou" | "pagou" }) => {
     const writes: PromiseLike<unknown>[] = [];
     for (const id of contaIds) {
       const a = foto.contas.get(id);
@@ -2020,6 +2049,7 @@ export default function Finances() {
       gravarDiaGuardado(getBrazilDate(), foto.guardadoHoje);
       await guardar.setGuardado(foto.guardadoHoje);
     }
+    await cofre.avisarMarca(-marca.valor, marca.motivo);
     toast({ title: "Desfeito" });
     loadFinancialData();
   };
@@ -2034,6 +2064,7 @@ export default function Finances() {
     const r = await runOnce(async () => {
       const metasTocadas: string[] = [];
       let paraContas = valor;
+      let entrou = 0;
       // hoje, com metas no modo "junto": mesma divisão do "Guardei" (contas × metas)
       if (dia.isToday && totalGuardarHoje > 0 && metasModo === "junto") {
         paraContas = valor * (billsShareToday / totalGuardarHoje);
@@ -2043,16 +2074,19 @@ export default function Finances() {
           if (share > 0.005) {
             const novo = Number(goal.current_amount) + share;
             await supabase.from("financial_goals")
-              .update({ current_amount: novo, status: novo >= Number(goal.target_amount) ? "completed" : "active" })
+              .update({ current_amount: somarNaMeta(goal, share), status: novo >= Number(goal.target_amount) ? "completed" : "active" })
               .eq("id", goal.id);
+            entrou += share;
             metasTocadas.push(goal.id);
           }
         }
       }
-      const contasTocadas = await distribuirGuardado(paraContas);
+      const nasContas = await distribuirGuardado(paraContas);
+      entrou += nasContas.entrou;
       if (dia.isToday) await registrarGuardadoHoje(valor);
       else if (dia.data) gravarDiaGuardado(dia.data, (diasGuardados[dia.data] || 0) + valor);
-      return { contasTocadas, metasTocadas };
+      await cofre.avisarMarca(entrou);
+      return { contasTocadas: nasContas.tocadas, metasTocadas, entrou };
     }).catch(() => null);
     if (!r) { toast({ title: "Erro ao guardar", variant: "destructive" }); return false; }
     const restanteAgora = Math.max(0, alvoHoje - (savedTodayAmount + valor));
@@ -2061,7 +2095,7 @@ export default function Finances() {
       dia.isToday
         ? (restanteAgora > 0.005 ? `${formatCurrency(valor)} guardado. Falta ${formatCurrency(restanteAgora)} pra hoje.` : `${formatCurrency(valor)} guardado. Dia fechado.`)
         : `${formatCurrency(valor)} em ${dia.label}.`,
-      () => voltarFoto(foto, r.contasTocadas, r.metasTocadas, dia.isToday),
+      () => voltarFoto(foto, r.contasTocadas, r.metasTocadas, dia.isToday, { valor: r.entrou, motivo: "guardou" }),
     );
     loadFinancialData();
     return true;
@@ -2088,7 +2122,9 @@ export default function Finances() {
       return !error;
     });
     if (!ok) { toast({ title: "Não deu pra marcar como paga", description: "Tenta de novo.", variant: "destructive" }); return false; }
-    toastDesfazer("Conta marcada como paga", b.name, () => voltarFoto(foto, [id], [], false));
+    const usado = Math.min(Number(b.saved_amount) || 0, Number(b.amount) || 0);
+    await cofre.avisarMarca(usado, "pagou");
+    toastDesfazer("Conta marcada como paga", b.name, () => voltarFoto(foto, [id], [], false, { valor: usado, motivo: "pagou" }));
     window.setTimeout(() => { void loadFinancialData(); }, 900);
     return true;
   };
@@ -2125,7 +2161,7 @@ export default function Finances() {
       return;
     }
     try {
-      await distribuirVencidas(value);
+      await cofre.avisarMarca(await distribuirVencidas(value));
       setVencidasSaveOpen(false);
       setVencidasSaveValue("");
       toast({ title: "✓ Guardado nas vencidas!", description: "O valor foi pra quitar o que está atrasado." });
@@ -2144,7 +2180,7 @@ export default function Finances() {
       return;
     }
     try {
-      await distribuirGuardado(value);
+      await cofre.avisarMarca((await distribuirGuardado(value)).entrou);
       // Só conta no "guardado hoje" se o dia selecionado for HOJE. Dia anterior/outro só
       // abate as contas (senão inflava o buffer de hoje com um lançamento retroativo).
       if (diaSave?.isToday) await registrarGuardadoHoje(value);
@@ -2188,6 +2224,34 @@ export default function Finances() {
     .filter((x) => x.venceHoje || (x.wd <= 2 && x.falta > 20))
     .sort((a, z) => (Number(z.venceHoje) - Number(a.venceHoje)) || (a.wd - z.wd) || (z.falta - a.falta));
   const venceHojeCount = contasUrgentes.filter((x) => x.venceHoje).length;
+
+  // COFRE: the notice. "Before" = the plan with what was missing the last time the person looked.
+  const porDiaDe = (lista: PlannedBill[]) => lista.reduce((t, b) => {
+    const quitada = b.paid || Number(b.saved_amount) >= Number(b.amount);
+    return quitada || (isOverdue(b) && !temPlano(b)) ? t : t + perDay(b);
+  }, 0);
+  const faltaVista = cofre.cofre?.falta_vista ?? 0;
+  const mudouCofre = useMemo(() => {
+    if (!cofre.cofre || !cofre.leitura || cofre.leitura.saldo === null) return null;
+    const antes = aplicarCofre(contasMarcadas, metasMarcadas, Math.max(0, ajuste.marcado - faltaVista), (b) => proximoVencimento(b)?.getTime() ?? null);
+    return { saldoAntes: cofre.cofre.saldo_visto, saldo: cofre.leitura.saldo, falta: ajuste.falta, contas: [antes.nasContas, ajuste.nasContas] as [number, number],
+      objetivos: [antes.nosObjetivos, ajuste.nosObjetivos] as [number, number], porDia: [porDiaDe(antes.contas), porDiaDe(ajuste.contas)] as [number, number] };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cofre.cofre, cofre.leitura, ajuste, faltaVista]);
+  // after "Usei pra pagar uma conta" the notice waits for the lists to come back from the database
+  const [avisoEsperando, setAvisoEsperando] = useState<PlannedBill[] | null>(null);
+  const avisoCofre = !isLoadingData && !!mudouCofre && !escolherCofre && avisoEsperando !== contasMarcadas
+    && !!cofre.cofre && !!cofre.leitura && deveAvisar(cofre.cofre, cofre.leitura, ajuste.falta);
+  const lembrarCofre = !isLoadingData && contasMarcadas.length + metasMarcadas.length > 0 && !!cofre.cofre && !!cofre.leitura && deveLembrar(cofre.cofre, cofre.leitura, ajuste.falta);
+  useEffect(() => {
+    if (lembrarCofre) cofre.ciente.mutate({ falta: ajuste.falta, saldo: cofre.leitura?.saldo ?? null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lembrarCofre, ajuste.falta, cofre.leitura?.saldo]);
+  const cabeNoPlano = bills.reduce((t, b) => t + (b.paid ? 0 : remaining(b)), 0) + goals.reduce((t, g) => t + (g.status === "active" ? faltaMeta(g) : 0), 0);
+  const faixaCofre = cofre.cofre && cofre.leitura ? (
+    <FaixaCofre cofre={cofre.cofre} leitura={cofre.leitura} marcado={ajuste.marcado} nasContas={ajuste.nasContas} nosObjetivos={ajuste.nosObjetivos} cabe={cabeNoPlano}
+      desconectado={cofre.desconectado} onAbrir={() => setEscolherCofre(true)} onAutorizar={() => navigate("/verificar")} onGuardarSobra={(v) => void handleGuardarSobraCofre(v)} />
+  ) : null;
 
   // Auth gate (movido pra cá — depois de TODOS os hooks/useMemo, antes do JSX).
   if (loading || !user) {
@@ -2565,6 +2629,7 @@ export default function Finances() {
                   onAjustar={() => { setAjusteGuardadoValor(Math.round(contasGuardado * 100) / 100); setAjusteGuardadoOpen(true); }}
                 />
               )}
+              {!isLoadingData && faixaCofre}
               <GuardarHojeCard
                 carregando={guardar.carregando || (isLoadingData && bills.length === 0)}
                 diaFechado={diaGuardadoFechado}
@@ -3000,7 +3065,8 @@ Nenhum objetivo ainda. Crie um (moto, reserva, viagem) e diga que % do lucro do 
 
         {/* ANÁLISE (05/10, redesenho): gastos do mês → Vant percebeu → categorias → revisar → Raio-X → ferramentas */}
         {aba === "raiox" && (
-          <RaioXAba userId={user?.id} temBanco={comBanco} onImportar={() => setImportOpen(true)} />
+          <RaioXAba userId={user?.id} temBanco={comBanco} onImportar={() => setImportOpen(true)}
+            cofre={!cofre.disponivel || isLoadingData ? null : faixaCofre ?? <ConviteCofre discreto={cofre.cofre?.tipo === "nenhum"} onEscolher={() => setEscolherCofre(true)} />} />
         )}
         <ImportPdfDialog open={importOpen} onOpenChange={setImportOpen} userId={user.id} onImported={loadFinancialData} />
 
@@ -3068,6 +3134,19 @@ Nenhum objetivo ainda. Crie um (moto, reserva, viagem) e diga que % do lucro do 
           />
         );
       })()}
+      {cofre.disponivel && (
+        <EscolherCofreFolha open={escolherCofre} onOpenChange={setEscolherCofre} opcoes={cofre.opcoes} atual={cofre.cofre} marcado={ajuste.marcado} salvando={cofre.escolher.isPending}
+          onEscolher={(tipo, conexao) => cofre.escolher.mutate({ tipo, conexao }, {
+            onSuccess: () => { setEscolherCofre(false); toast({ title: tipo === "nenhum" ? "Sem cofre" : "Cofre escolhido", description: tipo === "nenhum" ? "Vale o que você marca, como antes." : "A VANT passa a conferir o saldo dessa conta." }); },
+            onError: () => toast({ title: "Não deu pra salvar", description: "Tenta de novo.", variant: "destructive" }),
+          })} />
+      )}
+      {mudouCofre && (
+        <AvisoCofreFolha open={avisoCofre} titulo={nomeDoCofre(cofre.cofre?.tipo ?? "conta", cofre.cofre?.banco ?? null)} leu={quandoLeu(cofre.cofre?.lido_em ?? null)} m={mudouCofre}
+          contas={billsOrdenadas.filter((b) => !b.paid && Number(b.amount) > 0 && !(b.recurring && b.paid_cycle === getBrazilDate().slice(0, 7))).map((b) => ({ id: b.id, nome: b.name, valor: Number(b.amount) }))}
+          onEntendi={() => { setAvisoEsperando(contasMarcadas); cofre.ciente.mutate({ falta: ajuste.falta, saldo: mudouCofre.saldo }); }}
+          onPaguei={(id) => { setAvisoEsperando(contasMarcadas); void marcarPaga(id).then((ok) => { if (!ok) setAvisoEsperando(null); }); }} />
+      )}
       <TipoObjetivoSheet
         open={tipoObjetivoOpen}
         onOpenChange={setTipoObjetivoOpen}
