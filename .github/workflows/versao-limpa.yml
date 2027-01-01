@@ -4,12 +4,12 @@
 name: versao-limpa
 on:
   push:
-    branches: [ios/versao-limpa]
+    branches: [ios/versao-limpa, ios/telas-permissao]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: versao-limpa
+  group: versao-limpa-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   preflight:
@@ -56,7 +56,7 @@ jobs:
       - name: Pictures of the end of the hour in the log (made-up numbers)
         if: always()
         run: |
-          for f in fotos/hora-*.jpg; do [ -f "$f" ] || continue; echo "IMG-INICIO $(basename "$f" .jpg)"; base64 -w 4000 "$f"; echo "IMG-FIM"; done
+          for f in fotos/hora-*.jpg fotos/perm-*.jpg; do [ -f "$f" ] || continue; echo "IMG-INICIO $(basename "$f" .jpg)"; base64 -w 4000 "$f"; echo "IMG-FIM"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

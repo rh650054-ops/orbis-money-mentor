@@ -34,6 +34,7 @@ const CONTAS = {
   "teste novo acabou, nunca vendeu": { resumo: { vendido: 0, dias_vendidos: 0, pode_dia_extra: true }, perfil: { plan_status: "expired", trial_end: hojeBR(-1), created_at: dia(-0.5) }, sub: null, oferta: { plano: "livre", motivo: null, apple: null, banco: "sem_plano" }, pro: false },
   "teste novo acabou, vendeu": { resumo: { vendido: 480, dias_vendidos: 2, vendas: 40, pode_dia_extra: false }, perfil: { plan_status: "expired", trial_end: hojeBR(-1), created_at: dia(-0.5) }, sub: null, oferta: { plano: "livre", motivo: null, apple: null, banco: "sem_plano" }, pro: false },
   "a hora acabou com o app fechado": { defcon: true, perfil: { plan_status: "active" }, sub: { provider: "apple", status: "active", grace_until: dia(5) }, oferta: { plano: "trocar", motivo: null, apple: { produto: "app.vant.vendas.pro.mensal", renova: true, ate: dia(5) }, banco: "bloqueado" }, pro: true },
+  ...Object.fromEntries([["ia", "2099-01-01"], ["termos", "2026-07-28"]].map(([qual, aceito]) => [`telas de permissão: ${qual}`, { semIa: true, perfil: { plan_status: "active", termos_aceitos_versao: aceito }, sub: { provider: "apple", status: "active", grace_until: dia(5) }, oferta: { plano: "trocar", motivo: null, apple: { produto: "app.vant.vendas.pro.mensal", renova: true, ate: dia(5) }, banco: "bloqueado" }, pro: true }])),
   "teste acabou, sem plano": { perfil: { plan_status: "expired", is_trial_active: false, trial_end: "2026-01-04" }, sub: null, oferta: { plano: "livre", motivo: null, apple: null, banco: "sem_plano" }, pro: false },
 };
 
@@ -82,7 +83,7 @@ async function entrar(nome) {
     if (u.pathname.startsWith("/auth/")) v = usuario;
     else if (nomeServ.startsWith("fn:")) v = {};
     else if (nomeServ === "profiles") v = [perfil];
-    else if (nomeServ === "consentimento_ia") v = [{ permitido: true, versao: "2026-11-28" }];
+    else if (nomeServ === "consentimento_ia") v = c.semIa ? [] : [{ permitido: true, versao: "2026-11-28" }];
     else if (nomeServ === "products" && c.produto) v = [c.produto];
     else if (nomeServ === "subscriptions") v = c.sub ? [c.sub] : [];
     else if (nomeServ === "rpc/assinatura_apple_oferta") v = c.oferta;
@@ -108,7 +109,7 @@ async function entrar(nome) {
     await pg.waitForTimeout(500);
     return (await pg.evaluate(() => document.body.innerText)).trim();
   };
-  const foto = async (n) => { if (FOTOS) await pg.screenshot({ path: join(FOTOS, `${n}.png`) }); if (FOTOS && n.startsWith("hora-")) await pg.screenshot({ path: join(FOTOS, `${n}.jpg`), type: "jpeg", quality: 60, fullPage: true }); };
+  const foto = async (n) => { if (FOTOS) await pg.screenshot({ path: join(FOTOS, `${n}.png`) }); if (FOTOS && /^(hora|perm)-/.test(n)) await pg.screenshot({ path: join(FOTOS, `${n}.jpg`), type: "jpeg", quality: 60, fullPage: n.startsWith("hora-") }); };
   return { ctx, pg, abrir, foto, chamadas, erros };
 }
 
@@ -191,6 +192,13 @@ for (const rodar of [
     anotar(/Beba água/.test(t) && /0?4\s?:?\s?5\d/.test(t), `the break starts only after the report | ${t.slice(0, 120)}`);
     await abrir("/defcon"); t = await ler(1500);
     anotar(/Beba água/.test(t) && !/Relatório do Bloco/i.test(t), `opened again during the break: the same break | ${t.slice(0, 120)}`);
+  }),
+  () => conta("telas de permissão: ia", async ({ pg, abrir, foto }) => {
+    await abrir("/"); await pg.waitForTimeout(1500); await foto("perm-1-ia");
+    for (const r of ["termos", "privacidade"]) { await abrir(`/${r}`); await pg.waitForTimeout(600); await foto(`perm-4-${r}`); }
+  }),
+  () => conta("telas de permissão: termos", async ({ pg, abrir, foto }) => {
+    await abrir("/"); await pg.waitForTimeout(1500); await foto("perm-3-aceite");
   }),
   () => conta("teste acabou, sem plano", async ({ pg, abrir, foto }) => {
     const t = await abrir("/"); await pg.waitForTimeout(800); const t2 = await pg.evaluate(() => document.body.innerText); await foto("sem-plano");
