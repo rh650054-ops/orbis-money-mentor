@@ -54,7 +54,7 @@ export function FaixaCofre(p: Props) {
   const Icone = tom.icone;
   const leu = quandoLeu(p.cofre.lido_em);
   const recado: Record<Situacao, ReactNode> = {
-    bate: <>Bate com o guardado · conferido {leu}</>,
+    bate: <>Bate com o guardado · <span className="whitespace-nowrap">conferido {leu}</span></>,
     sobrando: <>{reais(valor)} a mais do que você marcou</>,
     esperando: <>Esperando o banco mostrar mais {reais(valor)}</>,
     venda_junto: <>Aqui tem venda junto. Só aviso se faltar.</>,
