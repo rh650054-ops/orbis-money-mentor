@@ -1,14 +1,17 @@
 /* What happens between "SIM, ENCERRAR" and the exit (Rick, 27/12/2026):
      new account: costs of the day -> ranking race -> report -> what comes next
      everybody else: ranking race -> report, as it always was
+   Subscribers, once per phone: on the way out, "quer que eu te chame se você parar uns dias?" (01/01/2027).
    Opening a day that was already closed goes straight to the report. */
 import { useRef, useState, type ReactNode } from "react";
-import { CustoDoDia, DepoisDoDia, useGravarCustos, useResumoDoComeco, type CustoDigitado } from "@/features/comeco";
+import { CustoDoDia, DepoisDoDia, jaViuDepoisDoDia, useGravarCustos, useResumoDoComeco, type CustoDigitado } from "@/features/comeco";
 import { CorridaDoFim, prepararSom } from "@/features/corrida-ranking";
+import { AvisoNoFim, useVoltaEmDia } from "@/features/volta";
 import { avisar } from "@/shared/lib/avisar";
+import { getBrazilDate } from "@/shared/lib/date-utils";
 import { useFixarNaTela } from "@/shared/onboarding/fixar";
 
-type Etapa = "custo" | "corrida" | "relatorio" | "depois";
+type Etapa = "custo" | "corrida" | "relatorio" | "depois" | "aviso";
 const NA_RUA = ["running", "break", "block_report", "lunch_pause"];
 const FECHADO = ["finished", "abandoned"];
 
@@ -30,12 +33,20 @@ interface Props { fim: EtapaDoFim; userId: string; novo: boolean; pronto: boolea
 
 export function FimDoDefcon({ fim, userId, novo, pronto, porVenda, onSair, children }: Props) {
   const fixar = useFixarNaTela();
+  useVoltaEmDia(userId, pronto, fim.vez);
   if (fim.etapa === "custo" && novo) return <CustoReal key={fim.vez} userId={userId} onPronto={() => fim.ir("corrida")} />;
   if (fim.etapa === "custo" || fim.etapa === "corrida") {
     return <CorridaDoFim key={fim.vez} userId={userId} vez={fim.vez} pronto={pronto} porVenda={porVenda} onFim={() => fim.ir("relatorio")} />;
   }
-  if (fim.etapa === "depois" && novo) return <DepoisDoDia userId={userId} fixar={fixar} onSair={onSair} />;
-  return <>{children}</>;
+  if (fim.etapa === "depois" && novo) {
+    // at most one screen a night: whoever saw one of the start goes straight out
+    return <DepoisDoDia userId={userId} fixar={fixar} onSair={() => (jaViuDepoisDoDia(userId, getBrazilDate()) ? onSair() : fim.ir("aviso"))} />;
+  }
+  return (
+    <AvisoNoFim userId={userId} saindo={fim.etapa === "depois" || fim.etapa === "aviso"} onSair={onSair}>
+      {fim.etapa === "aviso" ? <div className="min-h-[100dvh] bg-black" aria-busy="true" /> : children}
+    </AvisoNoFim>
+  );
 }
 
 function CustoReal({ userId, onPronto }: { userId: string; onPronto: () => void }) {

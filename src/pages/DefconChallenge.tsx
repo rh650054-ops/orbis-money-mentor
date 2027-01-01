@@ -366,7 +366,7 @@ export default function DefconChallenge() {
             userId={user.id}
             onSaveBreakdown={defcon.savePaymentBreakdown}
             comecoNovo={novo}
-            onExit={novo ? fim.finalizar : handleExit}
+            onExit={fim.finalizar}
             onExtend={treino ? undefined : defcon.extendChallenge}
             onRestart={treino ? undefined : defcon.restartChallenge}
           />

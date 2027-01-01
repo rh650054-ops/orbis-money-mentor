@@ -13,7 +13,9 @@ export { DiaExtra, VendasGuardadas } from "./components/teste-encerrado";
 // 01/01/2027 (features/volta): the same stage, pieces and notice of the start
 export { Casca, Fantasma, Titulo } from "./components/casca";
 export { Horas } from "./components/horas";
+export { PedirAviso } from "./components/pedir-aviso";
 export { Caixa, DESLIGADO, LIGADO, Linha, Opcao, Rotulo } from "./components/pecas";
 export { temSuporte, type RespostaAviso } from "./lib/aviso";
 export { guardarTextos, inscreverNoAviso, type AvisoNaHora } from "./lib/aviso-do-app";
 export { diaDeVenda, reais } from "./lib/dias";
+export { jaViuDepoisDoDia } from "./lib/memoria";

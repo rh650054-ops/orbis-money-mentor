@@ -46,7 +46,7 @@ Subscribers only. Off by default: `comeco_config.avisos_de_volta`.
 - Início shows a card from the 3rd day on, with or without the notice. It opens `/volta`: today, another day or "dei uma parada".
 - A marked day silences until that day; "dei uma parada" silences until the next sale, which clears everything by itself.
 - Turning it on never calls whoever stopped long ago (exactly the 3rd and the 7th day). They only see the card.
-- The notice reaches only who accepted it: in the start, when marking the day to come back, or in Configurações. Never inside the store apps.
+- The notice reaches only who accepted it: in the start, at the end of a day with sales (asked once per phone, subscribers only), when marking the day to come back, or in Configurações. Never inside the store apps.
 
 Order to turn on: `20270102100000` -> publish `comeco-avisos` -> `20270102101000` -> publish the site -> `update comeco_config set avisos_de_volta = true where id`.
 Way back in seconds: `update comeco_config set avisos_de_volta = false where id`. Complete: the two rollback files, `...101000` first.
