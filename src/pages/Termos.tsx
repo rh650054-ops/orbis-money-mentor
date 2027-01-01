@@ -1,15 +1,9 @@
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, ScrollText } from "lucide-react";
+import { ScrollText } from "lucide-react";
+import { DocumentoLegal, SecaoLegal } from "@/shared/components/documento-legal";
 import { ALVO_IOS } from "@/shared/lib/alvo";
 
 // Termos de Uso — URL fixa: /termos
-
-const S = ({ t, children }: { t: string; children: React.ReactNode }) => (
-  <section className="space-y-2">
-    <h2 className="text-base font-bold text-foreground">{t}</h2>
-    <div className="text-sm text-muted-foreground leading-relaxed space-y-2">{children}</div>
-  </section>
-);
 
 export default function Termos() {
   const navigate = useNavigate();
@@ -17,48 +11,40 @@ export default function Termos() {
   // quem ja' estava logado direto na tela de login.
   const voltar = () => (window.history.length > 1 ? navigate(-1) : navigate("/"));
   return (
-    <div className="min-h-dvh bg-background">
-      <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
-        <button type="button" onClick={voltar} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="w-4 h-4" /> Voltar
-        </button>
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
-            <ScrollText className="w-5 h-5 text-primary" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">Termos de Uso</h1>
-            <p className="text-xs text-muted-foreground">Última atualização: {ALVO_IOS ? "27 de novembro" : "25 de dezembro"} de 2026</p>
-          </div>
-        </div>
-
-        <S t="1. Aceite">
+    <DocumentoLegal titulo="Termos de Uso" icone={ScrollText} onVoltar={voltar} atualizado={ALVO_IOS ? "27 de novembro de 2026" : "25 de dezembro de 2026"}
+      resumo={[
+        "A conta é pessoal, com dados verdadeiros, e pra maiores de 18 anos.",
+        "A assinatura renova sozinha, e você cancela no mesmo lugar onde assinou.",
+        "Seus dados são seus: dá pra exportar e excluir quando quiser.",
+        "A VANT organiza seu negócio, mas não é consultoria financeira.",
+      ]}>
+        <SecaoLegal t="1. Aceite">
           <p>
             Ao criar uma conta ou usar a <strong>Vant</strong> (vantapp.com.br), você concorda com
             estes Termos de Uso e com a nossa{" "}
             <Link to="/privacidade" className="text-primary underline">Política de Privacidade</Link>.
             Se não concordar, não use o serviço.
           </p>
-        </S>
+        </SecaoLegal>
 
-        <S t="2. O que é a Vant">
+        <SecaoLegal t="2. O que é a Vant">
           <p>
             Uma ferramenta de gestão para vendedores autônomos: metas diárias, registro de vendas e
             custos, estoque, finanças, rankings, competições e um assistente de IA. A Vant é uma
             ferramenta de organização — <strong>não é consultoria financeira, contábil ou jurídica</strong>,
             e as sugestões do assistente de IA não substituem um profissional habilitado.
           </p>
-        </S>
+        </SecaoLegal>
 
-        <S t="3. Sua conta">
+        <SecaoLegal t="3. Sua conta">
           <p>
             O cadastro exige CPF válido e dados verdadeiros. A conta é pessoal e intransferível; você
             é responsável por manter a senha em sigilo e por tudo que acontecer na sua conta. A Vant
             é destinada a maiores de 18 anos.
           </p>
-        </S>
+        </SecaoLegal>
 
-        <S t="4. Assinatura e pagamento">
+        <SecaoLegal t="4. Assinatura e pagamento">
           <p>
             O acesso completo depende de assinatura paga. Os planos são Essencial (mensal), Pro
             (mensal ou anual) e, como adicional, Banco adicional (mensal). Quem assina pelo site paga
@@ -87,13 +73,13 @@ export default function Termos() {
             Hotmart, conforme onde você assinou. Os preços podem mudar; uma mudança de preço de
             assinatura pela App Store segue as regras de aviso e consentimento da Apple.
           </p>
-        </S>
+        </SecaoLegal>
 
-        <S t="5. Regras de uso">
+        <SecaoLegal t="5. Regras de uso">
           <p>É proibido: fraudar rankings, competições ou extratos; usar a conta de terceiros; enviar conteúdo ilegal ou ofensivo na comunidade{ALVO_IOS ? "" : ", em nome de clã ou no chat do clã"}; tentar burlar a segurança do sistema; usar o serviço para atividades ilícitas. Violações podem levar à suspensão ou encerramento da conta, sem prejuízo das medidas legais.</p>
-        </S>
+        </SecaoLegal>
 
-        <S t="6. Funções financeiras">
+        <SecaoLegal t="6. Funções financeiras">
           <p>
             {!ALVO_IOS && <>O X1 compara quanto cada um vendeu no dia e vale só pontos: não há aposta, depósito, saque nem
             prêmio em dinheiro entre as pessoas. </>}A conexão bancária (via Pluggy/Open Finance) e o envio
@@ -101,16 +87,16 @@ export default function Termos() {
             relatórios exibidos dependem dos dados que você registra — confira sempre suas
             informações.
           </p>
-        </S>
+        </SecaoLegal>
 
-        <S t="7. Propriedade intelectual">
+        <SecaoLegal t="7. Propriedade intelectual">
           <p>
             A Vant, sua marca, layout e código pertencem aos seus titulares. Seus dados são seus:
             você pode exportá-los (ex.: CSV) e excluí-los quando quiser.
           </p>
-        </S>
+        </SecaoLegal>
 
-        <S t="8. Limitação de responsabilidade">
+        <SecaoLegal t="8. Limitação de responsabilidade">
           <p>
             Trabalhamos para manter o serviço disponível e correto, mas ele é fornecido "como está".
             Na extensão permitida pela lei, não respondemos por lucros cessantes, decisões tomadas
@@ -118,28 +104,27 @@ export default function Termos() {
             pagamento, conexão bancária). Nada nestes termos exclui direitos do consumidor previstos
             em lei.
           </p>
-        </S>
+        </SecaoLegal>
 
-        <S t="9. Encerramento">
+        <SecaoLegal t="9. Encerramento">
           <p>
             Você pode excluir sua conta a qualquer momento em Minha Conta → Excluir minha conta — a
             exclusão é definitiva e apaga seus dados conforme a Política de Privacidade. Podemos
             encerrar contas que violem estes termos.
           </p>
-        </S>
+        </SecaoLegal>
 
-        <S t="10. Alterações e contato">
+        <SecaoLegal t="10. Alterações e contato">
           <p>
             Podemos atualizar estes termos, indicando a data no topo e avisando mudanças relevantes
             no app. Lei aplicável: brasileira; foro do seu domicílio, quando você for consumidor.
             Dúvidas: <strong>suporte@vantapp.com.br</strong>.
           </p>
-        </S>
+        </SecaoLegal>
 
         <p className="text-xs text-muted-foreground pt-2 border-t border-border">
           Veja também a <Link to="/privacidade" className="text-primary underline">Política de Privacidade</Link>.
         </p>
-      </div>
-    </div>
+    </DocumentoLegal>
   );
 }
