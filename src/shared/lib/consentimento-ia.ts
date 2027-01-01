@@ -28,15 +28,20 @@ export const FUNCOES_IA_SO_NO_TEXTO_ATUAL: ReadonlySet<string> = new Set(["impor
 /** Run without the vendor asking: blocked in silence (no sheet popping up mid-DEFCON). */
 export const FUNCOES_IA_AUTOMATICAS: ReadonlySet<string> = new Set(["generate-insights"]);
 
-/** Disclosure version new answers are recorded on. 2026-11-28 (Rick, 26/11): two providers only —
- *  Anthropic first, OpenAI for voice, images and as the reserve; Google (Gemini) and Cerebras left
- *  every row; "Importar histórico" was added.
- *  Must match supabase/functions/_shared/consentimento-ia-regra.ts (a test checks it). */
-export const VERSAO_DIVULGACAO_IA = "2026-11-28";
-/** Older texts whose answer still counts, so nobody is asked again without need: everything
- *  allowed on them still happens, or less (2026-11-28 only removed recipients from their rows).
- *  Any other older text counts as "not answered": the app asks again and the server refuses AI. */
-export const VERSOES_QUE_AINDA_VALEM: readonly string[] = ["2026-11-27"];
+/** The text on the AI screen: what responder_consentimento_ia records as texto_lido.
+ *  Bump it whenever the list of companies or of data sent changes, and list the new value in that
+ *  RPC (it translates the text to the version below).
+ *  2026-11-28 (Rick, 26/11): two providers only, Anthropic first, OpenAI for voice, images and as
+ *  the reserve; "Importar histórico" was added.
+ *  2027-01-01: same companies and features; four rows now list ALL the data they send (Mentor,
+ *  Dicas, DEFCON, Estúdio), so a "yes" has to be given again, once. */
+export const VERSAO_DIVULGACAO_IA = "2027-01-01";
+/** What the edge functions compare (supabase/functions/_shared/consentimento-ia-regra.ts; a test
+ *  checks they agree). The current text releases exactly what this version released. */
+export const VERSAO_NO_SERVIDOR = "2026-11-28";
+/** Older texts whose "no" still counts: who refused less data refuses more, and is not asked again.
+ *  A "yes" on any older text counts as not answered. */
+export const TEXTOS_CUJA_RECUSA_VALE: readonly string[] = ["2026-11-28", "2026-11-27"];
 
 export interface EstadoConsentimentoIa {
   /** true = allowed, false = refused, null = not answered on a text that counts */
@@ -44,11 +49,12 @@ export interface EstadoConsentimentoIa {
   /** the answer is on the current text (needed by FUNCOES_IA_SO_NO_TEXTO_ATUAL) */
   textoAtual: boolean;
 }
-export function estadoDoConsentimento(linha: { permitido: boolean; versao?: string | null } | null | undefined): EstadoConsentimentoIa {
-  const versao = linha?.versao;
-  if (!linha || typeof versao !== "string") return { resposta: null, textoAtual: false };
-  if (versao === VERSAO_DIVULGACAO_IA) return { resposta: linha.permitido, textoAtual: true };
-  if (VERSOES_QUE_AINDA_VALEM.includes(versao)) return { resposta: linha.permitido, textoAtual: false };
+type Linha = { permitido: boolean; versao?: string | null; texto_lido?: string | null };
+export function estadoDoConsentimento(linha: Linha | null | undefined): EstadoConsentimentoIa {
+  const texto = linha?.texto_lido ?? linha?.versao; // no texto_lido: answered before the column existed
+  if (!linha || typeof texto !== "string") return { resposta: null, textoAtual: false };
+  if (texto === VERSAO_DIVULGACAO_IA) return { resposta: linha.permitido, textoAtual: true };
+  if (!linha.permitido && TEXTOS_CUJA_RECUSA_VALE.includes(texto)) return { resposta: false, textoAtual: false };
   return { resposta: null, textoAtual: false };
 }
 

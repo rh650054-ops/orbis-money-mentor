@@ -53,12 +53,17 @@ describe("gate de IA de terceiros (App Store 5.1.2(i))", () => {
     definirConsentimentoIa(false, true); // a refusal never opens anything, whatever the text
     expect(iaPermitidaPara("import-financial-pdf")).toBe(false);
   });
-  it("lê a resposta guardada: texto atual, texto antigo que ainda vale, e o resto conta como não respondido", () => {
+  it("lê a resposta guardada: só o sim no texto atual libera; o não num texto antigo continua não", () => {
+    const servidor = "2026-11-28"; // the RPC stores the server's version next to the text read
     expect(estadoDoConsentimento(null)).toEqual({ resposta: null, textoAtual: false });
-    expect(estadoDoConsentimento({ permitido: true, versao: VERSAO_DIVULGACAO_IA })).toEqual({ resposta: true, textoAtual: true });
-    expect(estadoDoConsentimento({ permitido: false, versao: VERSAO_DIVULGACAO_IA })).toEqual({ resposta: false, textoAtual: true });
-    expect(estadoDoConsentimento({ permitido: true, versao: "2026-11-27" })).toEqual({ resposta: true, textoAtual: false });
-    expect(estadoDoConsentimento({ permitido: false, versao: "2026-11-27" })).toEqual({ resposta: false, textoAtual: false });
+    expect(estadoDoConsentimento({ permitido: true, versao: servidor, texto_lido: VERSAO_DIVULGACAO_IA })).toEqual({ resposta: true, textoAtual: true });
+    expect(estadoDoConsentimento({ permitido: false, versao: servidor, texto_lido: VERSAO_DIVULGACAO_IA })).toEqual({ resposta: false, textoAtual: true });
+    for (const versao of ["2026-11-28", "2026-11-27"]) {
+      for (const texto_lido of [versao, null, undefined]) {
+        expect(estadoDoConsentimento({ permitido: true, versao, texto_lido })).toEqual({ resposta: null, textoAtual: false });
+        expect(estadoDoConsentimento({ permitido: false, versao, texto_lido })).toEqual({ resposta: false, textoAtual: false });
+      }
+    }
     for (const versao of ["2026-11-26", "2026-11-23", null, undefined]) {
       expect(estadoDoConsentimento({ permitido: true, versao })).toEqual({ resposta: null, textoAtual: false });
     }

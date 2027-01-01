@@ -71,7 +71,7 @@ describe("Mentor: the ranking goes without other vendors' names", () => {
 describe("Dicas e relatórios: only what the row lists", () => {
   const src = fn("generate-insights");
   it("the row in the disclosure is the one this test was written against", () => {
-    expect(linhaDoTexto("Dicas e relatórios do dia")).toContain('dados: "vendas, meta, horários, produtos, custos e gastos"');
+    expect(linhaDoTexto("Dicas e relatórios do dia")).toContain('dados: "vendas, meta, horários, produtos, abordagens, calotes, custos, gastos e contas a vencer (nome e valor)"');
   });
   it("no nickname, city or selling spot is read from the profile", () => {
     expect(src).toMatch(/from\("profiles"\)\.select\("what_i_sell,monthly_goal,streak_days"\)/);

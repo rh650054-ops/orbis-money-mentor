@@ -9,10 +9,9 @@ import { useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/shared/hooks/use-toast";
 import { EVENTO_IA_DESLIGADA } from "@/shared/lib/consentimento-ia";
-import { Botao, Folha } from "@/shared/components/vant-ui";
 import { useConsentimentoIa, useResponderConsentimentoIa } from "../api/use-consentimento-ia";
 import { useTermosEmDia } from "../api/use-termos-em-dia";
-import { TextoIa } from "./texto-ia";
+import { PedidoIa } from "./pedido-ia";
 
 /* Never on top of these: the onboarding (it has its own inputs and the sheet stole their focus,
    so the iPhone keyboard jumped open and shut), the login and the documents being read. */
@@ -25,6 +24,7 @@ export function ConsentimentoIaGate() {
   const termos = useTermosEmDia(user?.id);
   const { pathname } = useLocation();
   const [desligadaAberta, setDesligadaAberta] = useState(false);
+  const [depois, setDepois] = useState(false); // closed without an answer: nothing is sent, asked again next time the app opens
 
   useEffect(() => {
     const abrir = () => setDesligadaAberta(true);
@@ -34,7 +34,7 @@ export function ConsentimentoIaGate() {
 
   // Terms not current → AceiteTermosModal asks both on one screen; never two screens in a row.
   const naoRespondeu = !!user && consentimento.isSuccess && consentimento.data === null && termos.data === true && !FORA.includes(pathname);
-  const aberta = naoRespondeu || desligadaAberta;
+  const aberta = (naoRespondeu && !depois) || desligadaAberta;
   // already allowed, but on an older text: the blocked feature is one the current text added
   const funcaoNova = desligadaAberta && consentimento.data === true && !consentimento.textoAtual;
   // iPhone: a text field still focused underneath kept the keyboard up behind the sheet
@@ -51,15 +51,11 @@ export function ConsentimentoIaGate() {
       onError: () => toast({ title: "Não deu pra salvar", description: "Tenta de novo.", variant: "destructive" }),
     });
 
-  return (
-    <Folha aberta={aberta} onFechar={() => setDesligadaAberta(false)}
-      titulo={naoRespondeu ? "A VANT usa IA. Você autoriza?" : funcaoNova ? "Essa função é nova na IA" : "A IA está desligada"}
-      sub={naoRespondeu ? "Sua escolha vale pra esta conta." : funcaoNova ? "Ela entrou na lista abaixo depois da sua autorização. Pra usar, autorize de novo." : "Essa função usa IA. Pra usar, autorize abaixo."}>
-      <TextoIa />
-      <div className="grid grid-cols-2 gap-2">
-        <Botao onClick={() => escolher(false)} disabled={responder.isPending}>Agora não</Botao>
-        <Botao tipo="ouro" onClick={() => escolher(true)} disabled={responder.isPending}>Permitir</Botao>
-      </div>
-    </Folha>
-  );
+  const fechar = () => { setDesligadaAberta(false); setDepois(true); };
+  const fala = naoRespondeu
+    ? { titulo: "Posso usar IA", ouro: "pra te ajudar?", sub: "Ela lê seus números e te dá dicas, relatórios e respostas. Só com a sua autorização." }
+    : funcaoNova
+      ? { titulo: "Essa função é", ouro: "nova na IA", sub: "Ela entrou na lista depois da sua autorização. Pra usar, autorize de novo." }
+      : { titulo: "A IA está", ouro: "desligada", sub: "Essa função usa IA. Pra usar, autorize abaixo." };
+  return <PedidoIa aberta={aberta} {...fala} salvando={responder.isPending} onFechar={fechar} onEscolher={escolher} />;
 }
