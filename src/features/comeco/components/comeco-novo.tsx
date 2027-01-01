@@ -2,6 +2,7 @@
    (day, notice, home screen) -> the practice run. Everything is saved as it goes. */
 import { useEffect, useState, type ReactNode } from "react";
 import { avisar } from "@/shared/lib/avisar";
+import { ehAppDaLoja } from "@/shared/lib/platform";
 import { carregarPlano, salvarHoraInicio, salvarPlano, type PlanoCalculado } from "@/shared/onboarding/plano";
 import { useCriarPrimeiroProduto } from "../api/use-gravar";
 import { useResponderQuando, type OndeParou, type RespostaQuando } from "../api/use-comeco";
@@ -74,7 +75,7 @@ export function ComecoNovo({ userId, estado, parou, fixar, onPasso, onTreino }: 
         onAmanha={() => mandar({ tipo: "dia", dia: somarDias(hoje, 1), hora }, () => ir("aviso"))} />;
     case "dia":
       return <DiaEHora dias={diasPraVender(hoje, cadastro)} cadastro={cadastro} diaria={plano.diaria} data={null} hora={hora} salvando={responder.isPending}
-        onAgora={agora} onDepois={() => ir("perguntar")} textoDepois="ainda não sei"
+        onAgora={agora} onDepois={() => (ehAppDaLoja() ? depoisDoAviso() : ir("perguntar"))} textoDepois="ainda não sei"
         onMarcar={(dia, h) => mandar({ tipo: "dia", dia, hora: h }, () => ir("aviso"))} />;
     case "perguntar":
       return <QuandoPerguntar salvando={responder.isPending} onVoltar={() => ir("dia")} onNaoPrecisa={depoisDoAviso}
