@@ -85,19 +85,11 @@ describe("consentimento de IA", () => {
   it.each(["2026-11-28", "2026-11-27"])("quem autorizou o texto de %s vê o texto novo uma vez, e a IA espera a resposta", async (versao) => {
     bd.linha = { permitido: true, versao };
     montar();
-<<<<<<< HEAD
-    await waitFor(() => expect(iaPermitida()).toBe(true));
-    expect(screen.queryByRole("heading", { name: PERGUNTA })).not.toBeInTheDocument();
-    // …but a feature that only the current text lists stays closed until they allow it
-    expect(iaPermitidaPara("import-financial-pdf")).toBe(false);
-    expect(iaPermitidaPara("bright-action")).toBe(true);
-=======
     expect(await screen.findByRole("heading", { name: PERGUNTA })).toBeInTheDocument();
     expect(iaPermitida()).toBe(false);
     fireEvent.click(screen.getByText("Autorizar"));
     await waitFor(() => expect(iaPermitidaPara("import-financial-pdf")).toBe(true));
     await waitFor(() => expect(screen.queryByRole("heading", { name: PERGUNTA })).not.toBeInTheDocument());
->>>>>>> fix/android-sem-aviso
   });
 
   it("quem recusou no texto de 28/11 continua recusado, sem pergunta de novo", async () => {
@@ -108,24 +100,6 @@ describe("consentimento de IA", () => {
     expect(iaPermitida()).toBe(false);
   });
 
-<<<<<<< HEAD
-  it("função que entrou no texto depois: quem autorizou o texto de 27/11 vê o pedido só ao usar, e Permitir libera", async () => {
-    bd.linha = { permitido: true, versao: "2026-11-27" };
-    montar();
-    await waitFor(() => expect(iaPermitida()).toBe(true));
-    const resp = bloqueioIa("https://x.supabase.co/functions/v1/import-financial-pdf");
-    expect(resp?.status).toBe(403);
-    expect(await screen.findByRole("heading", { name: "Essa função é nova na IA" })).toBeInTheDocument();
-    expect(screen.getByText(/entrou na lista depois da sua autorização/)).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Autorizar"));
-    await waitFor(() => expect(bd.upsert).toHaveBeenCalledWith({ fn: "responder_consentimento_ia", p_permitido: true, p_versao: VERSAO_DIVULGACAO_IA }));
-    await waitFor(() => expect(iaPermitidaPara("import-financial-pdf")).toBe(true));
-    await waitFor(() => expect(screen.queryByRole("heading", { name: "Essa função é nova na IA" })).not.toBeInTheDocument());
-    expect(bloqueioIa("https://x.supabase.co/functions/v1/import-financial-pdf")).toBeNull();
-  });
-
-=======
->>>>>>> fix/android-sem-aviso
   it("autorização dada no texto antigo (sem Cerebras) não vale: pergunta de novo e a IA fica fechada", async () => {
     bd.linha = { permitido: true, versao: "2026-11-23" };
     montar();
