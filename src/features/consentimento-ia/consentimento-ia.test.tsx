@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { bloqueioIa, iaPermitida, iaPermitidaPara, VERSAO_DIVULGACAO_IA } from "@/shared/lib/consentimento-ia";
+import { iaPermitida, iaPermitidaPara, VERSAO_DIVULGACAO_IA } from "@/shared/lib/consentimento-ia";
 
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
-const bd = vi.hoisted(() => ({ linha: null as { permitido: boolean; versao?: string } | null, upsert: vi.fn(), termos: "2026-11-26", lidas: 0 }));
+const bd = vi.hoisted(() => ({ linha: null as { permitido: boolean; versao?: string; texto_lido?: string } | null, upsert: vi.fn(), termos: "2026-11-26", lidas: 0 }));
 vi.mock("@/shared/api", async () => {
   const { createQueryKeys } = await import("@/shared/api/query-keys");
   return {
@@ -17,7 +17,7 @@ vi.mock("@/shared/api", async () => {
           return { data: t === "profiles" ? { termos_aceitos_versao: bd.termos } : bd.linha, error: null };
         } }) }),
       }),
-      rpc: async (fn: string, a: { p_permitido: boolean; p_versao: string }) => { bd.upsert({ fn, ...a }); bd.linha = { permitido: a.p_permitido, versao: a.p_versao }; return { error: null }; },
+      rpc: async (fn: string, a: { p_permitido: boolean; p_versao: string }) => { bd.upsert({ fn, ...a }); bd.linha = { permitido: a.p_permitido, versao: "2026-11-28", texto_lido: a.p_versao }; return { error: null }; },
     },
   };
 });
@@ -81,25 +81,34 @@ describe("consentimento de IA", () => {
     expect(iaPermitida()).toBe(false);
   });
 
-  // 2026-11-28 only removed recipients from what 2026-11-27 listed: nobody is asked again for that
-  it("quem autorizou o texto de 27/11 não vê pergunta nenhuma e a IA segue ligada", async () => {
-    bd.linha = { permitido: true, versao: "2026-11-27" };
+  // 01/01/2027: the screen lists more data than the 28/11 text did, so the old "yes" is asked again
+  it.each(["2026-11-28", "2026-11-27"])("quem autorizou o texto de %s vê o texto novo uma vez, e a IA espera a resposta", async (versao) => {
+    bd.linha = { permitido: true, versao };
     montar();
+<<<<<<< HEAD
     await waitFor(() => expect(iaPermitida()).toBe(true));
     expect(screen.queryByRole("heading", { name: PERGUNTA })).not.toBeInTheDocument();
     // …but a feature that only the current text lists stays closed until they allow it
     expect(iaPermitidaPara("import-financial-pdf")).toBe(false);
     expect(iaPermitidaPara("bright-action")).toBe(true);
+=======
+    expect(await screen.findByRole("heading", { name: PERGUNTA })).toBeInTheDocument();
+    expect(iaPermitida()).toBe(false);
+    fireEvent.click(screen.getByText("Autorizar"));
+    await waitFor(() => expect(iaPermitidaPara("import-financial-pdf")).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: PERGUNTA })).not.toBeInTheDocument());
+>>>>>>> fix/android-sem-aviso
   });
 
-  it("quem recusou no texto de 27/11 continua recusado, sem pergunta de novo", async () => {
-    bd.linha = { permitido: false, versao: "2026-11-27" };
+  it("quem recusou no texto de 28/11 continua recusado, sem pergunta de novo", async () => {
+    bd.linha = { permitido: false, versao: "2026-11-28" };
     montar();
     await waitFor(() => expect(bd.lidas).toBeGreaterThan(0));
     expect(screen.queryByRole("heading", { name: PERGUNTA })).not.toBeInTheDocument();
     expect(iaPermitida()).toBe(false);
   });
 
+<<<<<<< HEAD
   it("função que entrou no texto depois: quem autorizou o texto de 27/11 vê o pedido só ao usar, e Permitir libera", async () => {
     bd.linha = { permitido: true, versao: "2026-11-27" };
     montar();
@@ -115,6 +124,8 @@ describe("consentimento de IA", () => {
     expect(bloqueioIa("https://x.supabase.co/functions/v1/import-financial-pdf")).toBeNull();
   });
 
+=======
+>>>>>>> fix/android-sem-aviso
   it("autorização dada no texto antigo (sem Cerebras) não vale: pergunta de novo e a IA fica fechada", async () => {
     bd.linha = { permitido: true, versao: "2026-11-23" };
     montar();

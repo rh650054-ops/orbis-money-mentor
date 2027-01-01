@@ -3,7 +3,7 @@
    looks like after personal data is removed. */
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { VERSAO_DIVULGACAO_IA, VERSOES_QUE_AINDA_VALEM } from "./consentimento-ia";
+import { VERSAO_DIVULGACAO_IA, VERSAO_NO_SERVIDOR } from "./consentimento-ia";
 import { consentimentoNoTextoAtual, consentimentoValido, VERSAO_DIVULGACAO_IA as VERSAO_SERVIDOR, VERSOES_QUE_AINDA_VALEM as VALEM_SERVIDOR } from "../../../supabase/functions/_shared/consentimento-ia-regra";
 import { semDadosPessoais } from "../../../supabase/functions/_shared/sem-dados-pessoais";
 import { aceitaTemperatura, corpoClaude, pedirClaude } from "../../../supabase/functions/_shared/ia-claude";
@@ -11,11 +11,14 @@ import { aceitaTemperaturaOpenAi, corpoOpenAi, pedirOpenAi, transcreverOpenAi } 
 import { lerJsonDaIa, limparDias } from "../../../supabase/functions/import-financial-pdf/dias";
 
 describe("consentimento de IA no servidor (por versão)", () => {
-  it("app e servidor concordam: a versão atual e os textos antigos que ainda valem", () => {
-    expect(VERSAO_SERVIDOR).toBe(VERSAO_DIVULGACAO_IA);
-    expect([...VALEM_SERVIDOR]).toEqual([...VERSOES_QUE_AINDA_VALEM]);
-    expect(VERSAO_SERVIDOR).toMatch(/^\d{4}-\d{2}-\d{2}$/); // the only shape responder_consentimento_ia accepts
+  it("app, banco e servidor concordam: o texto da tela vira a versão que o servidor aceita", () => {
+    expect(VERSAO_SERVIDOR).toBe(VERSAO_NO_SERVIDOR);
+    for (const v of [VERSAO_DIVULGACAO_IA, VERSAO_SERVIDOR]) expect(v).toMatch(/^\d{4}-\d{2}-\d{2}$/); // the only shape responder_consentimento_ia accepts
     for (const v of VALEM_SERVIDOR) expect(v < VERSAO_SERVIDOR).toBe(true);
+    expect(VERSAO_DIVULGACAO_IA >= VERSAO_SERVIDOR).toBe(true);
+    // the last definition of the RPC translates the current text: without it every "yes" would release nothing
+    const rpc = readdirSync("supabase/migrations").sort().map((f) => readFileSync(`supabase/migrations/${f}`, "utf8")).filter((t) => /create or replace function public\.responder_consentimento_ia/.test(t)).pop() ?? "";
+    expect(rpc).toContain(`when '${VERSAO_DIVULGACAO_IA}' then '${VERSAO_SERVIDOR}'`);
   });
   it("sem linha, recusa, revogação ou linha inválida → não envia", () => {
     expect(consentimentoValido(null)).toBe(false);

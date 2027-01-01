@@ -24,7 +24,7 @@ const defcon = (min) => ({
   hourly_goal_blocks: [0, 1, 2].map((i) => ({ id: `bloco${i}`, plan_id: "plano", user_id: UID, hour_index: i, hour_label: `${11 + i}h`, target_amount: 300, achieved_amount: i ? 0 : 372, is_completed: false, valor_dinheiro: i ? 0 : 140, valor_cartao: 0, valor_pix: i ? 0 : 232, valor_calote: 0, valor_gorjeta: 0, timer_status: i ? "idle" : "running", timer_started_at: i ? null : inicio(min) })),
   challenge_blocks: [{ session_id: "sessao", block_index: 0, approaches_count: 41, sales_count: 17 }],
 });
-const ativa = { perfil: { plan_status: "active" }, sub: { provider: "hotmart", status: "active", grace_until: dia(20), hotmart_subscription_id: "x" }, pro: true };
+const ativa = { perfil: { plan_status: "active", monthly_goal: 4200, goal_hours: 8, weekly_work_days: 5 }, sub: { provider: "hotmart", status: "active", grace_until: dia(20), hotmart_subscription_id: "x" }, pro: true };
 const nova = { novo: true, perfil: { plan_status: "trial", is_trial_active: true, trial_start: hojeBR(0), trial_end: hojeBR(3), created_at: dia(0), onboarding_completed: false, onboarding_step: 0 }, sub: null, pro: false };
 const versao = (arq, nome) => new RegExp(`${nome} = "([\\d-]+)"`).exec(readFileSync(arq, "utf8"))[1];
 const TERMOS = versao("src/shared/lib/termos.ts", "TERMOS_VERSAO"), TEXTO_IA = versao("src/shared/lib/consentimento-ia.ts", "VERSAO_DIVULGACAO_IA");
@@ -174,13 +174,13 @@ await caso("Termos e privacidade", "semTermos", async () => {
   anotar(/Termos de Uso/.test(t) && /opcional/.test(t) && !(await pg.locator("input[type=checkbox]").first().isChecked()), "acceptance: the AI box is separate and starts unchecked");
   for (const [nome, rota, n] of [["Termos de Uso", "/termos", "23-termos"], ["Política de Privacidade", "/privacidade", "24-privacidade"]]) {
     await pg.getByRole("link", { name: new RegExp(nome) }).first().click(); await pg.waitForTimeout(3500); t = await texto(); await foto(n);
-    anotar(pg.url().endsWith(rota) && /Em poucas linhas/.test(t), `${nome}: the tap opens it inside the app | ${pg.url()} ${curto(t, 90)}`);
+    anotar(pg.url().endsWith(rota) && /Em poucas linhas/i.test(t), `${nome}: the tap opens it inside the app | ${pg.url()} ${curto(t, 90)}`);
     const partes = pg.locator("details"), q = await partes.count(); await partes.nth(3).locator("summary").click(); await pg.waitForTimeout(400); await foto(`${n}-aberto`);
     anotar(q > 5 && await partes.nth(3).evaluate((d) => d.open && d.innerText.length > 200), `${nome}: ${q} parts, and one opens with its text`);
     anotar(!/\bR\$\s?\d/.test(await pg.evaluate(() => document.body.textContent)), `${nome}: no price`);
     await tocar("Voltar"); await pg.getByRole("button", { name: /Li e concordo/ }).waitFor();
   }
-  await tocar(/Li e concordo/); await ler(1500); anotar(respostas.length === 1 && respostas[0].p_permitido === false, `acceptance without the box: AI stays off | ${JSON.stringify(respostas)}`);
+  await tocar(/Li e concordo/); t = await ler(3500); console.log(`     after: ${curto(t, 160)}`); anotar(respostas.length === 1 && respostas[0].p_permitido === false, `acceptance without the box: AI stays off | ${JSON.stringify(respostas)}`);
 });
 
 await caso("conta nova: o começo novo", "nova", async () => {

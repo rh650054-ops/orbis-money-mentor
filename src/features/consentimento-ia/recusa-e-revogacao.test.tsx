@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { iaPermitida, VERSAO_DIVULGACAO_IA } from "@/shared/lib/consentimento-ia";
 
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
-const bd = vi.hoisted(() => ({ linha: null as { permitido: boolean; versao?: string } | null, rpc: vi.fn() }));
+const bd = vi.hoisted(() => ({ linha: null as { permitido: boolean; versao?: string; texto_lido?: string } | null, rpc: vi.fn() }));
 vi.mock("@/shared/api", async () => {
   const { createQueryKeys } = await import("@/shared/api/query-keys");
   return {
