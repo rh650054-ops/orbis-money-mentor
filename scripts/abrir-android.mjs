@@ -140,7 +140,7 @@ async function entrar(nome) {
 const tocar = (n) => pg.getByRole("button", { name: n }).first().click();
 const semMissao = async () => { const b = pg.getByRole("button", { name: /^agora não$/ }); const veio = await b.waitFor({ timeout: 6000 }).then(() => true, () => false); if (veio) { await foto(`missao-${Math.round(performance.now())}`); await b.click(); await pg.waitForTimeout(700); } console.log(`     mission of the day on top: ${veio}`); return veio; };
 const ler = async (ms = 1200) => { await pg.waitForTimeout(ms); return texto(); };
-async function caso(nome, conta, tarefa) { if (process.env.RAPIDO && !["comBanco", "semResposta", "textoAntigo"].includes(conta)) return; console.log(`\n== ${nome}`); try { await entrar(conta); await tarefa(); } catch (e) { await foto(`falhou-${conta}`); anotar(false, `${nome}: ${curto(e.message, 500)} | on screen: ${curto(await texto().catch(() => "?"), 300)}`); } }
+async function caso(nome, conta, tarefa) { if (process.env.RAPIDO && !["comBanco", "semResposta", "textoAntigo", "semTermos"].includes(conta)) return; console.log(`\n== ${nome}`); try { await entrar(conta); await tarefa(); } catch (e) { await foto(`falhou-${conta}`); anotar(false, `${nome}: ${curto(e.message, 500)} | on screen: ${curto(await texto().catch(() => "?"), 300)}`); } }
 
 console.log(await pg.evaluate(() => navigator.userAgent));
 anotar(await pg.evaluate(() => window.Capacitor?.getPlatform?.()) === "android", "the app knows it is the Android one");
@@ -217,7 +217,7 @@ await caso("Termos e privacidade", "semTermos", async () => {
     anotar(!/\bR\$\s?\d/.test(await pg.evaluate(() => document.body.textContent)), `${nome}: no price`);
     await tocar("Voltar"); await pg.getByRole("button", { name: /Li e concordo/ }).waitFor();
   }
-  await tocar(/Li e concordo/); t = await ler(3500); console.log(`     after: ${curto(t, 160)}`); anotar(respostas.length === 1 && respostas[0].p_permitido === false, `acceptance without the box: AI stays off | ${JSON.stringify(respostas)}`);
+  await tocar(/Li e concordo/); const t0 = Date.now(); for (let i = 0; i < 20 && !respostas.length; i++) await pg.waitForTimeout(500); console.log(`     answer saved after ${Date.now() - t0} ms, window closed: ${await pg.getByText("Li e concordo com os Termos").waitFor({ state: "hidden", timeout: 5000 }).then(() => true, () => false)}`); t = await ler(500); await foto("25-depois-do-aceite"); console.log(`     after: ${curto(t, 160)}`); anotar(respostas.length === 1 && respostas[0].p_permitido === false, `acceptance without the box: AI stays off | ${JSON.stringify(respostas)}`);
 });
 
 await caso("conta nova: o começo novo", "nova", async () => {
