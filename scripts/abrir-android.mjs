@@ -26,9 +26,14 @@ const defcon = (min) => ({
 });
 const ativa = { perfil: { plan_status: "active" }, sub: { provider: "hotmart", status: "active", grace_until: dia(20), hotmart_subscription_id: "x" }, pro: true };
 const nova = { novo: true, perfil: { plan_status: "trial", is_trial_active: true, trial_start: hojeBR(0), trial_end: hojeBR(3), created_at: dia(0), onboarding_completed: false, onboarding_step: 0 }, sub: null, pro: false };
+const versao = (arq, nome) => new RegExp(`${nome} = "([\\d-]+)"`).exec(readFileSync(arq, "utf8"))[1];
+const TERMOS = versao("src/shared/lib/termos.ts", "TERMOS_VERSAO"), TEXTO_IA = versao("src/shared/lib/consentimento-ia.ts", "VERSAO_DIVULGACAO_IA");
 const CONTAS = {
   semConta: { semSessao: true, perfil: {}, sub: null, pro: false },
   assinante: ativa,
+  semResposta: { ...ativa, ia: [] },
+  textoAntigo: { ...ativa, ia: [{ permitido: true, versao: "2026-11-28" }] },
+  semTermos: { ...ativa, ia: [], perfil: { ...ativa.perfil, termos_aceitos_versao: null, termos_aceitos_em: null } },
   nova,
   horaAcabou: { ...ativa, defcon: defcon(60.15) },
   segundoDia: { ...nova, perfil: { ...nova.perfil, onboarding_completed: true, onboarding_step: 99 }, defcon: defcon(20), resumo: { dias_vendidos: 2, vendido: 800, vendido_hoje: 372, vendas: 40, no_pix: 25, abordagens_hoje: 41, lugar: 80, horas: [{ hora: 10, total: 300 }, { hora: 11, total: 500 }] } },
@@ -36,10 +41,10 @@ const CONTAS = {
   planoVenceu: { perfil: { plan_status: "expired", is_trial_active: false, trial_end: hojeBR(-60), created_at: dia(-90) }, sub: { provider: "hotmart", status: "expired", grace_until: dia(-9), hotmart_subscription_id: "x" }, pro: false },
 };
 
-let c = CONTAS.semConta, combinado = null, chamadas = [], repetido = null;
+let c = CONTAS.semConta, combinado = null, chamadas = [], repetido = null, iaDita = null, respostas = [];
 const erros = [];
 const perfilDe = () => ({ user_id: UID, nickname: "Teste", email: "teste@exemplo.com", phone: "11900000000", city: "Cotia", state: "SP", is_demo: false, billing_exempt: false, is_trial_active: false, trial_end: null, created_at: dia(-300), onboarding_completed: true, onboarding_step: 99,
-  termos_aceitos_em: dia(-1), termos_aceitos_versao: "2099-01-01", email_confirmado_em: dia(-300), avatar_url: null, ranking_oculto: false, show_instagram: false, show_whatsapp: false, show_city: true, must_change_password: false, ...c.perfil });
+  termos_aceitos_em: dia(-1), termos_aceitos_versao: TERMOS, email_confirmado_em: dia(-300), avatar_url: null, ranking_oculto: false, show_instagram: false, show_whatsapp: false, show_city: true, must_change_password: false, ...c.perfil });
 const estado = () => ({ pode_marcar: !combinado, novo: true, hoje: hojeBR(0), cadastro: hojeBR(0), fim: hojeBR(3), chave: "BExemplo", combinado });
 const usuario = () => ({ id: UID, aud: "authenticated", role: "authenticated", email: "teste@exemplo.com", email_confirmed_at: dia(-300), created_at: perfilDe().created_at, user_metadata: {}, app_metadata: {} });
 const cab = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", "access-control-expose-headers": "*", "content-range": "0-0/0" };
@@ -51,7 +56,8 @@ async function servidor(r) {
   if (u.pathname.startsWith("/auth/")) v = usuario();
   else if (nome.startsWith("fn:")) v = {};
   else if (nome === "profiles") v = [perfilDe()];
-  else if (nome === "consentimento_ia") v = [{ permitido: true, versao: "2026-11-28" }];
+  else if (nome === "consentimento_ia") v = iaDita ?? c.ia ?? [{ permitido: true, versao: TEXTO_IA }];
+  else if (nome === "rpc/responder_consentimento_ia") { const p = q.postDataJSON(); respostas.push(p); iaDita = [{ permitido: p.p_permitido, versao: p.p_versao }]; }
   else if (nome === "subscriptions") v = c.sub ? [c.sub] : [];
   else if (nome === "rpc/orbis_pro_status") v = [{ pro: c.pro, origem: c.pro ? "hotmart" : null, ate: dia(20), bancos: 0, verificado: false }];
   else if (nome === "rpc/vant_acesso") v = { plano: c.pro ? "pro" : "sem_plano", recursos_pro: c.pro, mentor_limite: 50, mentor_hoje: 0 };
@@ -97,7 +103,7 @@ async function abrir(rota) {
   const t = await texto(); if (/deu uma travada/.test(t) && !erros.length) erros.push("the screen broke"); return t;
 }
 async function entrar(nome) {
-  c = CONTAS[nome]; combinado = null; chamadas = []; repetido = null;
+  c = CONTAS[nome]; combinado = null; chamadas = []; repetido = null; iaDita = null; respostas = [];
   await pg.goto(`${APP}/termos`, { waitUntil: "domcontentloaded" });
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url"), fim = Math.floor(Date.now() / 1000) + 86400;
   const sessao = c.semSessao ? null : { access_token: `${b64({ alg: "HS256" })}.${b64({ sub: UID, exp: fim, role: "authenticated", aud: "authenticated" })}.x`, refresh_token: "r", token_type: "bearer", expires_in: 86400, expires_at: fim, user: usuario() };
@@ -139,10 +145,42 @@ await caso("quem assina: todas as telas", "assinante", async () => {
   for (const r of ["/cla", "/x1", "/competitions", "/indica"]) { t = await abrir(r); await foto(`05${r.replaceAll("/", "-")}`); anotar(!LOJA.test(t) && !erros.length, `${r}${erros.length ? ` ERROR ${erros[0]}` : ""} | ${curto(t, 200)}`); }
   t = await abrir("/x1"); await pg.getByText("LIGAR MEU BANCO").first().scrollIntoViewIfNeeded(); await pg.waitForTimeout(600); t = await texto(); await foto("05-x1-trava");
   anotar(/LIGAR MEU BANCO/.test(t) && !/R\$\s?12,90/.test(t), "X1 without a bank: the lock is there, with no price");
-  await abrir("/"); await pg.getByRole("link", { name: /Perfil/ }).or(pg.getByRole("button", { name: /Perfil/ })).first().click(); await pg.waitForTimeout(1500);
+  await abrir("/"); await pg.getByRole("button", { name: "Entendi" }).click({ timeout: 4000 }).catch(() => undefined); await pg.waitForTimeout(500); await pg.getByRole("link", { name: /Perfil/ }).or(pg.getByRole("button", { name: /Perfil/ })).first().click(); await pg.waitForTimeout(1500);
   const antes = pg.url(); console.log(`     before back: ${antes}`);
   sh("input", "keyevent", "4"); await espera(1500);
   anotar(sh("dumpsys", "activity", "activities").includes(`${PKG}/.MainActivity`) && pg.url() !== antes, `Android's back button goes back one screen | ${pg.url()}`);
+});
+
+await caso("permissão da IA: conta que ainda não respondeu", "semResposta", async () => {
+  let t = await abrir("/"); await pg.getByRole("button", { name: "Autorizar" }).waitFor(); t = await ler(700); await foto("20-ia-pedido");
+  anotar(/Posso usar IA/.test(t) && /Anthropic/.test(t) && /OpenAI/.test(t) && !respostas.length, "AI permission: the new sheet, both companies named, nothing answered by itself");
+  const cabe = await pg.evaluate(() => [...document.querySelectorAll("button")].filter((b) => ["Autorizar", "Agora não"].includes(b.innerText.trim())).map((b) => { const q = b.getBoundingClientRect(); return q.top > 0 && q.bottom <= innerHeight && q.width > 100; }));
+  anotar(cabe.length === 2 && cabe.every(Boolean), "AI permission: the two answers are inside the screen");
+  await tocar(/Ver tudo o que é enviado/); t = await ler(700); await foto("21-ia-lista"); anotar(/Tudo o que é enviado/.test(t) && t.length > 800, `AI permission: the whole list opens | ${t.length} letters`);
+  await tocar("Voltar"); await pg.waitForTimeout(400); await tocar("Agora não"); await ler(1200);
+  anotar(respostas.length === 1 && respostas[0].p_permitido === false && respostas[0].p_versao === TEXTO_IA, `AI permission: "Agora não" saves no | ${JSON.stringify(respostas)}`);
+  t = await abrir("/"); anotar(!/Posso usar IA/.test(t), "AI permission: does not ask again after the answer");
+});
+
+await caso("permissão da IA: quem respondeu o texto antigo", "textoAntigo", async () => {
+  await abrir("/"); await pg.waitForTimeout(1500); const t = await texto();
+  if (TEXTO_IA === "2026-11-28") { console.log("     the text version did not change"); return; }
+  anotar(/Posso usar IA/.test(t), "AI permission: who answered the older text is asked once more");
+  await tocar("Autorizar"); await ler(1200); anotar(respostas[0]?.p_permitido === true && respostas[0]?.p_versao === TEXTO_IA, `AI permission: "Autorizar" saves yes | ${JSON.stringify(respostas)}`);
+});
+
+await caso("Termos e privacidade", "semTermos", async () => {
+  await abrir("/"); await pg.getByRole("button", { name: /Li e concordo/ }).waitFor(); let t = await ler(700); await foto("22-aceite");
+  anotar(/Termos de Uso/.test(t) && /opcional/.test(t) && !(await pg.locator("input[type=checkbox]").first().isChecked()), "acceptance: the AI box is separate and starts unchecked");
+  for (const [nome, rota, n] of [["Termos de Uso", "/termos", "23-termos"], ["Política de Privacidade", "/privacidade", "24-privacidade"]]) {
+    await pg.getByRole("link", { name: new RegExp(nome) }).first().click(); await pg.waitForTimeout(3500); t = await texto(); await foto(n);
+    anotar(pg.url().endsWith(rota) && /Em poucas linhas/.test(t), `${nome}: the tap opens it inside the app | ${pg.url()} ${curto(t, 90)}`);
+    const partes = pg.locator("details"), q = await partes.count(); await partes.nth(3).locator("summary").click(); await pg.waitForTimeout(400); await foto(`${n}-aberto`);
+    anotar(q > 5 && await partes.nth(3).evaluate((d) => d.open && d.innerText.length > 200), `${nome}: ${q} parts, and one opens with its text`);
+    anotar(!/\bR\$\s?\d/.test(await pg.evaluate(() => document.body.textContent)), `${nome}: no price`);
+    await tocar("Voltar"); await pg.getByRole("button", { name: /Li e concordo/ }).waitFor();
+  }
+  await tocar(/Li e concordo/); await ler(1500); anotar(respostas.length === 1 && respostas[0].p_permitido === false, `acceptance without the box: AI stays off | ${JSON.stringify(respostas)}`);
 });
 
 await caso("conta nova: o começo novo", "nova", async () => {

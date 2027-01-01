@@ -21,7 +21,7 @@ jobs:
       - run: npm run preflight
   aparelho:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -30,7 +30,6 @@ jobs:
       VITE_SUPABASE_URL: https://exemplo.supabase.co
       VITE_SUPABASE_PUBLISHABLE_KEY: exemplo
       VITE_COBRANCA_LOJA: link
-      RAPIDO: 1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -46,7 +45,7 @@ jobs:
         timeout-minutes: 10
         run: scripts/emulador.sh ${{ matrix.api }}
       - name: Use the app
-        timeout-minutes: 12
+        timeout-minutes: 16
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           npm i --no-save --no-audit --no-fund playwright-core@1 >/dev/null
