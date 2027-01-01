@@ -7,7 +7,7 @@ import { definirConsentimentoIa, estadoDoConsentimento, VERSAO_DIVULGACAO_IA, ty
 export const consentimentoIaKeys = createQueryKeys("consentimento-ia");
 
 // The table is newer than the generated types: typed here with zod instead.
-const linhaSchema = z.object({ permitido: z.boolean(), versao: z.string().nullable().optional() }).nullable();
+const linhaSchema = z.object({ permitido: z.boolean(), versao: z.string().nullable().optional(), texto_lido: z.string().nullable().optional() }).nullable();
 type Tabela = {
   select: (c: string) => { eq: (k: string, v: string) => { maybeSingle: () => PromiseLike<{ data: unknown; error: unknown }> } };
 };
@@ -22,7 +22,7 @@ export function useConsentimentoIa(userId: string | undefined) {
     queryKey: consentimentoIaKeys.byUser(userId ?? ""),
     enabled: !!userId,
     queryFn: async (): Promise<EstadoConsentimentoIa> => {
-      const { data, error } = await tabela().select("permitido, versao").eq("user_id", userId!).maybeSingle();
+      const { data, error } = await tabela().select("permitido, versao, texto_lido").eq("user_id", userId!).maybeSingle();
       if (error) throw error;
       return estadoDoConsentimento(linhaSchema.parse(data));
     },

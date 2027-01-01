@@ -22,7 +22,7 @@ export function IaContaCard() {
           onError: () => toast({ title: "Não deu pra salvar", description: "Tenta de novo.", variant: "destructive" }),
         })} />
       {detalhe ? <div className="pt-2"><TextoIa /></div>
-        : <Botao tipo="texto" className="px-0 h-8" onClick={() => setDetalhe(true)}>O que é enviado e pra quem</Botao>}
+        : <Botao tipo="texto" className="px-0 h-8" onClick={() => setDetalhe(true)}>Ver tudo o que é enviado</Botao>}
     </Secao>
   );
 }

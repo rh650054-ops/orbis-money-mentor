@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { ShieldCheck } from "lucide-react";
+import { ChevronRight, FileLock2, ScrollText, ShieldCheck } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/shared/ui/button";
 import { TextoIa, useResponderConsentimentoIa } from "@/features/consentimento-ia";
 import { TERMOS_VERSAO } from "@/shared/lib/termos";
 
@@ -16,6 +15,11 @@ import { TERMOS_VERSAO } from "@/shared/lib/termos";
 // art. 8º: cláusula destacada, nunca genérica). Caixa SEPARADA e DESMARCADA: aceitar os
 // Termos não liga a IA. Marcada → consentimento_ia.permitido = true; desmarcada → false.
 
+
+const DOCUMENTOS = [
+  { href: "/termos", nome: "Termos de Uso", texto: "As regras da conta e da assinatura", icone: ScrollText },
+  { href: "/privacidade", nome: "Política de Privacidade", texto: "Que dados usamos, pra quê, e os seus direitos", icone: FileLock2 },
+] as const;
 
 export default function AceiteTermosModal({ userId }: { userId: string }) {
   const [aberto, setAberto] = useState(false);
@@ -98,44 +102,42 @@ export default function AceiteTermosModal({ userId }: { userId: string }) {
       {/* 03/12: the card used to be pinned to the bottom with no scroll, so on a short screen (or
           after "Ver o que é enviado") its top — the Termos links and the AI checkbox — went off-screen.
           mt-auto keeps it at the bottom when it fits and lets the page scroll when it does not. */}
-      <div className="w-full max-w-md mt-auto sm:my-auto shrink-0 rounded-2xl bg-card border border-border p-5 space-y-4 shadow-2xl">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-5 h-5 text-primary" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-foreground">Seus dados, com transparência</h2>
-            <p className="text-xs text-muted-foreground">Só precisa aceitar uma vez.</p>
-          </div>
+      <div className="w-full max-w-md mt-auto sm:my-auto shrink-0 rounded-[26px] p-5 font-body" style={{ background: "#0A0A0B", color: "#F4F1EA", border: "1px solid rgba(245,184,0,.45)", boxShadow: "0 -10px 60px -20px rgba(245,184,0,.35)" }}>
+        <div className="text-center">
+          <span aria-hidden className="vant-estoura mx-auto w-14 h-14 rounded-full flex items-center justify-center" style={{ color: "#F5B800", background: "radial-gradient(circle at 35% 25%, #4A3808, #1A1305 70%)", border: "1.5px solid rgba(245,184,0,.75)", boxShadow: "0 0 30px rgba(245,184,0,.35)" }}><ShieldCheck size={26} strokeWidth={2.2} /></span>
+          <h2 className="font-display mt-3 text-[24px] font-black leading-[1.15] tracking-[-.03em]">Seus dados,<br /><span style={{ color: "#F5B800" }}>com transparência</span></h2>
+          <p className="mt-1.5 text-[13.5px] leading-snug" style={{ color: "#B9B3A6" }}>Só precisa confirmar uma vez.</p>
         </div>
-        <p className="text-sm text-muted-foreground leading-relaxed">
-          Publicamos os{" "}
-          <a href="/termos" target="_blank" rel="noopener noreferrer" className="text-primary underline">Termos de Uso</a> e a{" "}
-          <a href="/privacidade" target="_blank" rel="noopener noreferrer" className="text-primary underline">Política de Privacidade</a>{" "}
-          da Vant, explicando quais dados usamos, pra quê, e os seus direitos (incluindo excluir a
-          conta quando quiser). Pra continuar, confirme que leu e concorda com os Termos.
-        </p>
-        <p className="text-xs text-muted-foreground">
-          Os documentos abrem numa aba nova — esta tela continua aqui, esperando você voltar.
-        </p>
-        <div className="rounded-xl border border-border bg-background/60 p-3 space-y-2">
-          <p className="text-[11px] font-black tracking-[.14em] text-primary">INTELIGÊNCIA ARTIFICIAL</p>
-          <p className="text-sm text-muted-foreground leading-snug">
-            Mentor, dicas, relatórios, clima, leitura de nota e de extrato usam IA da <b className="text-foreground">Anthropic</b>{" "}
-            e da <b className="text-foreground">OpenAI</b>, que recebem dados como suas vendas, metas, gastos, mensagens e as fotos que você escolher. Sem a sua autorização, nada é enviado e só essas funções ficam desligadas.
-          </p>
-          <label className="flex items-start gap-2.5 text-sm text-foreground cursor-pointer">
-            <input type="checkbox" checked={ia} onChange={(e) => setIa(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
-            <span>Autorizo a VANT a enviar meus dados a essas empresas de IA pra usar essas funções.</span>
+        <div className="mt-4 rounded-[20px] divide-y divide-white/[.07]" style={{ background: "linear-gradient(170deg,#191919,#0C0C0C)", border: "1px solid rgba(255,255,255,.10)" }}>
+          {DOCUMENTOS.map(({ href, nome, texto, icone: Icone }) => (
+            <a key={href} href={href} target="_blank" rel="noopener noreferrer" className="orbis-press flex items-center gap-3 px-3.5 py-3">
+              <span aria-hidden className="flex-none w-9 h-9 rounded-[11px] flex items-center justify-center" style={{ background: "rgba(245,184,0,.12)", border: "1px solid rgba(245,184,0,.35)", color: "#F5B800" }}><Icone size={18} strokeWidth={2.3} /></span>
+              <span className="flex-1 min-w-0">
+                <b className="block text-[14.5px] font-extrabold leading-tight">{nome}</b>
+                <span className="block text-[12.5px] leading-snug mt-0.5" style={{ color: "#B9B3A6" }}>{texto}</span>
+              </span>
+              <ChevronRight aria-hidden size={18} style={{ color: "#F5B800" }} />
+            </a>
+          ))}
+        </div>
+        <div className="mt-3 rounded-[20px] px-3.5 py-3" style={{ background: ia ? "linear-gradient(170deg,#2A2006,#110E04)" : "linear-gradient(170deg,#191919,#0C0C0C)", border: `1px solid ${ia ? "rgba(245,184,0,.65)" : "rgba(255,255,255,.10)"}` }}>
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input type="checkbox" checked={ia} onChange={(e) => setIa(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0 accent-[#F5B800]" />
+            <span className="flex-1">
+              <b className="block text-[14.5px] font-extrabold leading-tight">Autorizo usar IA <span className="font-bold" style={{ color: "#8F897C" }}>(opcional)</span></b>
+              <span className="block text-[12.5px] leading-snug mt-1" style={{ color: "#B9B3A6" }}>
+                <b style={{ color: "#F4F1EA" }}>Anthropic (Claude)</b> e <b style={{ color: "#F4F1EA" }}>OpenAI (ChatGPT)</b> recebem suas vendas, finanças, contas, banco, mensagens, voz, fotos e extratos pra te dar dicas e respostas. Sem marcar, nada é enviado.
+              </span>
+            </span>
           </label>
-          {verIa ? <TextoIa /> : (
-            <button type="button" onClick={() => setVerIa(true)} className="text-xs text-primary underline underline-offset-2">Ver o que é enviado e pra quem</button>
+          {verIa ? <div className="mt-3"><TextoIa /></div> : (
+            <button type="button" onClick={() => setVerIa(true)} className="min-h-[40px] pl-9 inline-flex items-center gap-1 text-[13px] font-extrabold" style={{ color: "#F5B800" }}>Ver tudo o que é enviado <ChevronRight size={15} aria-hidden /></button>
           )}
         </div>
-        {erro && <p className="text-xs text-destructive font-medium">{erro}</p>}
-        <Button className="w-full h-11" onClick={aceitar} disabled={salvando}>
-          {salvando ? "Salvando…" : erro ? "Tentar de novo" : "Concordo e continuar"}
-        </Button>
+        {erro && <p className="mt-3 text-[13px] font-semibold" style={{ color: "#E5737F" }}>{erro}</p>}
+        <button type="button" className="orbis-cta w-full mt-4 disabled:opacity-60" onClick={aceitar} disabled={salvando}>
+          {salvando ? "Salvando…" : erro ? "Tentar de novo" : "Li e concordo com os Termos"}
+        </button>
       </div>
     </div>
   );
