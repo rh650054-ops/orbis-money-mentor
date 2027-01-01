@@ -5074,12 +5074,10 @@ export type Database = {
         Args: { p_chave: string; p_janela_min?: number; p_teto?: number }
         Returns: boolean
       }
-      check_signup_available:
-        | { Args: { p_email: string; p_phone: string }; Returns: string }
-        | {
-            Args: { p_cpf?: string; p_email: string; p_phone: string }
-            Returns: string
-          }
+      check_signup_available: {
+        Args: { p_cpf?: string; p_email: string; p_phone: string }
+        Returns: string
+      }
       check_trial_expired: { Args: { user_uuid: string }; Returns: boolean }
       cleanup_old_rate_limits: { Args: never; Returns: undefined }
       clima_meu_aprendizado: { Args: never; Returns: Json }
