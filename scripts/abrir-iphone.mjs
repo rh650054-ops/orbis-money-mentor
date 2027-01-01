@@ -83,7 +83,7 @@ async function entrar(nome) {
     if (u.pathname.startsWith("/auth/")) v = usuario;
     else if (nomeServ.startsWith("fn:")) v = {};
     else if (nomeServ === "profiles") v = [perfil];
-    else if (nomeServ === "consentimento_ia") v = c.semIa ? [] : [{ permitido: true, versao: "2026-11-28" }];
+    else if (nomeServ === "consentimento_ia") v = c.semIa ? [] : [{ permitido: true, versao: "2026-11-28", texto_lido: "2027-01-01" }];
     else if (nomeServ === "products" && c.produto) v = [c.produto];
     else if (nomeServ === "subscriptions") v = c.sub ? [c.sub] : [];
     else if (nomeServ === "rpc/assinatura_apple_oferta") v = c.oferta;
