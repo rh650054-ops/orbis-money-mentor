@@ -11,11 +11,8 @@ import { toast } from "@/shared/hooks/use-toast";
 import { EVENTO_IA_DESLIGADA } from "@/shared/lib/consentimento-ia";
 import { useConsentimentoIa, useResponderConsentimentoIa } from "../api/use-consentimento-ia";
 import { useTermosEmDia } from "../api/use-termos-em-dia";
+import { adiarPedidoIa, SEM_PEDIDO_IA, usePedidoIaAdiado } from "../hooks/use-permissao-pendente";
 import { PedidoIa } from "./pedido-ia";
-
-/* Never on top of these: the onboarding (it has its own inputs and the sheet stole their focus,
-   so the iPhone keyboard jumped open and shut), the login and the documents being read. */
-const FORA = ["/onboarding-novo", "/auth", "/force-password-change", "/termos", "/privacidade"];
 
 export function ConsentimentoIaGate() {
   const { user } = useAuth();
@@ -24,7 +21,7 @@ export function ConsentimentoIaGate() {
   const termos = useTermosEmDia(user?.id);
   const { pathname } = useLocation();
   const [desligadaAberta, setDesligadaAberta] = useState(false);
-  const [depois, setDepois] = useState(false); // closed without an answer: nothing is sent, asked again next time the app opens
+  const depois = usePedidoIaAdiado(user?.id); // closed without an answer: nothing is sent, asked again next time the app opens
 
   useEffect(() => {
     const abrir = () => setDesligadaAberta(true);
@@ -33,7 +30,7 @@ export function ConsentimentoIaGate() {
   }, []);
 
   // Terms not current → AceiteTermosModal asks both on one screen; never two screens in a row.
-  const naoRespondeu = !!user && consentimento.isSuccess && consentimento.data === null && termos.data === true && !FORA.includes(pathname);
+  const naoRespondeu = !!user && consentimento.isSuccess && consentimento.data === null && termos.data === true && !SEM_PEDIDO_IA.includes(pathname);
   const aberta = (naoRespondeu && !depois) || desligadaAberta;
   // already allowed, but on an older text: the blocked feature is one the current text added
   const funcaoNova = desligadaAberta && consentimento.data === true && !consentimento.textoAtual;
@@ -51,7 +48,7 @@ export function ConsentimentoIaGate() {
       onError: () => toast({ title: "Não deu pra salvar", description: "Tenta de novo.", variant: "destructive" }),
     });
 
-  const fechar = () => { setDesligadaAberta(false); setDepois(true); };
+  const fechar = () => { setDesligadaAberta(false); adiarPedidoIa(user.id); };
   const fala = naoRespondeu
     ? { titulo: "Posso usar IA", ouro: "pra te ajudar?", sub: "Ela lê seus números e te dá dicas, relatórios e respostas. Só com a sua autorização." }
     : funcaoNova

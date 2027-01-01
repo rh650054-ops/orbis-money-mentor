@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { DepoisDaPermissao } from "@/features/consentimento-ia";
 import { Trophy, Crown, Medal, Flame, TrendingUp, ChevronRight, Star, Zap, AlertCircle, Edit2, Sparkles, Share2, Download, Loader2, Gift, Shield } from "lucide-react";
 import { Card, CardContent } from "@/shared/ui/card";
 import { Button } from "@/shared/ui/button";
@@ -402,12 +403,12 @@ export default function Ranking() {
       <input ref={quickPhotoRef} type="file" accept="image/*" className="hidden" onChange={handleQuickPhoto} />
 
       {leagueTransition && (
-        <LeagueTransition
+        <DepoisDaPermissao><LeagueTransition
           key={`${leagueTransition.type}-${leagueTransition.position}`}
           type={leagueTransition.type}
           position={leagueTransition.position}
           onClose={() => setLeagueTransition(null)}
-        />
+        /></DepoisDaPermissao>
       )}
 
       {/* Off-screen Instagram Story Card (1080x1920) */}

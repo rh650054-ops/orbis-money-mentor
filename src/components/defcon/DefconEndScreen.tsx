@@ -22,6 +22,7 @@ import { CaixinhaMeta } from "@/components/defcon/CaixinhaMeta";
 import { usePixDoBanco, puxarBancoAgora, horaDaLeitura } from "@/components/conectar/banco-pix";
 import { CaiuNoBolso } from "@/components/relatorio/CaiuNoBolso";
 import { compartilharArquivo, baixarArquivo } from "@/shared/lib/compartilhar";
+import { DepoisDaPermissao } from "@/features/consentimento-ia";
 
 // Revisitar cada HORA (bloco) do dia: helpers de horário/duração do bloco.
 function fmtHora(s: string): string {
@@ -1097,7 +1098,7 @@ export function DefconEndScreen({
         )}
 
         {/* Jornada do teste (06/10): a oferta do dia, uma vez por dia, depois da conquista */}
-        {userId && !comecoNovo && <OfertaDoDia />}
+        {userId && !comecoNovo && <DepoisDaPermissao><OfertaDoDia /></DepoisDaPermissao>}
 
         {/* 3. RECEBIMENTOS */}
         {totalSold > 0 && (
