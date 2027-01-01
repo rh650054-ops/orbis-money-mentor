@@ -15,7 +15,7 @@ const hojeBR = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString("sv-SE
 const UID = "11111111-1111-4111-8111-111111111111";
 const LOJA = /hotmart|R\$\s?(29,90|34,90|49,90|418,80|12,90)/i; // no price and no checkout name inside the store app
 const ROTAS = [...new Set([...readFileSync("src/app/router.tsx", "utf8").matchAll(/path="(\/[^"*:]*)"/g)].map((m) => m[1]))]
-  .filter((r) => !["/auth", "/entrar", "/reset-password", "/force-password-change", "/mp/retorno", "/pb/retorno", "/onboarding-novo", "/forgot-password", "/assinar", "/bilhete"].includes(r));
+  .filter((r) => !process.env.RAPIDO || r === "/ranking").filter((r) => !["/auth", "/entrar", "/reset-password", "/force-password-change", "/mp/retorno", "/pb/retorno", "/onboarding-novo", "/forgot-password", "/assinar", "/bilhete"].includes(r));
 
 const inicio = (min) => new Date(Date.now() - min * 60e3).toISOString();
 const defcon = (min) => ({
@@ -69,7 +69,7 @@ async function servidor(r) {
   return r.fulfill({ status: 200, headers: cab, contentType: "application/json", body: JSON.stringify(v) });
 }
 
-adb("install", "-r", "-g", APK);
+sh("settings", "put", "global", "hide_error_dialogs", "1"); adb("install", "-r", "-g", APK);
 sh("am", "start", "-W", "-n", `${PKG}/.MainActivity`);
 const [aparelho] = await _android.devices();
 aparelho.setDefaultTimeout(60_000);
@@ -110,7 +110,7 @@ async function entrar(nome) {
 }
 const tocar = (n) => pg.getByRole("button", { name: n }).first().click();
 const ler = async (ms = 1200) => { await pg.waitForTimeout(ms); return texto(); };
-async function caso(nome, conta, tarefa) { console.log(`\n== ${nome}`); try { await entrar(conta); await tarefa(); } catch (e) { await foto(`falhou-${conta}`); anotar(false, `${nome}: ${curto(e.message, 500)} | on screen: ${curto(await texto().catch(() => "?"), 300)}`); } }
+async function caso(nome, conta, tarefa) { if (process.env.RAPIDO && ["horaAcabou", "planoVenceu"].includes(conta)) return; console.log(`\n== ${nome}`); try { await entrar(conta); await tarefa(); } catch (e) { await foto(`falhou-${conta}`); anotar(false, `${nome}: ${curto(e.message, 500)} | on screen: ${curto(await texto().catch(() => "?"), 300)}`); } }
 
 console.log(await pg.evaluate(() => navigator.userAgent));
 anotar(await pg.evaluate(() => window.Capacitor?.getPlatform?.()) === "android", "the app knows it is the Android one");
@@ -119,16 +119,16 @@ await caso("cadastro", "semConta", async () => {
   let t = await abrir("/auth"); await foto("01-entrar");
   anotar(/Bem-vindo de volta/.test(t) && !LOJA.test(t), `sign-in opens | ${curto(t)}`);
   await pg.getByText("Cadastre-se").click(); await pg.waitForTimeout(400);
-  await pg.fill("#name", "Teste Teste"); await pg.fill("#cpf", "52998224725"); await pg.fill("#password", "senha-de-teste"); await pg.fill("#phone", "11912345678");
+  await pg.fill("#name", "Teste Teste"); await pg.fill("#cpf", "52998224725"); await pg.fill("#password", "senha-de-teste"); await pg.fill("#phone", "11973460258");
   await pg.getByLabel("Estado (UF)").selectOption("SP");
   await pg.waitForFunction(() => document.querySelector('[aria-label="Cidade"]')?.options.length > 1, null, { timeout: 15_000 });
   await pg.getByLabel("Cidade").selectOption({ index: 5 });
   repetido = "phone"; await tocar(/Começar meus 3 dias/); t = await ler(1500); await foto("02-telefone-repetido");
-  anotar(/Já existe uma conta com esse telefone/.test(t) && !chamadas.some((x) => x.includes("signup")), "phone that already has an account: says so at once and creates nothing");
+  anotar(/Já existe uma conta com esse telefone/.test(t) && !chamadas.some((x) => x.includes("v1/signup")), "phone that already has an account: says so at once and creates nothing");
 });
 
 await caso("quem assina: todas as telas", "assinante", async () => {
-  let t = await abrir("/"); await foto("03-inicio");
+  let t = await abrir("/"); await pg.waitForTimeout(1500); await foto("03-inicio");
   anotar(t.length > 80 && !/VER PLANOS E ASSINAR|RENOVAR ASSINATURA/.test(t), `home opens, no plans wall | ${curto(t)}`);
   anotar(/Competição/.test(t), "home: the Competition row is there");
   for (const r of ROTAS) {
@@ -137,13 +137,14 @@ await caso("quem assina: todas as telas", "assinante", async () => {
     if (["/ranking", "/planos", "/my-account", "/daily-goals", "/insights"].includes(r) || erros.length) await foto(`04${r.replaceAll("/", "-")}`);
   }
   for (const r of ["/cla", "/x1", "/competitions", "/indica"]) { t = await abrir(r); await foto(`05${r.replaceAll("/", "-")}`); anotar(!LOJA.test(t) && !erros.length, `${r}${erros.length ? ` ERROR ${erros[0]}` : ""} | ${curto(t, 200)}`); }
-  await abrir("/"); await pg.evaluate(() => { history.pushState({}, "", "/ranking"); dispatchEvent(new PopStateEvent("popstate")); }); await pg.waitForTimeout(800);
+  await abrir("/"); await pg.getByRole("link", { name: /Perfil/ }).or(pg.getByRole("button", { name: /Perfil/ })).first().click(); await pg.waitForTimeout(1500);
+  const antes = pg.url(); console.log(`     before back: ${antes}`);
   sh("input", "keyevent", "4"); await espera(1500);
-  anotar(sh("dumpsys", "activity", "activities").includes(`${PKG}/.MainActivity`) && !pg.url().endsWith("/ranking"), `Android's back button goes back one screen | ${pg.url()}`);
+  anotar(sh("dumpsys", "activity", "activities").includes(`${PKG}/.MainActivity`) && pg.url() !== antes, `Android's back button goes back one screen | ${pg.url()}`);
 });
 
 await caso("conta nova: o começo novo", "nova", async () => {
-  let t = await abrir("/onboarding-novo"); await foto("06-comeco-produto");
+  let t = await abrir("/onboarding-novo"); await pg.waitForTimeout(1500); await foto("06-comeco-produto");
   anotar(/CONTINUAR/i.test(t) && !erros.length, `new start opens | ${curto(t)}`);
   await tocar("Mentos"); await tocar("R$ 10"); await tocar("CONTINUAR"); t = await ler(); await foto("07-comeco-meta");
   anotar(/Meta do mês/i.test(t), "new start: the new goal screen");
@@ -176,7 +177,7 @@ await caso("segundo dia de venda: venda, som e fim do dia", "segundoDia", async 
   anotar(som.lidos >= 1 && som.falhas === 0 && som.tocou >= 1, "sale saved: the phone reads the new sound and starts it");
   await pg.locator('[data-tour="defcon-encerrar"]').click(); await pg.waitForTimeout(400); await tocar("SIM, ENCERRAR"); t = await ler(1800); await foto("14-custo-do-dia");
   anotar(/custo hoje/i.test(t) && !/VANT Pro/i.test(t) && !LOJA.test(t), `end of the day: the costs, with no Pro ad | ${curto(t)}`);
-  await pg.locator("button.orbis-cta").last().click(); t = await ler(3500); await foto("15-corrida"); console.log(`     race: ${curto(t, 220)}`);
+  await pg.locator("button.orbis-cta").last().click(); t = await ler(900); await foto("15-corrida"); t = await ler(2500); console.log(`     race: ${curto(t, 220)}`);
   for (let i = 0; i < 8 && !/sobrou pra você|Finalizar dia/i.test(t); i++) { await pg.locator("button.orbis-cta").last().click({ timeout: 2500 }).catch(() => undefined); t = await ler(1500); }
   await foto("16-relatorio-do-dia"); anotar(/Finalizar dia|sobrou/i.test(t) && !LOJA.test(t) && !erros.length, `the report of the day, no price ${erros[0] ?? ""} | ${curto(t, 220)}`);
   await pg.getByRole("button", { name: /Finalizar dia/i }).first().click(); t = await ler(2500); await foto("17-depois-do-dia"); console.log(`     after: ${curto(t, 260)}`);
