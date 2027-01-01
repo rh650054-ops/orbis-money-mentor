@@ -20,7 +20,8 @@ export function VitrineCortesia({ email }: { email?: string | null }) {
       <p className="text-[10px] font-black tracking-[.16em] mt-3" style={{ color: COR.ouro }}>SEU VANT PRO É CORTESIA</p>
       <p className="text-[20px] font-black mt-1 leading-tight">Pra ligar o banco, só o banco é pago</p>
       <p className="text-[12.5px] mt-2 leading-relaxed" style={{ color: COR.suave }}>
-        Cada leitura do banco tem custo pra VANT, então cada banco ligado é <b style={{ color: COR.texto }}>R$ 12,90 por mês</b>. Quer ligar 3 bancos? São 3 assinaturas de banco. A vaga libera sozinha em até 1 minuto depois de pagar.
+        {vende ? <>Cada leitura do banco tem custo pra VANT, então cada banco ligado é <b style={{ color: COR.texto }}>R$ 12,90 por mês</b>. Quer ligar 3 bancos? São 3 assinaturas de banco. A vaga libera sozinha em até 1 minuto depois de pagar.</>
+          : <>Cada leitura do banco tem custo pra VANT, por isso o banco não entra na cortesia. O suporte te explica como ligar o seu.</>}
       </p>
       {link ? (
         <a href={link} target="_blank" rel="noopener noreferrer" onClick={aoClicarCheckout}
@@ -35,7 +36,7 @@ export function VitrineCortesia({ email }: { email?: string | null }) {
           <ExternalLink className="w-4 h-4" /> Falar com o suporte
         </button>
       )}
-      <p className="mt-2 text-[11px] leading-relaxed" style={{ color: COR.apagado }}>Paga com o mesmo e-mail da sua conta VANT. Depois volta aqui e liga o banco.</p>
+      {vende && <p className="mt-2 text-[11px] leading-relaxed" style={{ color: COR.apagado }}>Paga com o mesmo e-mail da sua conta VANT. Depois volta aqui e liga o banco.</p>}
     </section>
   );
 }
