@@ -105,8 +105,8 @@ export default function AceiteTermosModal({ userId }: { userId: string }) {
       <div className="w-full max-w-md mt-auto sm:my-auto shrink-0 rounded-[26px] p-5 font-body" style={{ background: "#0A0A0B", color: "#F4F1EA", border: "1px solid rgba(245,184,0,.45)", boxShadow: "0 -10px 60px -20px rgba(245,184,0,.35)" }}>
         <div className="text-center">
           <span aria-hidden className="vant-estoura mx-auto w-14 h-14 rounded-full flex items-center justify-center" style={{ color: "#F5B800", background: "radial-gradient(circle at 35% 25%, #4A3808, #1A1305 70%)", border: "1.5px solid rgba(245,184,0,.75)", boxShadow: "0 0 30px rgba(245,184,0,.35)" }}><ShieldCheck size={26} strokeWidth={2.2} /></span>
-          <h2 className="font-display mt-3 text-[24px] font-black leading-[1.15] tracking-[-.03em]">Seus dados, <span style={{ color: "#F5B800" }}>com transparência</span></h2>
-          <p className="mt-1.5 text-[13.5px] leading-snug" style={{ color: "#B9B3A6" }}>Leia e confirme uma vez só. Cada texto abre numa aba nova.</p>
+          <h2 className="font-display mt-3 text-[24px] font-black leading-[1.15] tracking-[-.03em]">Seus dados,<br /><span style={{ color: "#F5B800" }}>com transparência</span></h2>
+          <p className="mt-1.5 text-[13.5px] leading-snug" style={{ color: "#B9B3A6" }}>Só precisa confirmar uma vez.</p>
         </div>
         <div className="mt-4 rounded-[20px] divide-y divide-white/[.07]" style={{ background: "linear-gradient(170deg,#191919,#0C0C0C)", border: "1px solid rgba(255,255,255,.10)" }}>
           {DOCUMENTOS.map(({ href, nome, texto, icone: Icone }) => (
@@ -126,7 +126,7 @@ export default function AceiteTermosModal({ userId }: { userId: string }) {
             <span className="flex-1">
               <b className="block text-[14.5px] font-extrabold leading-tight">Autorizo usar IA <span className="font-bold" style={{ color: "#8F897C" }}>(opcional)</span></b>
               <span className="block text-[12.5px] leading-snug mt-1" style={{ color: "#B9B3A6" }}>
-                <b style={{ color: "#F4F1EA" }}>Anthropic (Claude)</b> e <b style={{ color: "#F4F1EA" }}>OpenAI (ChatGPT)</b> recebem dados como vendas, metas, finanças, contas, banco, mensagens, voz, fotos e extratos pra te dar dicas, relatórios e respostas. Sem marcar, nada é enviado e o resto funciona igual.
+                <b style={{ color: "#F4F1EA" }}>Anthropic (Claude)</b> e <b style={{ color: "#F4F1EA" }}>OpenAI (ChatGPT)</b> recebem suas vendas, finanças, contas, banco, mensagens, voz, fotos e extratos pra te dar dicas e respostas. Sem marcar, nada é enviado.
               </span>
             </span>
           </label>

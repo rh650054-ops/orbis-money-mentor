@@ -34,7 +34,7 @@ const CONTAS = {
   "teste novo acabou, nunca vendeu": { resumo: { vendido: 0, dias_vendidos: 0, pode_dia_extra: true }, perfil: { plan_status: "expired", trial_end: hojeBR(-1), created_at: dia(-0.5) }, sub: null, oferta: { plano: "livre", motivo: null, apple: null, banco: "sem_plano" }, pro: false },
   "teste novo acabou, vendeu": { resumo: { vendido: 480, dias_vendidos: 2, vendas: 40, pode_dia_extra: false }, perfil: { plan_status: "expired", trial_end: hojeBR(-1), created_at: dia(-0.5) }, sub: null, oferta: { plano: "livre", motivo: null, apple: null, banco: "sem_plano" }, pro: false },
   "a hora acabou com o app fechado": { defcon: true, perfil: { plan_status: "active" }, sub: { provider: "apple", status: "active", grace_until: dia(5) }, oferta: { plano: "trocar", motivo: null, apple: { produto: "app.vant.vendas.pro.mensal", renova: true, ate: dia(5) }, banco: "bloqueado" }, pro: true },
-  ...Object.fromEntries([["ia", "2099-01-01"], ["termos", "2026-07-28"]].map(([qual, aceito]) => [`telas de permissão: ${qual}`, { semIa: true, perfil: { plan_status: "active", termos_aceitos_versao: aceito }, sub: { provider: "apple", status: "active", grace_until: dia(5) }, oferta: { plano: "trocar", motivo: null, apple: { produto: "app.vant.vendas.pro.mensal", renova: true, ate: dia(5) }, banco: "bloqueado" }, pro: true }])),
+  ...Object.fromEntries([["ia", "2026-11-26"], ["termos", "2026-07-28"]].map(([qual, aceito]) => [`telas de permissão: ${qual}`, { semIa: true, perfil: { plan_status: "active", termos_aceitos_versao: aceito }, sub: { provider: "apple", status: "active", grace_until: dia(5) }, oferta: { plano: "trocar", motivo: null, apple: { produto: "app.vant.vendas.pro.mensal", renova: true, ate: dia(5) }, banco: "bloqueado" }, pro: true }])),
   "teste acabou, sem plano": { perfil: { plan_status: "expired", is_trial_active: false, trial_end: "2026-01-04" }, sub: null, oferta: { plano: "livre", motivo: null, apple: null, banco: "sem_plano" }, pro: false },
 };
 
@@ -195,6 +195,7 @@ for (const rodar of [
   }),
   () => conta("telas de permissão: ia", async ({ pg, abrir, foto }) => {
     await abrir("/my-account"); await pg.waitForTimeout(1500); await foto("perm-1-ia");
+    await pg.setViewportSize({ width: 375, height: 667 }); await pg.waitForTimeout(300); await foto("perm-5-pequeno"); await pg.setViewportSize({ width: 390, height: 844 });
     await pg.getByRole("button", { name: /Ver tudo o que é enviado/ }).click({ timeout: 4000 }); await pg.waitForTimeout(400); await foto("perm-2-lista");
     await pg.getByRole("button", { name: "Agora não" }).click({ timeout: 4000 });
     for (const r of ["termos", "privacidade"]) { await abrir(`/${r}`); await pg.waitForTimeout(600); await foto(`perm-4-${r}`); }
