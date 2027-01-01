@@ -21,7 +21,7 @@ jobs:
       - run: npm run preflight
   aparelho:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -42,20 +42,10 @@ jobs:
         working-directory: android
         run: chmod +x gradlew && ./gradlew assembleDebug -PversionCode=9999 -PversionName=9.9.9 --no-daemon -q && ls -l app/build/outputs/apk/debug
       - name: Emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
-          IMG="system-images;android-${{ matrix.api }};google_apis;x86_64"
-          "$SDK/sdkmanager" --install emulator platform-tools "$IMG" < /dev/null > sdk.log 2>&1 || { tail -20 sdk.log; exit 1; }
-          echo no | "$SDK/avdmanager" create avd -n t -k "$IMG" -d pixel_5 --force
-          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emu.log 2>&1 &
-          "$ANDROID_HOME/platform-tools/adb" wait-for-device
-          for i in $(seq 1 120); do [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
-          "$ANDROID_HOME/platform-tools/adb" shell getprop ro.build.version.release
-          "$ANDROID_HOME/platform-tools/adb" shell input keyevent 82
-          "$ANDROID_HOME/platform-tools/adb" shell settings put global window_animation_scale 0
+        timeout-minutes: 10
+        run: scripts/emulador.sh ${{ matrix.api }}
       - name: Use the app
+        timeout-minutes: 12
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           npm i --no-save --no-audit --no-fund playwright-core@1 >/dev/null
