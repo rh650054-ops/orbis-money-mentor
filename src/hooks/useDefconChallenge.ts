@@ -5,6 +5,7 @@ import {
   aplicarLivroNosBlocos, apagarVendaDoLivro, contadoresDoLivro, guardarLancamento, lancamentosPendentes,
   marcarSessaoLivro, redistribuirBloco, usaLivro, vendasDoLivro, avisarRecusadosNaoVistos,
 } from "@/shared/lib/livro-defcon";
+import { faseAoVoltar, marcarPausa } from "@/shared/lib/pausa-do-bloco";
 import { avisar } from "@/shared/lib/avisar";
 import { garantirPlanoDoDia } from "@/shared/lib/plano-do-dia";
 import { getBrazilDate, getBrazilDateDaysAgo, getBrazilTime } from "@/shared/lib/date-utils";
@@ -344,13 +345,7 @@ export function useDefconChallenge(userId: string | undefined) {
     const blks = blocksRef.current;
     const currentBlock = blks[idx];
     const sid = sessionIdRef.current;
-
-    if (currentBlock) await gravar("hourly_goal_blocks", currentBlock.id, { is_completed: true, timer_status: "finalizado" });
-
-    // Save approaches for this block (and close it: the hour is over)
-    if (sid) {
-      await saveBlockApproaches(sid, idx, blockApproachesRef.current, undefined, true);
-    }
+    const abordagens = blockApproachesRef.current; // read before the writes below: the next block resets it
 
     // Block over: its own sound and haptic, once per block (09/12). On the iPhone, a block that
     // ended while the app was away was already announced by the scheduled notification.
@@ -370,15 +365,14 @@ export function useDefconChallenge(userId: string | undefined) {
       soldAmount: blockSold,
     });
 
-    if (idx + 1 >= blks.length) {
-      // Last block - show report then finish
-      clearTimer();
-      setPhase("block_report");
-    } else {
-      clearTimer();
-      setPhase("block_report");
-    }
-  }, [completeChallenge, clearTimer]);
+    clearTimer();
+    setPhase("block_report");
+
+    // the report is already on the screen: a slow or failed write never holds it back
+    if (currentBlock) await gravar("hourly_goal_blocks", currentBlock.id, { is_completed: true, timer_status: "finalizado" });
+    // Save approaches for this block (and close it: the hour is over)
+    if (sid) await saveBlockApproaches(sid, idx, abordagens, undefined, true);
+  }, [clearTimer]);
 
   const dismissBlockReport = useCallback(async () => {
     const idx = currentBlockIndexRef.current;
@@ -391,11 +385,27 @@ export function useDefconChallenge(userId: string | undefined) {
       await completeChallenge();
     } else {
       const now = new Date();
+      const sid = sessionIdRef.current, inicio = blockStartedAtRef.current;
+      if (sid && inicio) marcarPausa({ sessao: sid, bloco: idx, inicio: inicio.getTime(), desde: now.getTime() });
       setBreakStartedAt(now);
       setBreakRemaining(BREAK_DURATION);
       setPhase("break");
     }
   }, [completeChallenge]);
+
+  /* The hour ended with the app closed or away: the same report as with the app open (the break used
+     to open instead when the app came back within 5 minutes). */
+  const voltarAoBloco = useCallback((sid: string | null, bloco: number, iniciou: Date) => {
+    const v = faseAoVoltar(sid, bloco, iniciou.getTime());
+    setBlockStartedAt(iniciou);
+    setRemainingSeconds(v.fase === "running" ? v.restam : 0);
+    if (v.fase === "break") { setBreakStartedAt(new Date(v.desde)); setBreakRemaining(v.restam); }
+    if (v.fase === "block_report") setBlockReportData(null); // the effect below closes the block and fills it
+    setPhase(v.fase);
+  }, []);
+  useEffect(() => {
+    if (phase === "block_report" && !blockReportData && !loading) void handleBlockTimeUp();
+  }, [phase, blockReportData, loading, handleBlockTimeUp]);
 
   /* SEM SINAL: reabre o DEFCON do RETRATO guardado no celular (+ o que está na fila).
      Devolve false se não tem retrato de hoje — aí a tela oferece o DEFCON offline. */
@@ -434,21 +444,14 @@ export function useDefconChallenge(userId: string | undefined) {
       setPhase("lunch_pause");
     } else if (["running", "break", "block_report"].includes(r.fase) && iniciou) {
       // o relógio continua de onde o bloco começou (igual ao carregar com sinal)
-      const passou = Math.floor((Date.now() - iniciou.getTime()) / 1000);
-      setBlockStartedAt(iniciou);
-      if (passou < BLOCK_DURATION) { setPhase("running"); setRemainingSeconds(BLOCK_DURATION - passou); }
-      else if (passou < BLOCK_DURATION + BREAK_DURATION) {
-        setPhase("break");
-        setBreakStartedAt(new Date(iniciou.getTime() + BLOCK_DURATION * 1000));
-        setBreakRemaining(BLOCK_DURATION + BREAK_DURATION - passou);
-      } else { setPhase("running"); setRemainingSeconds(0); }
+      voltarAoBloco(r.sessionId, r.blocoAtual, iniciou);
     } else {
       setPhase(r.fase === "finished" || r.fase === "abandoned" ? (r.fase as DefconPhase) : "idle");
     }
     setOfflineSemDia(false);
     setLoading(false);
     return true;
-  }, [userId]);
+  }, [userId, voltarAoBloco]);
 
   // Load today's plan and blocks
   const carregando = useRef(false);
@@ -768,30 +771,10 @@ export function useDefconChallenge(userId: string | undefined) {
       }
 
       if (currentBlockData?.timer_started_at) {
-        const startedAt = new Date(currentBlockData.timer_started_at);
-        const elapsed = Math.floor((Date.now() - startedAt.getTime()) / 1000);
-
-        if (elapsed < BLOCK_DURATION) {
-          setPhase("running");
-          setBlockStartedAt(startedAt);
-          setRemainingSeconds(BLOCK_DURATION - elapsed);
-        } else if (elapsed < BLOCK_DURATION + BREAK_DURATION) {
-          setPhase("break");
-          setBreakStartedAt(new Date(startedAt.getTime() + BLOCK_DURATION * 1000));
-          setBreakRemaining(BREAK_DURATION - (elapsed - BLOCK_DURATION));
-        } else {
-          // RESTORE NÃO-DESTRUTIVO: o tempo real passou da janela do bloco
-          // enquanto o app estava em segundo plano (PWA morto + reload).
-          // NÃO auto-completamos o bloco, NÃO avançamos o current_block_index
-          // e NÃO finalizamos a sessão — isso apagava o bloco atual + contadores
-          // + conversão do usuário no reload. Em vez disso, mantemos o MESMO
-          // bloco com seus contadores persistidos e representamos o timer como
-          // "encerrado" (remainingSeconds = 0), deixando a UI mostrar "tempo
-          // esgotado". O usuário avança o bloco pelo controle normal do app.
-          setPhase("running");
-          setBlockStartedAt(startedAt);
-          setRemainingSeconds(0);
-        }
+        // RESTORE NÃO-DESTRUTIVO: hora que acabou com o app fechado mostra o relatório do MESMO bloco,
+        // com os contadores persistidos. Nunca avança o bloco nem encerra a sessão sozinho (isso
+        // apagava o bloco atual + contadores no reload); quem avança é o vendedor.
+        voltarAoBloco(session.id, blockIdx, new Date(currentBlockData.timer_started_at));
       } else {
         const now = new Date();
         const currentBlock = loadedBlocks[blockIdx];
@@ -810,7 +793,7 @@ export function useDefconChallenge(userId: string | undefined) {
     }
 
     setLoading(false);
-  }, [userId, loadSessionSales, restaurarDoRetrato]);
+  }, [userId, loadSessionSales, restaurarDoRetrato, voltarAoBloco]);
 
   /* A tela do DEFCON fica bloqueada em "CARREGANDO" enquanto `loading` for true.
      Se QUALQUER consulta aqui falhar (celular bloqueado, sinal caiu, prazo estourou),
@@ -1788,7 +1771,11 @@ export function useDefconChallenge(userId: string | undefined) {
     totalSalesCount,
     /** the DEFCON session of today (VANT Quick tells its Live Activity which session it shows) */
     sessionId,
-    blockReportData,
+    // live numbers: sales made on the lock screen reach the app after the report is already open
+    blockReportData: blockReportData && blockReportData.blockIndex === currentBlockIndex && currentBlock
+      ? { ...blockReportData, approaches: blockApproaches, sales: blockSalesCount,
+          soldAmount: currentBlock.valor_dinheiro + currentBlock.valor_cartao + currentBlock.valor_pix + currentBlock.valor_calote }
+      : blockReportData,
     sessionSales,
     startChallenge,
     addSale,
