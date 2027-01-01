@@ -137,6 +137,8 @@ await caso("quem assina: todas as telas", "assinante", async () => {
     if (["/ranking", "/planos", "/my-account", "/daily-goals", "/insights"].includes(r) || erros.length) await foto(`04${r.replaceAll("/", "-")}`);
   }
   for (const r of ["/cla", "/x1", "/competitions", "/indica"]) { t = await abrir(r); await foto(`05${r.replaceAll("/", "-")}`); anotar(!LOJA.test(t) && !erros.length, `${r}${erros.length ? ` ERROR ${erros[0]}` : ""} | ${curto(t, 200)}`); }
+  t = await abrir("/x1"); await pg.getByText("LIGAR MEU BANCO").first().scrollIntoViewIfNeeded(); await pg.waitForTimeout(600); t = await texto(); await foto("05-x1-trava");
+  anotar(/LIGAR MEU BANCO/.test(t) && !/R\$\s?12,90/.test(t), "X1 without a bank: the lock is there, with no price");
   await abrir("/"); await pg.getByRole("link", { name: /Perfil/ }).or(pg.getByRole("button", { name: /Perfil/ })).first().click(); await pg.waitForTimeout(1500);
   const antes = pg.url(); console.log(`     before back: ${antes}`);
   sh("input", "keyevent", "4"); await espera(1500);
