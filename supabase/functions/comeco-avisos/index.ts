@@ -1,5 +1,6 @@
 // Vant — comeco-avisos. Every 5 minutes: calls whoever asked for a notice in the free days.
-// The database decides who and marks before sending (comeco_avisos_pegar), so nobody is called twice.
+// 01/01/2027: and the subscriber who stopped selling (volta_avisos_pegar, 3rd and 7th working day).
+// The database decides who and marks before sending, so nobody is called twice.
 // The push goes EMPTY: the words are on the phone. No name, goal or phone number leaves the server.
 // Door: header x-orbis-cron (painel_tokens, nome = 'cron').
 // The notice key is made here on the first round and kept in a table only the server reads.
@@ -11,6 +12,8 @@ export interface Deps {
   /** reads the stored key; with an argument, stores it if there is none yet and answers the one that stayed */
   chave: (nova?: ChaveVapid) => Promise<ChaveVapid | null>;
   pegar: () => Promise<{ user_id: string; endpoint: string }[]>;
+  /** who stopped selling; a failure here never holds the notices of the start, already marked as sent */
+  pegarVolta?: () => Promise<{ user_id: string; endpoint: string }[]>;
   morto: (userId: string) => Promise<void>;
   enviar: typeof fetch;
 }
@@ -26,6 +29,7 @@ function depsDoServidor(): Deps {
       return (data as ChaveVapid | null) ?? null;
     },
     pegar: async () => { const { data, error } = await db.rpc("comeco_avisos_pegar"); if (error) throw error; return data ?? []; },
+    pegarVolta: async () => { const { data, error } = await db.rpc("volta_avisos_pegar"); if (error) throw error; return data ?? []; },
     morto: async (u) => { const { error } = await db.rpc("comeco_aviso_morto", { p_user: u }); if (error) throw error; },
     enviar: fetch,
   };
@@ -40,7 +44,7 @@ export async function tratarAvisos(req: Request, deps: Deps = depsDoServidor()):
     const chave = (await deps.chave()) ?? (await deps.chave(await novaChave()));
     if (!chave) return json({ ok: true, motivo: "sem_chave", enviados: 0 });
     const r = { chamar: 0, enviados: 0, desligados: 0, falhas: 0 };
-    const lista = await deps.pegar();
+    const lista = [...await deps.pegar(), ...await (deps.pegarVolta?.() ?? Promise.resolve([])).catch((e: unknown) => { console.error("volta-avisos:", String(e).slice(0, 200)); return []; })];
     r.chamar = lista.length;
     await Promise.all(lista.map(async (p) => {
       try {

@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { cabecalhoVapid, destinoValido, novaChave, publicaDe, type ChaveVapid } from "./vapid";
 
-type Deps = { tokenCron: () => Promise<string | null>; chave: (nova?: ChaveVapid) => Promise<ChaveVapid | null>; pegar: () => Promise<{ user_id: string; endpoint: string }[]>; morto: (u: string) => Promise<void>; enviar: typeof fetch };
+type Deps = { tokenCron: () => Promise<string | null>; chave: (nova?: ChaveVapid) => Promise<ChaveVapid | null>; pegar: () => Promise<{ user_id: string; endpoint: string }[]>; pegarVolta?: () => Promise<{ user_id: string; endpoint: string }[]>; morto: (u: string) => Promise<void>; enviar: typeof fetch };
 let tratarAvisos: (req: Request, deps: Deps) => Promise<Response>;
 let chave: ChaveVapid;
 let verificar: CryptoKey;
@@ -42,6 +42,12 @@ describe("comeco-avisos", () => {
     expect(pegar).not.toHaveBeenCalled();
     expect(await (await tratarAvisos(pedido("t"), deps)).json()).toEqual({ ok: true, chamar: 2, enviados: 1, desligados: 1, falhas: 0 });
     expect(morto).toHaveBeenCalledWith("b");
+  });
+  it("also calls who stopped selling, and a failure there does not hold the others", async () => {
+    const enviar = vi.fn(() => Promise.resolve(new Response(null, { status: 201 }))) as unknown as typeof fetch;
+    const deps = { tokenCron: () => Promise.resolve("t"), chave: () => Promise.resolve(chave), pegar: () => Promise.resolve([{ user_id: "a", endpoint: APPLE }]), morto: vi.fn(), enviar };
+    expect(await (await tratarAvisos(pedido("t"), { ...deps, pegarVolta: () => Promise.resolve([{ user_id: "b", endpoint: `${APPLE}3` }]) })).json()).toMatchObject({ enviados: 2 });
+    expect(await (await tratarAvisos(pedido("t"), { ...deps, pegarVolta: () => Promise.reject(new Error("sem função")) })).json()).toMatchObject({ enviados: 1 });
   });
   it("makes the key once, on the first round, and signs with the one the database kept", async () => {
     const guardar = vi.fn((nova?: ChaveVapid) => Promise.resolve(nova ? chave : null));
