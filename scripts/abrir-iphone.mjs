@@ -200,6 +200,13 @@ for (const rodar of [
     await pg.getByRole("button", { name: "Agora não" }).click({ timeout: 4000 });
     for (const r of ["termos", "privacidade"]) { await abrir(`/${r}`); await pg.waitForTimeout(600); await foto(`perm-4-${r}`); }
   }),
+  // the home: nothing may sit on top of the AI permission (the daily mission did, 01/01/2027)
+  () => conta("telas de permissão: ia", async ({ pg, abrir, foto }) => {
+    await abrir("/"); await pg.waitForTimeout(4000); await foto("perm-6-inicio");
+    const janelas = await pg.locator('[role="dialog"]').evaluateAll((x) => x.map((e) => e.innerText.replace(/\s+/g, " ").slice(0, 60)));
+    const naFrente = await pg.evaluate(() => { const b = [...document.querySelectorAll("button")].find((x) => x.innerText.trim() === "Autorizar"); if (!b) return null; const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); });
+    anotar(naFrente === true, `home: the AI permission is in front (${naFrente}) | windows: ${janelas.join(" + ")}`);
+  }),
   () => conta("telas de permissão: termos", async ({ pg, abrir, foto }) => {
     await abrir("/"); await pg.waitForTimeout(1500); await foto("perm-3-aceite");
   }),
