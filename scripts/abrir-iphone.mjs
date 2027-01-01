@@ -147,7 +147,7 @@ for (const rodar of [
     let t = await abrir("/onboarding-novo"); await foto(`comeco-${marca}-1`);
     anotar(!PROIBIDO.test(t) && t.length > 40, `new start opens | ${t.replace(/\s+/g, " ").slice(0, 120)}`);
     await tocar("Mentos"); await tocar("R$ 10"); await tocar("CONTINUAR"); t = await ler();
-    anotar(/Quanto quer fazer por mês/i.test(t), "new start: the plan comes after the product"); await foto(`comeco-${marca}-2`);
+    anotar(/Meta do mês/i.test(t), "new start: the plan comes after the product"); await foto(`${marca ? "hora-3-meta" : "comeco-false-2"}`);
     await tocar("SALVAR MEU PLANO"); t = await ler(); await foto(`comeco-${marca}-3`);
     if (marca) {
       anotar(/vai vender\?/.test(t) && !/te chamo/.test(t), "new start: asks the day and promises no notice");
@@ -162,7 +162,7 @@ for (const rodar of [
   })),
   ...["ligada", "desligada"].map((chave) => () => conta(`conta nova que parou no meio, chave ${chave}`, async ({ pg, abrir, foto }) => {
     await abrir("/"); await pg.waitForTimeout(1200); const t = await pg.evaluate(() => document.body.innerText); await foto(`parou-${chave}`);
-    anotar(pg.url().endsWith("/onboarding-novo") && /Quanto quer fazer por mês/i.test(t), "stopped in the middle: opening the app goes back to the plan, the step where it stopped");
+    anotar(pg.url().endsWith("/onboarding-novo") && /Meta do mês/i.test(t), "stopped in the middle: opening the app goes back to the plan, the step where it stopped");
     anotar(/de R\$\s?15/.test(t), "stopped in the middle: the price already saved comes filled");
     await pg.getByRole("button", { name: "Pular" }).click({ timeout: 5000 }); await pg.waitForTimeout(500);
     await abrir("/"); await pg.waitForTimeout(1200);

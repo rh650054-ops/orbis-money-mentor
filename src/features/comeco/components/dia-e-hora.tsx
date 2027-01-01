@@ -3,10 +3,8 @@ import { useState } from "react";
 import type { DiaDeVenda } from "../lib/dias";
 import { curto, diasQueSobram, fimDoTeste, reais } from "../lib/dias";
 import { Casca, Fantasma, Titulo } from "./casca";
+import { Horas } from "./horas";
 import { DESLIGADO, LIGADO } from "./pecas";
-
-const ATALHOS = [7, 8, 9, 10];
-const TODAS = Array.from({ length: 18 }, (_, i) => i + 5);
 
 interface Props {
   dias: DiaDeVenda[];
@@ -26,11 +24,9 @@ interface Props {
 export function DiaEHora({ dias, cadastro, diaria, data: dataInicial, hora: horaInicial, onMarcar, onAgora, fimMarcado, salvando = false, onDepois, textoDepois = "marcar depois" }: Props) {
   const [data, setData] = useState(dataInicial ?? dias[0]?.data ?? "");
   const [hora, setHora] = useState(horaInicial);
-  const [todas, setTodas] = useState(false);
   const dia = dias.find((d) => d.data === data);
   const sobram = dia ? diasQueSobram(cadastro, dia.data) : 0;
   const fim = dia ? fimDoTeste(cadastro, dia.data) : "";
-  const horas = hora != null && !ATALHOS.includes(hora) ? [...ATALHOS.slice(0, 3), hora] : ATALHOS;
 
   return (
     <Casca rodape={
@@ -55,22 +51,7 @@ export function DiaEHora({ dias, cadastro, diaria, data: dataInicial, hora: hora
         ))}
       </div>
       <p className="mt-7 mb-2.5 text-left text-[14.5px] font-bold">Que horas você começa?</p>
-      <div className="grid grid-cols-5 gap-2" role="group" aria-label="Hora">
-        {horas.map((h) => (
-          <button key={h} type="button" aria-pressed={h === hora} onClick={() => { setHora(h); setTodas(false); }}
-            className={`orbis-press orbis-num h-12 rounded-[13px] text-[16px] font-extrabold ${h === hora ? "vant-pula" : ""}`} style={h === hora ? LIGADO : DESLIGADO}>{h}h</button>
-        ))}
-        <button type="button" aria-expanded={todas} onClick={() => setTodas((v) => !v)}
-          className="orbis-press h-12 rounded-[13px] text-[11.5px] font-extrabold leading-tight" style={DESLIGADO}>outro<br />horário</button>
-      </div>
-      {todas && (
-        <div className="mt-2 grid grid-cols-6 gap-2">
-          {TODAS.map((h) => (
-            <button key={h} type="button" onClick={() => { setHora(h); setTodas(false); }}
-              className="orbis-press orbis-num h-11 rounded-[12px] text-[14px] font-bold" style={h === hora ? LIGADO : DESLIGADO}>{h}h</button>
-          ))}
-        </div>
-      )}
+      <Horas hora={hora} onMudar={setHora} />
       <div className="mt-6 rounded-[20px] px-4 py-3.5 text-left" style={{ background: "linear-gradient(165deg,#241B06,#0E0E10 70%)", border: "1px solid rgba(245,184,0,.5)", boxShadow: "0 0 34px rgba(245,184,0,.10)" }}>
         <div className="flex items-center">
           <span className="flex-1 text-[14px]" style={{ color: "#B9B3A6" }}>Sua meta de {dia?.semana}</span>

@@ -18,6 +18,8 @@ export interface PlanoDoCorre {
    *  ("Que horas você vai começar a vender amanhã?"). Sem hora marcada,
    *  a Vant NÃO cobra nada. */
   horaInicio: number | null;
+  /** WHICH days (monday…sunday), when the person marked them one by one. */
+  dias?: string[];
 }
 
 export interface PlanoCalculado extends PlanoDoCorre {
@@ -68,7 +70,7 @@ export async function salvarPlano(userId: string, plano: PlanoDoCorre): Promise<
   try {
     const calc = calcularPlano(plano);
     const { data: atual } = await supabase.from("profiles").select("working_days").eq("user_id", userId).maybeSingle();
-    const dias = diasDeTrabalho(plano.diasSemana, (atual as { working_days?: string[] | null } | null)?.working_days);
+    const dias = diasDeTrabalho(plano.diasSemana, plano.dias ?? (atual as { working_days?: string[] | null } | null)?.working_days);
     const hoje = new Date();
     const dataBR = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
     const { error } = await supabase.from("profiles").update({
