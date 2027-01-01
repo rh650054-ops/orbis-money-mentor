@@ -39,6 +39,10 @@ export function AvisoNoFim({ userId, saindo, onSair, children }: { userId: strin
     if (r === "sem-suporte") avisar.usuario("Não consegui ligar o aviso agora. Dá pra ligar em Configurações.", null, "volta: ligar no fim do dia");
     onSair();
   };
+  return <PerguntaDoAviso pedir={pedir} onResposta={responder} />;
+}
+
+export function PerguntaDoAviso({ pedir, onResposta }: { pedir: () => Promise<RespostaAviso>; onResposta: (r: RespostaAviso) => void }) {
   return <PedirAviso quando="se você parar uns dias" aviso={{ titulo: "3º dia sem vender. Tudo certo?", corpo: "Toca pra dizer quando você volta.", url: "/volta" }}
-    nota="São no máximo 2 avisos, e folga não conta." pedir={pedir} onResposta={responder} />;
+    nota="São no máximo 2 avisos, e folga não conta." pedir={pedir} onResposta={onResposta} />;
 }
