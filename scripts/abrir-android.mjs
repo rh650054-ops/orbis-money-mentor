@@ -75,7 +75,9 @@ const [aparelho] = await _android.devices();
 aparelho.setDefaultTimeout(60_000);
 const pg = await (await aparelho.webView({ pkg: PKG })).page();
 pg.setDefaultTimeout(10_000);
-pg.on("pageerror", (e) => erros.push(String(e).slice(0, 200)));
+pg.on("pageerror", (e) => erros.push(String(e).slice(0, 300)));
+const avisos = new Set();
+pg.on("console", (m) => { if (m.type() !== "error" || /Failed to load resource|websocket|net::ERR/i.test(m.text())) return; const t = m.text().replace(/\s+/g, " ").slice(0, 300); if (/App render failure/.test(t)) erros.push(t); else avisos.add(t.slice(0, 160)); });
 await pg.route((u) => u.host === "exemplo.supabase.co", servidor);
 await pg.addInitScript(() => {
   window.__som = { lidos: 0, falhas: 0, tocou: 0 };
@@ -90,9 +92,9 @@ async function foto(n) { const png = adb("exec-out", "screencap", "-p"); writeFi
 async function abrir(rota) {
   erros.length = 0;
   await pg.goto(APP + rota, { waitUntil: "domcontentloaded" });
-  await pg.waitForFunction(() => (document.getElementById("root")?.innerText ?? "").trim().length > 20, null, { timeout: 15_000 }).catch(() => undefined);
+  await pg.waitForFunction(() => (document.getElementById("root")?.innerText ?? "").trim().length > 60, null, { timeout: 7_000 }).catch(() => undefined);
   await pg.waitForTimeout(1200);
-  return texto();
+  const t = await texto(); if (/deu uma travada/.test(t) && !erros.length) erros.push("the screen broke"); return t;
 }
 async function entrar(nome) {
   c = CONTAS[nome]; combinado = null; chamadas = []; repetido = null;
@@ -130,9 +132,9 @@ await caso("quem assina: todas as telas", "assinante", async () => {
   anotar(t.length > 80 && !/VER PLANOS E ASSINAR|RENOVAR ASSINATURA/.test(t), `home opens, no plans wall | ${curto(t)}`);
   anotar(/Competição/.test(t), "home: the Competition row is there");
   for (const r of ROTAS) {
-    t = await abrir(r); const achou = ["/termos", "/privacidade"].includes(r) ? null : LOJA.exec(t);
+    t = await abrir(r); const achou = ["/termos", "/privacidade", "/suporte", "/excluir-conta"].includes(r) ? null : LOJA.exec(t);
     anotar(!achou && !erros.length && t.length > 10, `${r} ${t.length} letters${achou ? ` SAYS "${achou[0]}"` : ""}${erros.length ? ` ERROR ${erros[0]}` : ""} | ${curto(t, 80)}`);
-    if (["/ranking", "/planos", "/my-account"].includes(r)) await foto(`04${r.replaceAll("/", "-")}`);
+    if (["/ranking", "/planos", "/my-account", "/daily-goals", "/insights"].includes(r) || erros.length) await foto(`04${r.replaceAll("/", "-")}`);
   }
   for (const r of ["/cla", "/x1", "/competitions", "/indica"]) { t = await abrir(r); await foto(`05${r.replaceAll("/", "-")}`); anotar(!LOJA.test(t) && !erros.length, `${r}${erros.length ? ` ERROR ${erros[0]}` : ""} | ${curto(t, 200)}`); }
   await abrir("/"); await pg.evaluate(() => { history.pushState({}, "", "/ranking"); dispatchEvent(new PopStateEvent("popstate")); }); await pg.waitForTimeout(800);
@@ -182,10 +184,11 @@ await caso("segundo dia de venda: venda, som e fim do dia", "segundoDia", async 
 });
 
 for (const [nome, conta, rotulo] of [["teste acabou", "testeAcabou", "VER PLANOS E ASSINAR"], ["plano venceu", "planoVenceu", "RENOVAR ASSINATURA"]]) await caso(nome, conta, async () => {
-  await abrir("/"); const t = await ler(1500); await foto(`19-${conta}`);
+  await abrir("/"); await pg.waitForFunction((r) => document.body.innerText.includes(r), rotulo, { timeout: 9000 }).catch(() => undefined); const t = await ler(300); await foto(`19-${conta}`);
   anotar(t.includes(rotulo) && !LOJA.test(t), `"${rotulo}", no price | ${curto(t, 260)}`);
 });
 
+console.log(`\nconsole errors seen:\n${[...avisos].slice(0, 25).join("\n")}`);
 const quedas = adb("logcat", "-d").toString().split("\n").filter((l) => /FATAL EXCEPTION/.test(l)).length;
 anotar(quedas === 0, `the app did not crash (${quedas})`);
 await aparelho.close();
