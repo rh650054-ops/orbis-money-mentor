@@ -5,7 +5,7 @@
    "O que mais pesou" saiu, repetia o topo dela) → Vant percebeu → precisa de revisão →
    transferências → suas contas → trabalho x pessoal → dinheiro.
    ============================================================ */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { SkeletonCard } from "@/shared/components/skeletons";
@@ -29,7 +29,8 @@ import { SuasContas, TrabalhoPessoal, Transferencias } from "./blocos-contas";
 import { CategoriaDetalhe } from "./categoria-detalhe";
 import { BuscaFolha } from "./busca-folha";
 
-export function RaioXAba({ userId, temBanco, onImportar }: { userId?: string; temBanco: boolean; onImportar: () => void }) {
+/** `cofre` (01/01/2027): the question / strip of the vault, built by Finanças; null keeps the tab as it was. */
+export function RaioXAba({ userId, temBanco, onImportar, cofre = null }: { userId?: string; temBanco: boolean; onImportar: () => void; cofre?: ReactNode }) {
   const navigate = useNavigate();
   const atual = getBrazilMonthStart();
   const [mes, setMes] = useState(atual);
@@ -65,6 +66,7 @@ export function RaioXAba({ userId, temBanco, onImportar }: { userId?: string; te
         {cabecalho}
         <p className="text-[14px]" style={{ color: COR.sub }}>Nada lido nesse mês ainda.</p>
         {!temBanco && <ConviteBanco onLigar={() => navigate("/verificar")} texto="Ligue seu banco e o Raio-X mostra pra onde foi cada real, sozinho." />}
+        {cofre}
         <MaisOpcoes onImportar={onImportar} />
       </div>
     );
@@ -80,6 +82,7 @@ export function RaioXAba({ userId, temBanco, onImportar }: { userId?: string; te
     <div className="flex flex-col gap-4 transition-opacity duration-200" style={{ opacity: resumo.isPlaceholderData ? 0.55 : 1 }}>
       {cabecalho}
       <ResumoMes r={r} anterior={anterior.data} mesAnt={mesAnt} analise={analise.data} />
+      {cofre}
       <ParaOndeFoi cats={r.categorias} refs={refs} onAbrir={setCat} onTetos={() => setTetos(true)} />
       <VantPercebeuRX alertas={alertas} corrente={corrente} onVer={abrirCat}
         tetoDe={(slug) => (refs[slug]?.tem_teto ? refs[slug]?.normal : undefined)} />
