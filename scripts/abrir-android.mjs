@@ -148,7 +148,7 @@ await caso("conta nova: o começo novo", "nova", async () => {
   await tocar("Mentos"); await tocar("R$ 10"); await tocar("CONTINUAR"); t = await ler(); await foto("07-comeco-meta");
   anotar(/Meta do mês/i.test(t), "new start: the new goal screen");
   await tocar("SALVAR MEU PLANO"); t = await ler(); await foto("08-comeco-quando");
-  anotar(/vai vender/i.test(t), `new start: asks when | ${curto(t)}`);
+  anotar(/vai vender/i.test(t) && !/te chamo/.test(t), `new start: asks when | ${curto(t)}`);
   await tocar(/^Amanhã/); t = await ler(1800); await foto("09-depois-de-amanha");
   anotar(chamadas.includes("rpc/comeco_marcar"), "new start: the day goes to the server");
   anotar(pg.url().includes("/defcon?treino=1") && !/tela inicial|PODE ME CHAMAR/i.test(t), `new start: straight to the practice run, no pinning and no notice | ${curto(t)}`);
@@ -162,6 +162,7 @@ await caso("a hora acabou com o app fechado", "horaAcabou", async () => {
   await abrir("/defcon"); await pg.getByRole("button", { name: /Entendi|Fechar/ }).first().click({ timeout: 4000 }).catch(() => undefined);
   let t = await ler(2500); await foto("11-relatorio-da-hora");
   anotar(/Relatório do Bloco #1/i.test(t) && !/Beba água/.test(t) && !erros.length, `the hour's report opens and stays | ${curto(t)}`);
+  await pg.getByRole("button", { name: "Entendi" }).click({ timeout: 6000 }).catch(() => undefined);
   await pg.getByRole("button", { name: /PRÓXIMO BLOCO/ }).first().click(); t = await ler(1500); await foto("12-pausa");
   anotar(/Beba água/.test(t), `the break comes after the report | ${curto(t)}`);
 });
