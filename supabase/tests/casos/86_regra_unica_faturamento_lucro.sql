@@ -86,7 +86,7 @@ update public.profiles set monthly_goal = 6000 where user_id = :'a';
 insert into public.financeiro_core_contas (user_id) values (:'a') on conflict do nothing;
 select t.igual('V1 DEFCON month card = Core revenue of the month so far (released account)',
   (public.vant_meta_calcular(:'a', t.dia(0))).vendido_mes,
-  (public.financeiro_periodo_de(:'a', date_trunc('month', t.dia(0))::date, t.dia(1)) ->> 'faturamento')::numeric);
+  case when extract(day from t.dia(0)) > 1 then (public.financeiro_periodo_de(:'a', date_trunc('month', t.dia(0))::date, t.dia(1)) ->> 'faturamento')::numeric else 0 end);  -- on the 1st there is no month so far
 delete from public.financeiro_core_contas where user_id = :'a';
 select t.igual('V2 not released: the month card keeps the daily rows (Core not widened)',
   (public.vant_meta_calcular(:'a', t.dia(0))).vendido_mes,
