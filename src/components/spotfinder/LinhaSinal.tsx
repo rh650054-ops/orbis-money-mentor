@@ -47,6 +47,7 @@ export function LinhaSinal({ s, pos, aberta, onDuracao, onJaVendi }: {
               {s.rs_hora != null
                 ? <span className="orbis-num block text-[18px] font-black leading-snug" style={{ color: OK }}>{formatCurrency(s.rs_hora).replace(/,00$/, "")}<span className="text-[13px] font-bold">/h</span></span>
                 : <span className="block text-[13px] font-bold leading-[22px]" style={{ color: s.vendedores ? TXT2 : TXT3 }}>{s.vendedores ? `${s.vendedores} vendedor${s.vendedores === 1 ? "" : "es"}` : "sem venda"}</span>}
+              {quente && <span className="inline-flex items-center gap-1 text-[12px] font-black" style={{ color: HOT }}><Flame className="w-3.5 h-3.5" strokeWidth={2.6} /> QUENTE</span>}
             </span>
           </span>
           <span className="flex items-end justify-between gap-2 mt-1">
@@ -59,7 +60,6 @@ export function LinhaSinal({ s, pos, aberta, onDuracao, onJaVendi }: {
             </span>
             <ChevronDown className="w-5 h-5 shrink-0 transition-transform" style={{ color: TXT3, transform: aberto ? "rotate(180deg)" : undefined }} />
           </span>
-          {quente && <span className="inline-flex items-center gap-1 mt-1.5 text-[12px] font-black" style={{ color: HOT }}><Flame className="w-3.5 h-3.5" strokeWidth={2.6} /> QUENTE</span>}
         </span>
       </button>
 
