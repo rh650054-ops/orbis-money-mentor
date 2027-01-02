@@ -27,7 +27,8 @@ export function picos(horas: number[] | null): string | null {
   const total = horas.reduce((a, b) => a + b, 0);
   if (total <= 0) return null;
   const idx = horas.map((v, i) => ({ v, i })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 2).map((x) => x.i).sort((a, b) => a - b);
-  return idx.map((h) => `${h}h–${h + 1}h`).join(" e ");
+  if (idx.length === 2 && idx[1]! - idx[0]! === 1) return `${idx[0]}h às ${idx[1]! + 1}h`; // two hours in a row are one stretch
+  return idx.map((h) => `${h}h às ${h + 1}h`).join(" e ");
 }
 export const km = (n: number) => `${n.toFixed(1).replace(".", ",")} km`;
 export const rota = (s: { lat: number; lng: number }) => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;

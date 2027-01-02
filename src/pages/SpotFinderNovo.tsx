@@ -201,13 +201,15 @@ function SpotFinderTela() {
       {/* ===== TOP: title and search. After a search the form becomes one line ===== */}
       <div className="relative overflow-hidden -mx-4 px-4 pt-1 pb-1">
         {!center && (
-          <span className="absolute pointer-events-none" style={{ right: -46, top: -70, width: 230, height: 230, borderRadius: "50%", background: "repeating-radial-gradient(circle, transparent 0 27px, rgba(245,184,0,.16) 27px 28px)", maskImage: "radial-gradient(circle,#000 20%,transparent 72%)", WebkitMaskImage: "radial-gradient(circle,#000 20%,transparent 72%)" }} />
+          <span className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(70% 62% at 88% 0%,rgba(245,184,0,.2),transparent 72%)" }}>
+            {[110, 180, 250].map((d, i) => <span key={d} className="absolute rounded-full" style={{ right: 52 - d / 2, top: 14 - d / 2, width: d, height: d, border: `1px solid rgba(245,184,0,${[0.38, 0.22, 0.13][i]})` }} />)}
+          </span>
         )}
         <div className="relative flex items-center justify-between gap-3">
           <h1 className="text-[26px] font-extrabold tracking-tight leading-none text-foreground">Caça-Sinal</h1>
           {naRua > 0 && <span className="inline-flex items-center gap-1.5 text-[13px] font-bold" style={{ color: TXT2 }}><span className="w-2 h-2 rounded-full" style={{ background: OK }} /> {naRua} na rua agora</span>}
         </div>
-        {!center && <p className="relative text-[15px] leading-snug mt-2.5 max-w-[310px]" style={{ color: TXT2 }}>Os semáforos onde os vendedores da Vant mais vendem, com tempo do sinal e melhores horas.</p>}
+        {!center && <p className="relative text-[15px] leading-snug mt-3 max-w-[285px]" style={{ color: TXT2 }}>Os semáforos onde os vendedores da Vant mais vendem, com tempo do sinal e melhores horas.</p>}
         <div className="relative mt-4">
           {trocando || !center
             ? <FormBusca city={city} uf={uf} lugar={lugar} setLugar={setLugar} cidades={cidades} escolhendo={escolhendoCidade} setEscolhendo={setEscolhendoCidade}
