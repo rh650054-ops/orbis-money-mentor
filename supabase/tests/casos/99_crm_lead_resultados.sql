@@ -59,6 +59,7 @@ select t.igual('R16 another seller never leaks in', (pg_temp.r('outro') #>> '{ge
 -- Ranking: never opened, no points yet
 select t.verdade('K1 never opened the Ranking', (pg_temp.r('so_foco') #> '{ranking,abriu_em}') = 'null'::jsonb);
 select t.verdade('K2 no position while he has no points', (pg_temp.r('so_foco') #> '{ranking,mes_posicao}') = 'null'::jsonb);
+delete from public.leaderboard_stats where user_id = pg_temp.id('so_foco');  -- since 02/01/2027 his sales above already created the rows
 insert into public.leaderboard_stats (user_id, mes_referencia, faturamento_total_mes, posicao_faturamento)
 values (pg_temp.id('so_foco'), to_char(t.dia(0), 'YYYY-MM'), 600, 7), (pg_temp.id('so_foco'), '2020-01', 0, 40)
 on conflict (user_id, mes_referencia) do update set faturamento_total_mes = excluded.faturamento_total_mes, posicao_faturamento = excluded.posicao_faturamento;

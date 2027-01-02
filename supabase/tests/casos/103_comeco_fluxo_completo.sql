@@ -119,7 +119,8 @@ select pg_temp.novo('ex', 9);
 update public.profiles set plan_status = 'expired', subscription_id = 'x' where user_id = pg_temp.id('ex');
 select t.verdade('dia extra: ex-assinante não ganha', pg_temp.erro('ex', 'select public.comeco_dia_extra(8)') like '%fora_da_regra%');
 
--- the race
+-- the race (alone in the ranking: since 02/01/2027 the sales above already put their sellers in)
+delete from public.leaderboard_stats where mes_referencia is not null;
 create or replace function pg_temp.rank(p text, p_total numeric) returns void language sql as $$
   insert into public.leaderboard_stats (user_id, nome_usuario, mes_referencia, faturamento_total_mes, dias_trabalhados_mes)
   values (pg_temp.id(p), p, to_char(t.dia(0), 'YYYY-MM'), p_total, 1)
