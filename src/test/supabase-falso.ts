@@ -16,6 +16,8 @@ export interface Mundo {
   cofre: { tipo: TipoCofre; conexao: string | null; falta_vista: number; saldo_visto: number | null; marcas: Marca[] } | null;
   /** false = a database without the vault functions, as production is today */
   temCofre: boolean;
+  /** functions only one test (or one preview) needs; they win over the ones below */
+  funcoes: Record<string, (a: Linha) => unknown>;
 }
 
 export function mundoNovo(): Mundo {
@@ -37,6 +39,7 @@ export function mundoNovo(): Mundo {
     ],
     cofre: null,
     temCofre: true,
+    funcoes: {},
   };
 }
 
@@ -127,7 +130,7 @@ class Consulta implements PromiseLike<Resposta> {
   maybeSingle() { this.uma = true; return this; }
   private rodar(): Resposta {
     if (this.tabela === "bank_connections") {
-      mundo.atual.tabelas.bank_connections = mundo.atual.bancos.map((b) => ({ id: b.id, user_id: EU, item_id: b.id, institution_name: b.nome, institution_logo: null, status: b.status, last_synced_at: b.lido, created_at: b.lido, papel: b.papel }));
+      mundo.atual.tabelas.bank_connections = mundo.atual.bancos.map((b) => ({ id: b.id, user_id: EU, item_id: b.id, institution_name: b.nome, institution_logo: null, status: b.status, last_synced_at: b.lido, created_at: b.lido, papel: b.papel, leitura_ok_em: b.lido, pausado_em: null }));
     }
     const t = (mundo.atual.tabelas[this.tabela] ??= []);
     const bate = (l: Linha) => this.filtros.every((f) => f(l));
@@ -155,7 +158,7 @@ const canal = { on: () => canal, subscribe: () => canal, unsubscribe: () => unde
 export const supabase = {
   from: (t: string) => new Consulta(t),
   rpc: async (nome: string, args: Linha = {}): Promise<Resposta> => {
-    const f = RPC[nome];
+    const f = mundo.atual.funcoes[nome] ?? RPC[nome];
     if (!f || (nome.startsWith("financas_cofre") && !mundo.atual.temCofre)) return { data: null, error: { message: `Could not find the function public.${nome}` } };
     return { data: structuredClone(f(args)), error: null };
   },

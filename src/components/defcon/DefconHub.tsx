@@ -24,6 +24,7 @@ import { ArrowRight } from "lucide-react";
 import { FocoCabecalho } from "./foco/foco-cabecalho";
 import { FocoHero } from "./foco/foco-hero";
 import { AcoesRapidas } from "./foco/acoes-rapidas";
+import { cargaContada, useContagemDoDia } from "@/features/contagem-do-dia";
 import { MercadoriaDoDia } from "./foco/mercadoria-do-dia";
 import { CustoRapido, type CustosDia } from "./foco/custo-rapido";
 import { MesCard } from "./foco/mes-card";
@@ -31,6 +32,7 @@ import { MetaAdaptativaCard } from "./foco/meta-adaptativa-card";
 import { travaPro, useAcessoQuery } from "@/shared/api/acesso";
 import { mostraFaixas } from "@/shared/lib/meta-viavel";
 import { ComoRecebeu } from "./foco/como-recebeu";
+import { DinheiroPendente, somaSemForma } from "@/features/fechamento-dinheiro";
 import { UltimasCompras } from "./foco/ultimas-compras";
 import { useAcessoProdutosQuery } from "@/features/produtos";
 import { AvisoRenovacaoPix } from "@/features/renovacao";
@@ -56,6 +58,7 @@ export default function DefconHub() {
   const [dailyGoal, setDailyGoal] = useState(0);
   const [planId, setPlanId] = useState<string | null>(null);
   const [workHours, setWorkHours] = useState(8);
+  const [semForma, setSemForma] = useState(0);
   const [totals, setTotals] = useState<DayTotals>({ cash: 0, card: 0, pix: 0, debt: 0, profit: 0, cost: 0, tips: 0, transport: 0, food: 0 });
   const [hasSession, setHasSession] = useState(false);
   // Sessão de ONTEM ainda aberta (virou meia-noite com o DEFCON rodando).
@@ -117,6 +120,7 @@ export default function DefconHub() {
   const [horaInicio, setHoraInicio] = useState<number | null>(null);
   const [nome, setNome] = useState("");
   const [carga, setCarga] = useState<ItemCarga[]>([]);
+  const contagemHoje = useContagemDoDia(user?.id, getBrazilDate(), carga.length > 0).data;
   // Banco que conta (Open Finance) — mesma regra do servidor (banco_conta_de_venda):
   // conta de trabalho, conta sem papel ou banco único. Pix e cartão vêm do banco,
   // então nem "Corrigir recebimentos" nem "Pix que caiu depois" aparecem (Rick, 18/10).
@@ -142,7 +146,7 @@ export default function DefconHub() {
         .maybeSingle(),
       supabase
         .from("daily_sales")
-        .select("cash_sales, card_sales, pix_sales, total_debt, total_profit, cost, tip_sales, transport_cost, food_cost")
+        .select("cash_sales, card_sales, pix_sales, total_debt, total_profit, cost, tip_sales, transport_cost, food_cost, dinheiro_informado")
         .eq("user_id", user.id)
         .eq("date", today)
         .maybeSingle(),
@@ -228,7 +232,7 @@ export default function DefconHub() {
     const [bl, vl, ds7, planOntem, lb, plano, perfil, ld, prods] = await Promise.all([
       sessaoHoje ? supabase.from("challenge_blocks").select("block_index, started_at, ended_at, status, approaches_count, sales_count, sold_amount").eq("session_id", sessaoHoje.id).order("block_index", { ascending: true }) : Promise.resolve({ data: [] as any[] }),
       // Vendas-linha da sessão: é daqui que sai o valor EXATO de cada hora (sold_amount do bloco não é confiável).
-      sessaoHoje ? supabase.from("defcon_sales").select("block_index, amount, method").eq("session_id", sessaoHoje.id) : Promise.resolve({ data: [] as any[] }),
+      sessaoHoje ? supabase.from("defcon_sales").select("*").eq("session_id", sessaoHoje.id) : Promise.resolve({ data: [] as any[] }),
       supabase.from("daily_sales").select("date, cash_sales, card_sales, pix_sales, total_debt, cost, transport_cost, food_cost").eq("user_id", user.id).gte("date", weekStart).lte("date", today),
       supabase.from("daily_goal_plans").select("daily_goal").eq("user_id", user.id).eq("date", ontemData).maybeSingle(),
       supabase.from("leaderboard_stats").select("posicao_faturamento, faturamento_total_mes, dias_trabalhados_mes").eq("user_id", user.id).eq("mes_referencia", mes).maybeSingle(),
@@ -237,6 +241,7 @@ export default function DefconHub() {
       supabase.from("defcon_daily_loadout").select("product_id, product_name, qty_initial, qty_sold").eq("user_id", user.id).eq("date", today),
       supabase.from("products").select("id, sale_price, cost").eq("user_id", user.id).eq("is_active", true),
     ]);
+    setSemForma((sales as any)?.dinheiro_informado == null ? somaSemForma((vl.data as any[]) || []) : 0);
     {
       const blocos = ((bl.data as any[]) || []);
       // Valor e nº de vendas por hora vêm das vendas-linha ligadas ao block_index (exclui gorjeta).
@@ -311,7 +316,8 @@ export default function DefconHub() {
       const ps = ((prods.data as any[]) || []);
       setCarga(((ld.data as any[]) || []).map((l) => {
         const p = ps.find((x) => x.id === l.product_id);
-        return { nome: String(l.product_name || "produto"), levou: Number(l.qty_initial) || 0, vendeu: Number(l.qty_sold) || 0, preco: Number(p?.sale_price) || 0, custo: Number(p?.cost) || 0 };
+        const igual = ((ld.data as any[]) || []).filter((o) => { const q = ps.find((x) => x.id === o.product_id); return Number(q?.sale_price) > 0 && Number(q?.sale_price) === Number(p?.sale_price); }).length > 1;
+        return { id: String(l.product_id), nome: String(l.product_name || "produto"), levou: Number(l.qty_initial) || 0, vendeu: Number(l.qty_sold) || 0, preco: Number(p?.sale_price) || 0, custo: Number(p?.cost) || 0, aContar: igual };
       }));
     }
   };
@@ -478,6 +484,9 @@ export default function DefconHub() {
           rankPos: rank.pos, ligaCor: liga?.color ?? null, ligaLabel, horaInicio, ativoDesde: sessao?.started_at ?? null,
         }} />
 
+      {/* ontem saiu sem dizer o dinheiro do Vant Quick? pergunta aqui, uma vez, até responder */}
+      {estado !== "rodando" && <DinheiroPendente userId={user.id} onSalvo={() => void loadAll()} />}
+
       {/* o mês: com o que ele faz por dia, bate a meta final? (bloco próprio, não embola com a meta de hoje) */}
       {metaViavel && metaViavel.status !== "aprendendo" && (
         <MesCard m={mesCard ?? metaViavel} onReplanejar={abrirReplanejar} sobrar={sobrar.data ?? null}
@@ -519,7 +528,7 @@ export default function DefconHub() {
             <ArrowRight className="w-5 h-5 shrink-0" style={{ color: "var(--orbis-gold)" }} />
           </button>
         ) : (
-        <MercadoriaDoDia estado={estado} carga={carga} editando={editandoCarga && estado === "antes"}
+        <MercadoriaDoDia estado={estado} carga={cargaContada(carga, contagemHoje?.contagem?.itens)} editando={editandoCarga && estado === "antes"}
           onVerEstoque={() => navigate("/products")} onRepor={() => irAoMercado()}>
           <DefconLoadoutManager userId={user.id} />
           <button type="button" onClick={() => { setEditandoCarga(false); void loadAll(); }} className="mt-2 text-[12px] font-bold" style={{ color: "var(--orbis-gold)" }}>fechar</button>
@@ -534,7 +543,7 @@ export default function DefconHub() {
         <CustoRapido estado={estado} categoria={quickCostCat} valor={quickCost} descricao={custoDescricao} hoje={custosHoje} ontem={custosOntem}
           onCategoria={setQuickCostCat} onValor={setQuickCost} onDescricao={setCustoDescricao} onLancar={() => void handleAddCost()}
           onRepetir={(c, v) => { setQuickCostCat(c); void handleAddCost(v); }} onChanged={() => void loadAll()} />
-        {totalVendido > 0 && <ComoRecebeu userId={user.id} planId={planId} totals={totals} totalVendido={totalVendido} pelobanco={temBancoTrabalho} onChanged={() => void loadAll()} />}
+        {totalVendido > 0 && <ComoRecebeu userId={user.id} planId={planId} totals={totals} totalVendido={totalVendido} pelobanco={temBancoTrabalho} semForma={semForma} onChanged={() => void loadAll()} />}
       </section>
 
       <UltimasCompras userId={user.id} versao={versaoCompras} onChanged={() => void loadAll()} />

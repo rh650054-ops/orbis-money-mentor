@@ -95,8 +95,8 @@ select t.verdade('E1 the widget waits for the app (session lock)', dblink_is_bus
 select dblink_exec('app', 'commit');
 select * from dblink_get_result('wid') as x(r text);
 select * from dblink_get_result('old') as x(r text);
-select t.verdade('E1 three writers at once: 15 Pix + 20 cash + 5 cash = 40, split kept (Pix 15), 3 sales, 3 approaches',
-  (select achieved_amount = 40 and valor_pix = 15 and valor_dinheiro = 25 from pg_temp.bloco(pg_temp.u('tres'), 0))
+select t.verdade('E1 three writers at once: 15 Pix + 20 from the widget (form open, in the Pix bucket since 02/01) + 5 cash = 40, 3 sales, 3 approaches',
+  (select achieved_amount = 40 and valor_pix = 35 and valor_dinheiro = 5 from pg_temp.bloco(pg_temp.u('tres'), 0))
   and (select sales_count = 3 and approaches_count = 3 from public.challenge_blocks where session_id = :'e_s' and block_index = 0)
   and (select total_sold = 40 from public.challenge_sessions where id = :'e_s'));
 select t.verdade('E1 ...no ajuste was invented from the old phone''s outdated absolute values',

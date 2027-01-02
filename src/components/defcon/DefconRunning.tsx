@@ -18,6 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { avisar } from "@/shared/lib/avisar";
 import { usePixDoBanco, horaDaLeitura } from "@/components/conectar/banco-pix";
 import { useDefconLoadout } from "@/hooks/useDefconLoadout";
+import { chaveDePreco, saborDaVez } from "@/features/contagem-do-dia";
 import { getBrazilDate } from "@/shared/lib/date-utils";
 import { vendasPara } from "@/shared/lib/meta-viavel";
 import { BRAND_COLORS } from "@/shared/lib/theme-colors";
@@ -176,15 +177,23 @@ export function DefconRunning({
 
   // Casa um valor com a tabela: produto + quantas unidades (venda rápida desconta certo
   // mesmo sem a folha de venda aberta: R$ 25 = 2 balas → baixa 2, conta 1 venda)
-  const casarValor = (amount: number): { product_id: string; qty: number } | null => {
-    for (const l of loadout) {
-      const prod = loadoutProducts.find((p) => p.id === l.product_id);
-      if (Math.abs((Number(prod?.sale_price) || 0) - amount) < 0.005) return { product_id: l.product_id, qty: 1 };
-      const t = tiers.find((x) => x.product_id === l.product_id && Math.abs(x.price - amount) < 0.005);
-      if (t) return { product_id: l.product_id, qty: t.qty };
-    }
-    return null;
+  // 02/01/2027: flavours at the same price are one sale ("1" or "2"). It is booked to the one with
+  // most left of what was taken (it was always the first of the load); the count at the end settles it.
+  const candidatos = (amount: number): { product_id: string; nome: string; qty: number }[] => loadout.flatMap((l) => {
+    const p1 = Number(loadoutProducts.find((p) => p.id === l.product_id)?.sale_price) || 0;
+    const qtds = [...(p1 > 0 && Math.abs(p1 - amount) < 0.005 ? [1] : []), ...tiers.filter((t) => t.product_id === l.product_id && Math.abs(t.price - amount) < 0.005).map((t) => t.qty)];
+    return qtds.map((qty) => ({ product_id: l.product_id, nome: l.product_name, qty }));
+  });
+  const casarValor = (amount: number): { product_id: string; nome: string; qty: number; varios: boolean } | null => {
+    const cands = candidatos(amount);
+    const iguais = cands.filter((c) => c.qty === cands[0]?.qty);
+    const vez = saborDaVez(iguais.map((c) => c.product_id), loadout);
+    const c = iguais.find((x) => x.product_id === vez);
+    return c ? { ...c, varios: iguais.length > 1 } : null;
   };
+  // the whole load sells at the same price and combos: no flavour is ever asked on the street
+  const mesmoPreco = useMemo(() => loadout.length > 1 && new Set(loadout.map((l) => chaveDePreco(
+    Number(loadoutProducts.find((p) => p.id === l.product_id)?.sale_price) || 0, tiers.filter((t) => t.product_id === l.product_id)))).size === 1, [loadout, loadoutProducts, tiers]);
   const tiersQty = (amount: number): number => casarValor(amount)?.qty ?? 1;
   // saleValue guarda O QUE ELE DIGITOU ("20", "20,50"), não dígitos crus.
   // Digitou 20 = R$ 20. A vírgula é dele, quando ele quiser (Lucas, 10/09).
@@ -192,18 +201,8 @@ export function DefconRunning({
   // de venda apagavam. Ver o histórico completo em shared/lib/dinheiro.ts.
   const saleValorNum = reaisDeTexto(saleValue);
   // Casa o valor com a tabela: [{product, qty}] — prioriza o produto já selecionado
-  const casado = useMemo(() => {
-    if (!(saleValorNum > 0) || loadout.length === 0) return null;
-    const cands: { product_id: string; nome: string; qty: number }[] = [];
-    for (const l of loadout) {
-      const prod = loadoutProducts.find((p) => p.id === l.product_id);
-      const p1 = Number(prod?.sale_price) || 0;
-      if (p1 > 0 && Math.abs(p1 - saleValorNum) < 0.005) cands.push({ product_id: l.product_id, nome: l.product_name, qty: 1 });
-      for (const t of tiers) if (t.product_id === l.product_id && Math.abs(t.price - saleValorNum) < 0.005) cands.push({ product_id: l.product_id, nome: l.product_name, qty: t.qty });
-    }
-    if (!cands.length) return null;
-    return cands.find((c) => c.product_id === selectedProductId) ?? cands[0]!;
-  }, [saleValorNum, loadout, loadoutProducts, tiers, selectedProductId]);
+  const casado = useMemo(() => (saleValorNum > 0 ? casarValor(saleValorNum) : null),
+    [saleValorNum, loadout, loadoutProducts, tiers]); // eslint-disable-line react-hooks/exhaustive-deps
   // Casou → produto e quantidade seguem a tabela
   useEffect(() => {
     if (casado) { setSelectedProductId(casado.product_id); setSaleQty(casado.qty); }
@@ -293,7 +292,7 @@ export function DefconRunning({
   const registerSale = (amount: number, method: "dinheiro" | "pix" | "cartao" = "dinheiro", qty = 1, productId?: string | null) => {
     // Baixa do estoque na QUANTIDADE da venda (vendeu 2, baixa 2): vai junto com a
     // venda e o banco faz a baixa (e desfaz se a venda for apagada).
-    const pid = productId ?? selectedProductId;
+    const pid = productId ?? selectedProductId ?? (mesmoPreco ? saborDaVez(loadout.map((l) => l.product_id), loadout) : null);
     const produto = !onboardingMode && pid ? { id: pid, qty: Math.max(1, qty) } : null;
     onAddSale(amount, method, produto); // 1 venda, 1 abordagem — mesmo sendo combo de 2 unidades
     if (produto) setTimeout(() => { void recarregarCarga(); }, 1500);
@@ -913,8 +912,8 @@ export function DefconRunning({
               <div className="rounded-[14px] border p-3.5 flex items-center gap-3" style={{ borderColor: "rgba(61,214,140,.30)", background: "rgba(61,214,140,.07)" }}>
                 <span className="w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0" style={{ background: "rgba(61,214,140,.16)" }}><Check className="w-4 h-4" style={{ color: "var(--orbis-ok)" }} strokeWidth={2.8} /></span>
                 <span className="flex-1 min-w-0">
-                  <b className="block text-[14px] font-semibold truncate">{casado.qty} × {casado.nome}</b>
-                  <small className="block text-[12px] mt-0.5" style={{ color: "var(--orbis-fg-2)" }}>Está na sua tabela · sai {casado.qty} do estoque</small>
+                  <b className="block text-[14px] font-semibold truncate">{casado.varios ? `${casado.qty} ${casado.qty === 1 ? "unidade" : "unidades"}` : `${casado.qty} × ${casado.nome}`}</b>
+                  <small className="block text-[12px] mt-0.5" style={{ color: "var(--orbis-fg-2)" }}>{casado.varios ? "O sabor você conta no fim do dia" : `Está na sua tabela · sai ${casado.qty} do estoque`}</small>
                 </span>
               </div>
             )}
@@ -929,7 +928,7 @@ export function DefconRunning({
                       style={saleQty === n ? { background: "var(--orbis-gold)", color: "#1A1200" } : { border: "1px solid rgba(245,184,0,.3)", color: "var(--orbis-gold)" }}>{n}</button>
                   ))}
                 </div>
-                {loadout.length >= 2 && (
+                {loadout.length >= 2 && !mesmoPreco && (
                   <div className="flex flex-wrap gap-2 mt-3">
                     {loadout.map((item) => (
                       <button key={item.id} type="button" onClick={() => setSelectedProductId(item.product_id)}
@@ -1373,7 +1372,7 @@ export function DefconRunning({
                           {formatCurrency(Number(s.amount) || 0)}
                         </span>
                         <span className="text-[11px] font-mono text-muted-foreground leading-tight flex items-center gap-1.5">
-                          {methodLabel(s.method)}
+                          {s.forma_aberta ? "Vant Quick" : methodLabel(s.method)}
                           {s.late && (
                             <span
                               className="px-1.5 py-px rounded-full text-[10px] font-bold text-white"

@@ -37,7 +37,8 @@ export function MercadoriaDoDia({ estado, carga, editando, onVerEstoque, onRepor
   const ordenada = [...carga].sort((a, b) => b.levou * b.preco - a.levou * a.preco);
   const principal = ordenada[0];
   const outros = ordenada.slice(1);
-  const faltando = carga.filter((c) => statusDe(c) !== "ok");
+  const aContar = estado !== "antes" && carga.some((c) => c.aContar);
+  const faltando = carga.filter((c) => !(aContar && c.aContar) && statusDe(c) !== "ok");
   const kpi = (k: string, v: string) => (
     <div className="rounded-[12px] px-2.5 py-2" style={{ background: "rgba(0,0,0,.35)", border: "1px solid var(--orbis-line)" }}>
       <p className="text-[10px] font-bold uppercase tracking-[.08em]" style={{ color: "var(--orbis-fg-3)" }}>{k}</p>
@@ -60,14 +61,15 @@ export function MercadoriaDoDia({ estado, carga, editando, onVerEstoque, onRepor
             <div className="flex items-center gap-3">
               <span className="w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0" style={{ background: "#1b1a17", color: "var(--orbis-fg-2)" }}><Package className="w-[18px] h-[18px]" strokeWidth={2} /></span>
               <span className="flex-1 min-w-0">
-                <b className="block text-[14.5px] font-extrabold truncate">{estado === "rodando" ? `Saíram ${vend} de ${tot}` : principal.nome}</b>
+                <b className="block text-[14.5px] font-extrabold truncate">{estado === "rodando" || aContar ? `Saíram ${vend} de ${tot}` : principal.nome}</b>
                 <small className="block text-[12px] mt-0.5 truncate" style={{ color: "var(--orbis-fg-3)" }}>
-                  {estado === "rodando" ? carga.map((c) => `${c.nome} ${c.vendeu} de ${c.levou}`).join(" · ")
+                  {aContar ? (estado === "rodando" ? "o sabor você conta no fim do dia" : "falta contar o que voltou de cada sabor")
+                    : estado === "rodando" ? carga.map((c) => `${c.nome} ${c.vendeu} de ${c.levou}`).join(" · ")
                     : estado === "encerrado" ? `${vend} unidades vendidas hoje${faltando.length ? ` · ${faltando.map((c) => c.nome.toLowerCase()).join(", ")} ${faltando.length === 1 ? "acabou" : "acabaram"}` : ""}`
                     : "produto principal de hoje"}
                 </small>
               </span>
-              {estado === "rodando"
+              {estado === "rodando" || aContar
                 ? <span className="text-right shrink-0"><b className="orbis-num block text-[15px] font-extrabold">{Math.max(0, tot - vend)}</b><small className="block text-[10.5px] font-semibold" style={{ color: "var(--orbis-fg-3)" }}>restam</small></span>
                 : <Pill s={statusDe(principal)} />}
             </div>
@@ -89,7 +91,7 @@ export function MercadoriaDoDia({ estado, carga, editando, onVerEstoque, onRepor
                 {entra - custo > 0 && <span>sobra <b style={{ color: "var(--orbis-ok)" }}>{brl0(entra - custo)}</b></span>}
               </div>
             )}
-            {estado !== "rodando" && outros.length > 0 && (
+            {estado !== "rodando" && !aContar && outros.length > 0 && (
               <div className="mt-3 pt-3 space-y-2.5" style={{ borderTop: "1px solid var(--orbis-line)" }}>
                 {outros.map((c) => (
                   <div key={c.nome} className="flex items-center gap-2.5">
