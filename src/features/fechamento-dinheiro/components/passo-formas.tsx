@@ -21,7 +21,7 @@ interface Props {
 
 export function PassoFormas({ vendeu, formas, preenchido, bancoSemLeitura, pedindo, naoPagaram, onFormas, onNaoPagaram, onDepois }: Props) {
   const { falta } = contaDasFormas(vendeu, formas);
-  const botao = "h-10 px-3.5 rounded-lg text-[13px] font-semibold active:scale-[0.98] transition-transform";
+  const botao = "h-11 px-3 rounded-lg text-[13px] whitespace-nowrap font-semibold active:scale-[0.98] transition-transform";
   return (
     <div id="passo-dinheiro" className={`rounded-xl bg-card border px-3.5 py-3.5 space-y-3 scroll-mt-24 ${pedindo ? "border-primary" : "border-primary/45"}`}>
       <div>
@@ -34,7 +34,7 @@ export function PassoFormas({ vendeu, formas, preenchido, bancoSemLeitura, pedin
       {pedindo && falta > 0 && !naoPagaram && (
         <div className="flex items-center justify-between gap-2">
           <button type="button" onClick={onNaoPagaram} className={`${botao} bg-muted text-foreground`}>Não me pagaram o resto</button>
-          <button type="button" onClick={onDepois} className={`${botao} text-muted-foreground`}>Deixar pra depois</button>
+          <button type="button" onClick={onDepois} className={`${botao} !px-1 text-muted-foreground`}>Deixar pra depois</button>
         </div>
       )}
     </div>
