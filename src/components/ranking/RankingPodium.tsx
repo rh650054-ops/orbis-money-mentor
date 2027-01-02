@@ -1,7 +1,7 @@
 import { LeaderboardEntry } from "@/hooks/useLeaderboard";
 import { getTier } from "./tier";
 import { presenceInfo } from "@/shared/lib/presence";
-import { AvatarRanking, BolinhaOnline, EscudoNoCanto, NomeComSelo } from "./AvatarRanking";
+import { AvatarRanking, BolinhaOnline, EscudoNoCanto, NomeComSelo, Presenca } from "./AvatarRanking";
 import { Crown, Swords } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -86,6 +86,7 @@ function Col({ entry, position, avatarSize, barHeight, champion, green, formatCu
           className="text-[13px] font-black mt-2 px-0.5" style={{ color: avatarColor }}><ClaSelo userId={entry.user_id} tamanho={17} /></NomeComSelo>
         <p className="text-white text-[14px] font-black">{formatCurrency(entry.faturamento_total_mes || 0)}</p>
         <p className="text-[10px] font-black tracking-wider" style={{ color: avatarColor }}>{tier.label}</p>
+        <Presenca visto={entry.last_active_at} className="justify-center" />
       </button>
       <DesafiarPodio uid={entry.user_id} champion={champion} />
       <div

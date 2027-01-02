@@ -5,7 +5,7 @@ import { Zap } from "lucide-react";
 import { presenceInfo } from "@/shared/lib/presence";
 import { ClaSelo } from "@/app/so-web";
 import type { LeaderboardEntry } from "@/hooks/useLeaderboard";
-import { AvatarRanking, BolinhaOnline, EscudoNoCanto, NomeComSelo } from "./AvatarRanking";
+import { AvatarRanking, BolinhaOnline, EscudoNoCanto, NomeComSelo, Presenca } from "./AvatarRanking";
 import { getTier } from "./tier";
 
 const FORA = { color: "#9a9aa2", glow: "rgba(140,140,150,0.25)", label: "", icon: "" };
@@ -41,6 +41,8 @@ export function LadoDuelo({ entry, position, tag, tamanho = 78, formatCurrency }
         {position ? <>#{position} · <span className="font-black tracking-wider" style={{ color: tier.color }}>{tier.label}</span></> : "ainda fora do ranking"}
       </p>
       <p className="text-white text-[15px] font-black mt-0.5">{formatCurrency(entry.faturamento_total_mes || 0)}</p>
+      {/* only the target: you already know where you are */}
+      {tag === "ALVO" && <Presenca visto={entry.last_active_at} className="justify-center" />}
     </div>
   );
 }
