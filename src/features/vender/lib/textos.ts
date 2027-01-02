@@ -10,6 +10,16 @@ const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 export const rotuloDoDia = (iso: string, hoje: string) =>
   iso === hoje ? "hoje" : `${SEMANA[new Date(`${iso}T12:00:00`).getDay()] ?? ""} ${iso.slice(8, 10)}`;
 
+/** "Lido às 14:48"; a reading from another day also says which. */
+export function quandoLeu(iso: string | null): string {
+  if (!iso) return "Aguardando o banco";
+  const tz = { timeZone: "America/Sao_Paulo" } as const;
+  const dia = (d: Date) => d.toLocaleDateString("pt-BR", { ...tz, day: "2-digit", month: "2-digit" });
+  const d = new Date(iso);
+  const hora = d.toLocaleTimeString("pt-BR", { ...tz, hour: "2-digit", minute: "2-digit" });
+  return dia(d) === dia(new Date()) ? `Lido às ${hora}` : `Lido em ${dia(d)}, às ${hora}`;
+}
+
 /** "11 no Pix e 2 na maquininha"; before the new function is live, only the count. */
 export function origemDasEntradas(d: DiaConc): string {
   if (d.qtd <= 0) return "nenhuma entrada ainda";

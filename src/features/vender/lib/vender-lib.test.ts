@@ -3,10 +3,10 @@ import { vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 import type { DiaConc } from "../types";
 import { conciliacaoSchema } from "../types";
-import { contaDoDia, diaDoHeroi, resumoSemana, type ContaDoDia } from "./conciliacao";
+import { contaDoDia, diaDoHeroi, marcarSemLeitura, resumoSemana, type ContaDoDia } from "./conciliacao";
 import { papelNasVendas, statusDoBanco } from "./bancos";
 import { dicasDoDia } from "./dicas";
-import { avisoDaSobra, origemDasEntradas, rotuloDoDia, statusDoDia } from "./textos";
+import { avisoDaSobra, origemDasEntradas, quandoLeu, rotuloDoDia, statusDoDia } from "./textos";
 
 const dia = (p: Partial<DiaConc>): DiaConc => ({ dia: "2026-10-17", fez: 300, dinheiro: 0, caiu: 300, depois: 0, pessoal: 0, qtd: 3, conferido: true, ...p });
 
@@ -43,6 +43,14 @@ describe("a conta do dia", () => {
     expect(contaDoDia(dia({ caiu: null, dinheiro: 40 }))).toMatchObject({ caiu: null, falta: 0, sobra: 0 });
   });
 
+  it("bank stopped: from the last reading on, an empty day is unknown and never counted as missing", () => {
+    const dias = [dia({ dia: "2026-10-18", caiu: 0, dinheiro: 100 }), dia({ dia: "2026-10-17", caiu: 0 }), dia({ dia: "2026-10-16", caiu: 0 }), dia({ dia: "2026-10-15", caiu: 300 })];
+    const m = marcarSemLeitura(dias, "2026-10-17T15:00:00Z");
+    expect(m.map((d) => d.caiu)).toEqual([null, null, 0, 300]);
+    expect(resumoSemana(m)).toMatchObject({ vendido: 1200, caiu: 300, dinheiro: 100, falta: 300, semLeitura: 500 });
+    expect(marcarSemLeitura(dias, null).map((d) => d.caiu)).toEqual([null, null, null, 300]);
+  });
+
   it("hero = today, or yesterday's Foco when today has no sales", () => {
     const dias = [dia({ dia: "2026-10-18", fez: 0, caiu: 20 }), dia({ dia: "2026-10-17" })];
     expect(diaDoHeroi(dias, "2026-10-18").dia).toBe("2026-10-17");
@@ -51,7 +59,7 @@ describe("a conta do dia", () => {
 
   it("week: cash apart from the bank, and what is left over on one day does not hide what is missing on another", () => {
     const t = resumoSemana([dia({ fez: 300, dinheiro: 50, caiu: 200 }), dia({ fez: 100, caiu: 150 }), dia({ fez: 0, caiu: 90 })]);
-    expect(t).toEqual({ vendido: 400, caiu: 350, dinheiro: 50, semForma: 0, falta: 50, sobra: 50, dias: 2 });
+    expect(t).toEqual({ vendido: 400, caiu: 350, dinheiro: 50, semForma: 0, falta: 50, sobra: 50, semLeitura: 0, dias: 2 });
   });
 
   it("works with the function that is live today (none of the new fields)", () => {
@@ -76,6 +84,12 @@ describe("as palavras da tela", () => {
     expect(avisoDaSobra(contaDoDia(dia({})), true)).toBeNull();
     expect(avisoDaSobra(contaDoDia(dia({ caiu: 340 })), true)?.apoio).not.toMatch(/dinheiro/);
     expect(avisoDaSobra(contaDoDia(dia({ dinheiro: 250, caiu: 130 })), true)?.apoio).toMatch(/dinheiro/);
+  });
+
+  it("a reading from another day says which day", () => {
+    expect(quandoLeu(null)).toBe("Aguardando o banco");
+    expect(quandoLeu(new Date().toISOString())).toMatch(/^Lido às \d\d:\d\d$/);
+    expect(quandoLeu("2026-10-17T15:00:00Z")).toBe("Lido em 17/10, às 12:00");
   });
 
   it("names where the entries came from, and the day", () => {

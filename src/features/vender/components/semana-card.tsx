@@ -32,9 +32,9 @@ export function SemanaCard({ dias, hoje }: { dias: DiaConc[]; hoje: string }) {
         <Quadro valor={t.dinheiro} texto="em dinheiro" cor={COR_PARTE.dinheiro} corValor={COR.texto} />
         <Quadro valor={t.falta} texto="falta" cor={COR_PARTE.falta} tracejada corValor={t.falta >= 1 ? COR.coral : COR.apagado} />
       </div>
-      {(t.semForma >= 1 || t.sobra >= 1) && (
+      {(t.semForma >= 1 || t.sobra >= 1 || t.semLeitura >= 1) && (
         <p className="text-[12px] leading-snug mb-2" style={{ color: COR.apagado }}>
-          {[t.semForma >= 1 ? `${inteiro(t.semForma)} sem forma ainda` : "", t.sobra >= 1 ? `${inteiro(t.sobra)} que caíram a mais, pra conferir` : ""].filter(Boolean).join(" · ")}
+          {[t.semLeitura >= 1 ? `${inteiro(t.semLeitura)} sem leitura do banco` : "", t.semForma >= 1 ? `${inteiro(t.semForma)} sem forma ainda` : "", t.sobra >= 1 ? `${inteiro(t.sobra)} que caíram a mais, pra conferir` : ""].filter(Boolean).join(" · ")}
         </p>
       )}
       {lista.map((d) => {
@@ -51,7 +51,8 @@ export function SemanaCard({ dias, hoje }: { dias: DiaConc[]; hoje: string }) {
             <div className="mt-1.5" style={{ width: `${Math.max(12, Math.round((c.vendido / maior) * 100))}%` }}>
               <BarraPartes altura={9} partes={[
                 { valor: c.caiu ?? 0, cor: COR_PARTE.banco }, { valor: Math.max(0, c.dinheiro - c.sobra), cor: COR_PARTE.dinheiro }, { valor: c.semForma, cor: COR_PARTE.mudo },
-                { valor: c.falta, cor: ehHoje ? COR_PARTE.aberto : COR_PARTE.falta, tracejada: true }]} />
+                { valor: c.falta, cor: ehHoje ? COR_PARTE.aberto : COR_PARTE.falta, tracejada: true },
+                { valor: c.caiu === null ? Math.max(0, c.vendido - c.dinheiro - c.semForma) : 0, cor: COR_PARTE.mudo, tracejada: true }]} />
             </div>
           </div>
         );

@@ -18,7 +18,8 @@ import { useAtualizarAgoraMutation } from "../api/use-vender-mutations";
 import { useLigarBanco } from "../api/use-ligar-banco";
 import { useRetornoDoBanco } from "../api/use-retorno-do-banco";
 import { useLeituraAoAbrir } from "../api/use-leitura-ao-abrir";
-import { diaDoHeroi } from "../lib/conciliacao";
+import type { DiaConc } from "../types";
+import { diaDoHeroi, marcarSemLeitura } from "../lib/conciliacao";
 import { dicasDoDia } from "../lib/dicas";
 import { statusDoBanco } from "../lib/bancos";
 import { Cabecalho } from "../components/cabecalho";
@@ -107,25 +108,28 @@ export default function VenderPage() {
   }
 
   // C) with bank
-  const conc = concQ.data;
-  const heroi = conc ? diaDoHeroi(conc.dias, conc.hoje) : null;
-  const nomes = d.bancos.map((b) => b.institution_name);
-  const atualizarAgora = () => atualizar.mutate();
-  // a sales bank waiting for the seller goes to the top; with no other one reading, today is unknown, not zero
+  // a sales bank waiting for the seller goes to the top; with none reading, the days since are unknown, not zero
   const deVenda = d.bancos.filter((b) => b.papel !== "pessoal");
   const parados = deVenda.filter((b) => statusDoBanco(b.status, b.last_synced_at).autorizar);
-  const semLeitura = parados.length > 0 && parados.length === deVenda.length && (heroi?.caiu ?? 0) === 0;
+  const tudoParado = parados.length > 0 && parados.length === deVenda.length;
+  const ultimaVenda = deVenda.map((b) => b.last_synced_at).filter((x): x is string => !!x).sort().pop() ?? null;
+  const conc = concQ.data;
+  const lidos = (l: DiaConc[]) => (tudoParado ? marcarSemLeitura(l, ultimaVenda) : l);
+  const dias = lidos(conc?.dias ?? []);
+  const heroi = conc ? lidos([diaDoHeroi(dias, conc.hoje)])[0] ?? null : null;
+  const nomes = d.bancos.map((b) => b.institution_name);
+  const atualizarAgora = () => atualizar.mutate();
 
   return (
     <div className="max-w-md mx-auto flex flex-col gap-5" style={{ color: COR.texto }}>
       {cabecalho}
       {parados.map((b) => <BancoDesconectado key={b.id} banco={b} ligando={banco.ligando} onAutorizar={() => void banco.ligar(b.item_id)} />)}
       {heroi && conc
-        ? <HeroiCaiu semLeitura={semLeitura} dia={heroi} ehHoje={heroi.dia === conc.hoje} ultimaLeitura={conc.ultima_leitura} bancos={nomes}
+        ? <HeroiCaiu semLeitura={tudoParado} dia={heroi} ehHoje={heroi.dia === conc.hoje} ultimaLeitura={tudoParado ? ultimaVenda : conc.ultima_leitura} bancos={nomes}
             dicas={dicasDoDia(heroi)} atualizando={atualizar.isPending} onAtualizar={atualizarAgora} />
         : <SkeletonCard />}
       {conc && heroi && <UltimasEntradas entradas={(conc.ultimas ?? []).filter((e) => e.dia === heroi.dia)} />}
-      {conc && <SemanaCard dias={conc.dias} hoje={conc.hoje} />}
+      {conc && <SemanaCard dias={dias} hoje={conc.hoje} />}
       <ComprovanteCard />
       {banco.precisaExtra && <BancoExtra usados={d.bancos.length} email={user.email} onFechar={banco.fecharExtra} />}
       <OndeRecebe bancos={d.bancos} ligando={banco.ligando} onLigar={() => void banco.ligar()}
