@@ -9,8 +9,8 @@
    - Inteligência: "agora" e "seu melhor ponto" (histórico próprio).
    ============================================================ */
 import { useMarcarPasso } from "@/components/jornada/useJornada";
-import { useEffect, useMemo, useState } from "react";
-import { Navigation, LocateFixed, Flame, Loader2, MapPin, Search, Check, ChevronDown, Trophy, X, Radar } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Navigation, LocateFixed, Flame, Loader2, MapPin, Search, Check, ChevronDown, Trophy, X, Radar, RotateCcw } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { travaPro, useAcessoQuery } from "@/shared/api/acesso";
 import { TelaSoPro } from "@/shared/components/pro/tela-so-pro";
@@ -231,6 +231,9 @@ function SpotFinderTela() {
   const [meus, setMeus] = useState<Meu[]>([]);
   const [naRua, setNaRua] = useState(0);
   const [nota, setNota] = useState<string | null>(null);
+  // 02/01/2027: a search that FAILED is not "no traffic lights here". Keeps what to run again.
+  const [falhou, setFalhou] = useState<{ deNovo: () => void } | null>(null);
+  const pedido = useRef(0); // only the latest search may write on the screen
   const [cidades, setCidades] = useState<Cidade[]>([]);
   const [escolhendoCidade, setEscolhendoCidade] = useState(false);
 
@@ -251,20 +254,28 @@ function SpotFinderTela() {
   }, [user]);
 
   const carregar = async (c: { lat: number; lng: number }, r: number) => {
+    const meu = ++pedido.current;
     setLoading(true);
     setNota(null);
+    setFalhou(null);
     try {
-      const { data } = await (supabase as any).rpc("caca_sinais_quentes", { p_lat: c.lat, p_lng: c.lng, p_raio_km: r });
+      // rpc() does not throw when the server refuses or takes too long: the failure comes in "error"
+      const { data, error } = await (supabase as any).rpc("caca_sinais_quentes", { p_lat: c.lat, p_lng: c.lng, p_raio_km: r });
+      if (meu !== pedido.current) return;
+      if (error) throw error;
       const lista = (((data as any[]) || []) as Sinal[]).map((s) => ({
         ...s, distancia_km: Number(s.distancia_km), score: Number(s.score),
         rs_hora: s.rs_hora != null ? Number(s.rs_hora) : null, total: s.total != null ? Number(s.total) : null,
       }));
       setSinais(lista);
       if (lista.length === 0) setNota("Nenhum semáforo mapeado por aqui. Aumenta o raio ou busca por uma avenida principal.");
-    } catch (e: any) {
-      toast({ title: "Erro ao buscar sinais", description: e?.message ?? "Tente de novo.", variant: "destructive" });
+    } catch (e) {
+      if (meu !== pedido.current) return;
+      avisar.erro("SpotFinder: buscar sinais", e);
+      setSinais([]);
+      setFalhou({ deNovo: () => { void carregar(c, r); } });
     } finally {
-      setLoading(false);
+      if (meu === pedido.current) setLoading(false);
     }
   };
 
@@ -294,10 +305,12 @@ function SpotFinderTela() {
     if (!c0) { setEscolhendoCidade(true); toast({ title: "Escolhe a cidade primeiro" }); return; }
     setLoading(true);
     setNota(null);
+    setFalhou(null);
     try {
       const t = termo.trim();
       if (t.length >= 3) {
-        const { data } = await (supabase as any).rpc("caca_buscar_lugar", { p_city: c0, p_uf: u0, p_termo: t });
+        const { data, error } = await (supabase as any).rpc("caca_buscar_lugar", { p_city: c0, p_uf: u0, p_termo: t });
+        if (error) throw error;
         const row = (data as any[])?.[0];
         if (!row) {
           setLoading(false);
@@ -309,15 +322,17 @@ function SpotFinderTela() {
         await carregar(c, raio);
         return;
       }
-      const { data } = await (supabase as any).rpc("caca_cidade_centro", { p_city: c0, p_uf: u0 });
+      const { data, error } = await (supabase as any).rpc("caca_cidade_centro", { p_city: c0, p_uf: u0 });
+      if (error) throw error;
       const row = (data as any[])?.[0];
       if (!row) { setLoading(false); setNota(`${c0} ainda não está mapeada. Use o GPS ou escolha outra cidade.`); setEscolhendoCidade(true); return; }
       const c = { lat: Number(row.lat), lng: Number(row.lng) };
       setCenter(c); setOrigem("cidade"); setOrigemLabel(`centro de ${c0}`);
       await carregar(c, Math.max(raio, 5));
-    } catch (e: any) {
+    } catch (e) {
       setLoading(false);
-      toast({ title: "Erro", description: e?.message ?? "Falha ao buscar", variant: "destructive" });
+      avisar.erro("SpotFinder: achar o lugar", e);
+      setFalhou({ deNovo: () => { void buscar(c0, u0, termo); } });
     }
   };
 
@@ -514,11 +529,21 @@ function SpotFinderTela() {
         <div className="rounded-[14px] px-4 py-3 text-xs text-center" style={{ background: "#0e0e10", border: "1px solid #22201a", color: "#b3ab9c" }}>{nota}</div>
       )}
 
+      {falhou && !loading && (
+        <div role="alert" className="rounded-[18px] p-5 text-center" style={{ background: "#0e0e10", border: "1px solid #22201a" }}>
+          <p className="text-sm text-foreground font-bold">Não consegui buscar os semáforos agora</p>
+          <p className="text-[12.5px] leading-snug mt-1" style={{ color: "#b3ab9c" }}>A busca falhou. Não quer dizer que não tem semáforo por aqui.</p>
+          <button type="button" onClick={falhou.deNovo} className="mt-3.5 w-full h-[52px] rounded-[16px] flex items-center justify-center gap-2 text-[14px] font-black active:scale-[0.98] transition-transform" style={{ background: GOLD, color: "#1a1305" }}>
+            <RotateCcw className="w-4 h-4" strokeWidth={2.6} /> TENTAR DE NOVO
+          </button>
+        </div>
+      )}
+
       {!loading && user && sinais.map((s, i) => (
         <CardSinal key={s.osm_id} s={s} pos={i + 1} cidade={city} onDuracao={informarDuracao} onJaVendi={jaVendi} />
       ))}
 
-      {!loading && sinais.length === 0 && !center && !nota && (
+      {!loading && sinais.length === 0 && !center && !nota && !falhou && (
         <div className="rounded-[18px] p-5 text-center" style={{ background: "#0e0e10", border: "1px solid #22201a" }}>
           <p className="text-sm text-foreground font-bold">Toque em <span style={{ color: GOLD }}>Perto de mim</span> ou busque uma rua</p>
           <p className="text-[11px] mt-1" style={{ color: "#8a8378" }}>18 mil semáforos em 63 cidades, com o nome do cruzamento. Quanto mais gente marca o ponto no fim do DEFCON, mais esperto fica.</p>
