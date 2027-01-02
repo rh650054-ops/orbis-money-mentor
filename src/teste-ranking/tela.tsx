@@ -13,6 +13,8 @@ const ESTADOS = [["vendeu", "Já vendeu"], ["sem", "Sem venda"], ["cheio-sem", "
 // same shell as src/app/layout.tsx (mobile)
 const nav = [["Dashboard", Home], ["Foco", Zap], ["Vender", DollarSign], ["Relatório", BarChart3], ["Perfil", UserCircle]] as const;
 const limpo = new URLSearchParams(location.search).has("limpo");
+// the cloud browser is never narrower than 500: this zoom gives the layout of a 390 px phone
+if (limpo) document.documentElement.style.zoom = String(window.innerWidth / 390);
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={new QueryClient()}>
     <MemoryRouter initialEntries={["/ranking"]}>
