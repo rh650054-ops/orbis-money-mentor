@@ -81,10 +81,11 @@ export function LinhaDoRanking({ entry, position, isMe, subtitle, suspect, forma
             {lider && <span className="ml-1.5 shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded" style={{ background: "#F5B800", color: "#1a1305" }}>LEVA O PRÊMIO</span>}
           </NomeComSelo>
           <p className="text-[10px] truncate" style={{ color: tier.color }}>
-            {/* online first: on a narrow phone the end of the line is cut, and the league is already in the divider.
-                On your own line what matters first is how much is missing. */}
-            {pres.label && !isMe && <><Presenca visto={entry.last_active_at} /> · </>}
-            {subtitle}
+            {/* In the list the divider right above already names the league, and on a narrow phone it got cut: the line is
+                for online or not. The race has no divider, so there it keeps the league. Your own line starts with how much is missing. */}
+            {pres.label && !isMe && <Presenca visto={entry.last_active_at} />}
+            {pres.label && !isMe && parada && " · "}
+            {(isMe || parada || !pres.label) && subtitle}
             {pres.label && isMe && <> · <Presenca visto={entry.last_active_at} /></>}
           </p>
         </div>
