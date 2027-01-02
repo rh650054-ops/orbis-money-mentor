@@ -8,7 +8,7 @@ import { formatCurrency } from "@/shared/lib/utils";
  * The server keeps the sale in defcon_vendas_desfeitas (audit, restorable); a bank entry is never
  * touched.
  */
-export interface VendaLinha { id?: string | null; amount?: number | string | null; method?: string | null; created_at?: string | null; late?: boolean | null }
+export interface VendaLinha { id?: string | null; amount?: number | string | null; method?: string | null; created_at?: string | null; late?: boolean | null; forma_aberta?: boolean | null }
 
 const JANELA_MS = 8000;
 
@@ -40,7 +40,7 @@ export function DesfazerUltimaVenda({ vendas, onDesfazer, escondido }: { vendas:
   useEffect(() => { setAgora(Date.now()); }, [vendas]);
 
   if (!alvo || escondido) return null;
-  const metodo = alvo.method === "pix" ? "Pix" : alvo.method === "cartao" ? "cartão" : "dinheiro";
+  const metodo = alvo.forma_aberta ? "Vant Quick" : alvo.method === "pix" ? "Pix" : alvo.method === "cartao" ? "cartão" : "dinheiro";
   return (
     <div className="fixed inset-x-0 z-[60] flex justify-center pointer-events-none" style={{ bottom: "calc(env(safe-area-inset-bottom) + 96px)" }}>
       <button

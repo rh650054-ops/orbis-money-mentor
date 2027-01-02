@@ -1,11 +1,9 @@
 import { useState } from "react";
 import { Check, Loader2, PencilLine, X } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/shared/hooks/use-toast";
 import { formatCurrency } from "@/shared/lib/utils";
 import { MoneyInput } from "@/shared/ui/money-input";
-import { syncLeaderboardRevenue } from "@/utils/syncDailySales";
-import { ajustarDinheiro } from "./ajustar-dinheiro-conta";
+import { salvarDinheiroDoDia } from "./salvar-dinheiro-do-dia";
 
 /**
  * Cash ("Dinheiro") of one day, editable in place (Mohamed 21/10). The bank never sees
@@ -24,31 +22,12 @@ export function AjustarDinheiro({ userId, date, valor, onSaved }: { userId: stri
   const salvar = async () => {
     setSalvando(true);
     try {
-      const { data: row, error: selErr } = await supabase
-        .from("daily_sales")
-        .select("id, cash_sales, pix_sales, card_sales, total_profit, total_debt")
-        .eq("user_id", userId)
-        .eq("date", date)
-        .maybeSingle();
-      if (selErr) throw selErr;
-      if (!row) throw new Error("sem dia");
-      const r = row as { id: string; cash_sales: number | null; pix_sales: number | null; card_sales: number | null; total_profit: number | null; total_debt: number | null };
-      const c = ajustarDinheiro({
-        cash: Number(r.cash_sales) || 0, pix: Number(r.pix_sales) || 0, card: Number(r.card_sales) || 0,
-        caiu: Number(r.total_profit) || 0, debt: Number(r.total_debt) || 0,
-      }, novo);
+      const c = await salvarDinheiroDoDia(userId, date, novo);
       if (c.acimaDoVendido > 0) {
         // a cash adjustment never creates a sale (04/12): nothing is written
         toast({ title: "Dinheiro maior que o vendido no dia", description: `Passou ${formatCurrency(c.acimaDoVendido)} do que foi vendido. Se foi venda, registre como venda.`, variant: "destructive" });
         return;
       }
-      const { error } = await supabase
-        .from("daily_sales")
-        .update({ cash_sales: c.cash, pix_sales: c.pix, card_sales: c.card, total_profit: c.caiu, total_debt: c.debt, unpaid_sales: c.debt > 0 ? 1 : 0, updated_at: new Date().toISOString() } as never)
-        .eq("id", r.id);
-      if (error) throw error;
-      try { await (supabase as any).rpc("banco_reconciliar_me"); } catch { /* no bank: nothing to do */ }
-      await syncLeaderboardRevenue(userId);
       toast({ title: "Dinheiro ajustado ✓", description: formatCurrency(novo) });
       setEditando(false);
       onSaved();

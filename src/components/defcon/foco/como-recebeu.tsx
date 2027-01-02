@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { avisar } from "@/shared/lib/avisar";
 import { formatCurrency } from "@/shared/lib/utils";
 import { BRAND_COLORS, readThemeColor } from "@/shared/lib/theme-colors";
+import { getBrazilDate } from "@/shared/lib/date-utils";
 import { syncBlocksToDailySales } from "@/utils/syncDailySales";
 import { useToast } from "@/shared/hooks/use-toast";
 import { brl0, PRESS, type DayTotals } from "./foco-tipos";
@@ -17,13 +18,15 @@ interface Props {
   /** Banco que conta ligado (Open Finance): Pix e cartão vêm do banco e o dinheiro
    *  entra no fim do Foco — nada aqui é editável à mão (Rick, 18/10). */
   pelobanco?: boolean;
+  /** VANT Quick sales of today with no form yet: inside totals.pix, shown apart (02/01/2027) */
+  semForma?: number;
   onChanged: () => void;
 }
 
 const em2Casas = (v: number) => { const n = Math.round((Number(v) || 0) * 100) / 100; return n ? String(n) : ""; };
 const num = (s: string) => Math.round((parseFloat(String(s).replace(",", ".")) || 0) * 100) / 100;
 
-export function ComoRecebeu({ userId, planId, totals, totalVendido, pelobanco = false, onChanged }: Props) {
+export function ComoRecebeu({ userId, planId, totals, totalVendido, pelobanco = false, semForma = 0, onChanged }: Props) {
   const { toast } = useToast();
   const [editando, setEditando] = useState(false);
   const [cash, setCash] = useState("");
@@ -61,6 +64,11 @@ export function ComoRecebeu({ userId, planId, totals, totalVendido, pelobanco = 
         }
       }
       await syncBlocksToDailySales(userId);
+      // he just said the cash by hand: the VANT Quick sales are no longer "sem forma" and the closing starts from it
+      if (semForma > 0) {
+        const { error } = await supabase.from("daily_sales").update({ dinheiro_informado: d } as never).eq("user_id", userId).eq("date", getBrazilDate());
+        if (error) throw error;
+      }
       setEditando(false);
       toast({ title: "Recebimentos atualizados", description: "Dinheiro, cartão e Pix corrigidos." });
       onChanged();
@@ -97,8 +105,14 @@ export function ComoRecebeu({ userId, planId, totals, totalVendido, pelobanco = 
           <div className="grid grid-cols-3 gap-2 mt-3">
             <Forma icon={<Banknote className="w-4 h-4" />} label="Dinheiro" value={totals.cash} total={totalVendido} color={readThemeColor("--success")} />
             <Forma icon={<CreditCard className="w-4 h-4" />} label="Cartão" value={totals.card} total={totalVendido} color={readThemeColor("--violet-soft")} />
-            <Forma icon={<Smartphone className="w-4 h-4" />} label="Pix" value={totals.pix} total={totalVendido} color={BRAND_COLORS.PIX} />
+            <Forma icon={<Smartphone className="w-4 h-4" />} label="Pix" value={Math.max(0, totals.pix - semForma)} total={totalVendido} color={BRAND_COLORS.PIX} />
           </div>
+          {semForma > 0 && (
+            <div className="mt-2 rounded-xl px-4 py-3 flex items-center gap-3" style={{ border: "1px solid var(--orbis-line)", background: "rgba(0,0,0,.35)" }}>
+              <span className="flex-1 text-[12px] leading-snug" style={{ color: "var(--orbis-fg-2)" }}>Pelo Vant Quick. No fim do dia você diz quanto foi em dinheiro.</span>
+              <span className="orbis-num text-[15px] font-bold text-foreground">{formatCurrency(semForma)}</span>
+            </div>
+          )}
           {totals.tips > 0 && (
             <div className="mt-2 rounded-xl px-4 py-3 flex items-center gap-3" style={{ border: "1px solid rgba(245,184,0,.3)", background: "rgba(245,184,0,.06)" }}>
               <Coins className="w-4 h-4 shrink-0" style={{ color: "var(--orbis-gold)" }} />
