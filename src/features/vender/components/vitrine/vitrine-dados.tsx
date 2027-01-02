@@ -30,8 +30,8 @@ export const PLANOS: Record<Plano, DadosPlano> = {
   mensal: { nome: "Pro Mensal", frase: "O banco trabalha pra você", preco: "R$ 49,90", bancos: 1, cta: "Assinar o Pro Mensal", rodape: "R$ 49,90 por mês · cancela quando quiser",
     inclui: "Tudo do Essencial",
     itens: ["A VANT mostra o Pix que caiu e o que falta", "Comprovante de renda e selo no ranking", "Contas em Dia: quanto separar hoje", "Lucro de cada produto e Caça-Sinal", "VANT IA pra vender mais"] },
-  anual: { nome: "Pro Anual", frase: "O app e o nosso time com você", preco: "R$ 34,90", bancos: 2, cta: "Assinar o Pro Anual", rodape: "R$ 418,80 no ano · dá R$ 34,90 por mês",
+  anual: { nome: "Pro Anual", frase: "O app e o nosso time", preco: "R$ 34,90", bancos: 2, cta: "Assinar o Pro Anual", rodape: "R$ 418,80 no ano · dá R$ 34,90 por mês",
     cobranca: { valor: "R$ 418,80 no ano", economia: `R$ ${ECONOMIA_ANUAL} a menos` },
     inclui: "Tudo do Pro Mensal",
-    itens: ["VANT IA sem limite", "Call de 20 min com o time pra deixar tudo pronto", "Call de network todo mês com o Rick e o Mohamed"] },
+    itens: ["VANT IA sem limite", "Call de 20 min com o nosso time", "Call de network todo mês"] },
 };
