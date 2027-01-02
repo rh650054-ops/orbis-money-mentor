@@ -7,6 +7,9 @@ import "@/index.css";
 import Ranking from "@/pages/Ranking";
 import FloatingChatButton from "@/components/FloatingChatButton";
 import BackButton from "@/shared/components/back-button";
+import Competitions from "@/pages/Competitions";
+import { CorridaRanking } from "@/features/corrida-ranking";
+import { corrida, tela } from "./mock";
 import { Toaster } from "@/shared/ui/toaster";
 
 const ESTADOS = [["vendeu", "Já vendeu"], ["sem", "Sem venda"], ["cheio-sem", "Sem venda, mês cheio"], ["lider", "Líder"], ["oculto", "Oculto"], ["vazio", "Ninguém vendeu"]] as const;
@@ -17,7 +20,7 @@ const limpo = new URLSearchParams(location.search).has("limpo");
 if (limpo) document.documentElement.style.zoom = String(window.innerWidth / 390);
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={new QueryClient()}>
-    <MemoryRouter initialEntries={["/ranking"]}>
+    <MemoryRouter initialEntries={[tela === "competicoes" ? "/competitions" : "/ranking"]}>
       <div className="min-h-[100dvh] bg-background flex flex-col">
         <main className="container mx-auto px-4 pt-2 pb-[calc(6rem+env(safe-area-inset-bottom))]" style={{ paddingTop: "max(env(safe-area-inset-top), 0.5rem)" }}>
           <div className="mb-2"><BackButton /></div>
@@ -29,7 +32,7 @@ createRoot(document.getElementById("root")!).render(
               </div>
             </div>
           )}
-          <Ranking />
+          {tela === "competicoes" ? <Competitions /> : tela ? <CorridaRanking corrida={corrida} porVenda={25} onFim={() => location.reload()} /> : <Ranking />}
         </main>
         <nav className="fixed bottom-0 left-0 right-0 z-50">
           <div className="w-full border-t border-white/10 bg-black/95 backdrop-blur-xl" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 0.5rem)" }}>

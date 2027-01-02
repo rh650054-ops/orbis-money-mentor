@@ -17,6 +17,19 @@ const linhas = (estado === "vendeu" || estado === "lider" ? [...gente, MEU] : ge
   faturamento_total_mes: total, dias_trabalhados_mes: 20, constancia_maior_streak: 5, constancia_streak_atual: 3, posicao_faturamento: null, posicao_constancia: null, verificado,
   faturamento_semana: total, last_active_at: new Date(Date.now() - min * 60_000).toISOString(),
 })).sort((a, b) => b.faturamento_total_mes - a.faturamento_total_mes);
+/** ?tela=sobe | desce (race at the end of the DEFCON) | competicoes */
+export const tela = q.get("tela");
+const [antes, depois] = tela === "desce" ? [12, 16] : [19, 9];
+const outros = [...TOPO, ...MEIO, ...RESTO].sort((a, b) => b[1] - a[1]);
+const totalDe = (lugar: number) => outros[lugar - 1]![1];
+export const corrida = {
+  antes, depois, total: tela === "desce" ? totalDe(16) : totalDe(9) + 20, sem_hoje: totalDe(antes) + 5, nome: "Léo Alves", foto: "/avatares/testeleo.svg", verificado: true,
+  pessoas: Array.from({ length: Math.max(antes, depois) + 5 }, (_, i) => i + 1).filter((l) => l !== depois).map((lugar) => {
+    const [nome, total, foto, verificado, min] = outros[lugar < depois ? lugar - 1 : lugar - 2]!;
+    return { lugar, nome, total: lugar > depois ? Math.min(total, totalDe(depois)) : total + 30, foto: foto ? `/avatares/teste${foto}.svg` : null, verificado, visto: new Date(Date.now() - min * 60_000).toISOString() };
+  }),
+};
+const COMP = { id: "c1", name: "Copa de teste", description: null, prize_label: "Troféu", prize_value: 0, period_type: "month", starts_at: "2027-01-01T12:00:00Z", ends_at: "2027-01-31T12:00:00Z", metric: "pix_revenue", entry_rule: "open", entry_fee: null, entry_instructions: null, status: "active", winner_user_id: null };
 const json = (d: unknown) => Promise.resolve(new Response(JSON.stringify(d), { status: 200, headers: { "content-type": "application/json" } }));
 const real = window.fetch.bind(window);
 window.fetch = ((entrada: RequestInfo | URL, init?: RequestInit) => {
@@ -24,6 +37,9 @@ window.fetch = ((entrada: RequestInfo | URL, init?: RequestInit) => {
   if (!url.includes("supabase.co")) return real(entrada, init);
   const um = new Headers(init?.headers ?? (entrada instanceof Request ? entrada.headers : undefined)).get("accept")?.includes("vnd.pgrst.object");
   if (url.includes("/rpc/get_weekly_ranking_verified") || url.includes("/public_profiles") || url.includes("/user_presence")) return json(linhas);
+  if (url.includes("/rpc/competition_ranking")) return json(linhas.map((l) => ({ user_id: l.user_id, nome_usuario: l.nome_usuario, avatar_url: l.avatar_url, faturamento: l.faturamento_total_mes, dias: 20 })));
+  if (url.includes("/competition_participants")) return json([{ competition_id: "c1" }]);
+  if (url.includes("/rest/v1/competitions")) return json([COMP]);
   if (url.includes("/leaderboard_stats")) return json(um || url.includes("user_id=eq") ? linhas.filter((l) => l.user_id === EU) : linhas);
   if (url.includes("/profiles")) { const eu = { user_id: EU, nickname: "Léo Alves", avatar_url: "/avatares/testeleo.svg", instagram: "leo", show_instagram: true, ranking_oculto: estado === "oculto", plan_status: "active" }; return json(um ? eu : [eu]); }
   return json(url.includes("/rpc/") ? null : []);
