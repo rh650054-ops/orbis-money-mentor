@@ -102,16 +102,17 @@ select t.logar(pg_temp.u('dois'));
 select public.vant_quick_emitir('iphone-dois-0001') ->> 'token' as tk \gset d_
 reset role;
 select public.vant_quick_opcoes(pg_temp.u('dois')) as o \gset d_
-select t.verdade('C1 two products at R$ 20: two buttons, each with its product and named apart',
-  jsonb_array_length(:'d_o'::jsonb) = 2
-  and (select count(distinct e ->> 'produto') from jsonb_array_elements(:'d_o'::jsonb) e) = 2
-  and (select count(distinct e ->> 'rotulo') from jsonb_array_elements(:'d_o'::jsonb) e) = 2);
+-- 02/01/2027 (Rick): flavours of the same price are ONE button; the count at the end of the day settles which
+-- one left. Replaces the rule of 28/11 (two buttons, never merged by price).
+select t.verdade('C1 two products at R$ 20: one button, "1 unidade", no product name',
+  jsonb_array_length(:'d_o'::jsonb) = 1 and (:'d_o'::jsonb) -> 0 ->> 'rotulo' = '1 unidade' and (:'d_o'::jsonb) -> 0 ->> 'nome' is null);
+select (:'d_o'::jsonb) -> 0 ->> 'id' as id, case when (:'d_o'::jsonb) -> 0 ->> 'produto' = pg_temp.id('brig')::text then pg_temp.id('trufa') else pg_temp.id('brig') end as outro \gset c1_
 select pg_temp.esperar();
-select public.vant_quick_executar(:'d_tk', 'venda', pg_temp.id('c2'), 'widget', 'p:' || pg_temp.id('trufa') || ':1', 20) ->> 'ok' as ok \gset c2_
-select t.verdade('C2 the Trufa button sells a Trufa: Trufa stock 10 -> 9, Brigadeiro untouched',
-  :'c2_ok'::boolean and exists (select 1 from public.defcon_sales where id = pg_temp.id('c2') and product_id = pg_temp.id('trufa'))
-  and (select stock_quantity from public.products where id = pg_temp.id('trufa')) = 9
-  and (select stock_quantity from public.products where id = pg_temp.id('brig')) = 10);
+select public.vant_quick_executar(:'d_tk', 'venda', pg_temp.id('c2'), 'widget', :'c1_id', 20) ->> 'ok' as ok \gset c2_
+select t.verdade('C2 the button sells one unit: one of the two goes 10 -> 9, the other stays 10',
+  :'c2_ok'::boolean and (select array_agg(stock_quantity order by stock_quantity) from public.products where id in (pg_temp.id('trufa'), pg_temp.id('brig'))) = array[9, 10]);
+select t.verdade('C2 ...the next sale is booked to the one with more left, and the button keeps its id',
+  public.vant_quick_opcoes(pg_temp.u('dois')) -> 0 ->> 'produto' = :'c1_outro' and public.vant_quick_opcoes(pg_temp.u('dois')) -> 0 ->> 'id' = :'c1_id');
 -- build 31 sends neither option nor price. Its button showed the shop's first option (R$ 20); a product
 -- at R$ 15 added to today's operation becomes the first option before the tap.
 select t.logar(pg_temp.u('dois'));
@@ -127,7 +128,7 @@ select t.verdade('C3 build 31 charges exactly what its button shows ("rapida" = 
   and exists (select 1 from public.defcon_sales where id = pg_temp.id('c3') and amount = 12 and method = 'pix' and product_id is null));
 select pg_temp.esperar();
 select public.vant_quick_executar(:'d_tk', 'venda', pg_temp.id('c4'), 'widget', null, 15) ->> 'motivo' as m \gset c4_
-select t.verdade('C4 a V2 button with no id drawn at R$ 15 while the first option is now Trufa R$ 20 (sold today): refused, nothing written',
+select t.verdade('C4 a V2 button with no id drawn at R$ 15 while the first option is now R$ 20 (sold today): refused, nothing written',
   :'c4_m' = 'opcao_mudou' and not exists (select 1 from public.defcon_sales where id = pg_temp.id('c4')));
 -- build 31 resends the same tap (same id) when the answer is lost: one sale, the config's value, no product
 select pg_temp.esperar();
@@ -138,7 +139,6 @@ select t.verdade('C5 build 31 sends the same tap twice: one sale of R$ 12 (confi
   :'c5_a'::boolean and (:'c5_r'::jsonb ->> 'repetido')::boolean
   and (select count(*) from public.defcon_sales where id = pg_temp.id('c5')) = 1
   and exists (select 1 from public.defcon_sales where id = pg_temp.id('c5') and amount = 12 and product_id is null));
-select t.verdade('C6 build 31''s taps never moved any product stock (Brigadeiro 10, Bolo 10; Trufa 9 only from its own V2 button)',
-  (select stock_quantity from public.products where id = pg_temp.id('brig')) = 10
-  and (select stock_quantity from public.products where id = pg_temp.id('bolo')) = 10
-  and (select stock_quantity from public.products where id = pg_temp.id('trufa')) = 9);
+select t.verdade('C6 build 31''s taps never moved any product stock (Bolo 10; the R$ 20 pair 19 only from its own V2 button)',
+  (select sum(stock_quantity) from public.products where id in (pg_temp.id('trufa'), pg_temp.id('brig'))) = 19
+  and (select stock_quantity from public.products where id = pg_temp.id('bolo')) = 10);
