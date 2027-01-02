@@ -1,5 +1,6 @@
 import { CSSProperties, ReactNode, useEffect, useState } from "react";
 import { fotoValida } from "@/shared/lib/avatar";
+import { presenceInfo } from "@/shared/lib/presence";
 
 /** "Jade Prado" → "JP", "Nick" → "N". Empty when the name has no letter or number. */
 export function iniciais(nome: string | null | undefined): string {
@@ -62,10 +63,23 @@ export function EscudoNoCanto({ icon, tamanho }: { icon: string; tamanho: number
   );
 }
 
-/** Green dot: in the DEFCON right now. Out of it there is no dot (the grey one explained nothing; the list already says "ativo há…"). */
+/** Green dot on the photo: in the DEFCON right now. Who is out gets no dot there: `Presenca` says it in words. */
 export function BolinhaOnline({ online, className, style }: { online: boolean; className?: string; style?: CSSProperties }) {
   if (!online) return null;
   return <span data-testid="no-defcon" className={`absolute rounded-full border-2 ${className ?? ""}`} style={{ background: "#22c55e", ...style }} />;
+}
+
+/** Online or not, in words (Rick, 02/01/2027: the podium and the duel did not say it): green "no DEFCON", or
+ *  grey "ativo há 5h". Nothing for who never opened a DEFCON. */
+export function Presenca({ visto, className }: { visto: string | null | undefined; className?: string }) {
+  const { online, label } = presenceInfo(visto);
+  if (!label) return null;
+  return (
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap text-[10px] ${online ? "font-black" : "font-semibold"} ${className ?? ""}`} style={{ color: online ? "#4ade80" : "#a1a1aa" }}>
+      <span aria-hidden className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: online ? "#22c55e" : "#6b7280", boxShadow: online ? "0 0 6px #22c55e" : undefined }} />
+      {online ? "no DEFCON" : label}
+    </span>
+  );
 }
 
 /** Selo de verificado no estilo do Instagram (Rick, 02/10/2026): estrela azul

@@ -138,6 +138,29 @@ describe("photo, shield and dot", () => {
     expect(screen.getByText("SK")).toBeInTheDocument();
     expect(screen.getAllByTestId("no-defcon")).toHaveLength(1);
   });
+  it("online or not is written on the podium, on the target and on the list (Rick, 02/01/2027)", async () => {
+    const ha = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+    const visto = [0, 5 * 60, null, 26, 0, 49 * 60, 12];
+    tudo.ranking = SETE.map((e, i) => ({ ...e, last_active_at: visto[i] === null ? null : ha(visto[i]!) }));
+    abrir();
+    await screen.findByText("PRÓXIMO ALVO · ENTRADA");
+    const nome = (n: string) => screen.getAllByRole("button", { name: new RegExp(n) })[0]!;
+    expect(nome("Nina F\\.")).toHaveTextContent("no DEFCON");
+    expect(nome("Otávio R\\.")).toHaveTextContent("ativo há 5h");
+    expect(nome("Tito L\\.")).not.toHaveTextContent(/DEFCON|ativo/);
+    expect(nome("Jade P\\.")).toHaveTextContent("ativo há 26 min · DIAMANTE");
+    expect(nome("Ravi C\\.")).toHaveTextContent("no DEFCON · DIAMANTE");
+    expect(nome("Samuel K\\.")).toHaveTextContent("ativo há 2d · DIAMANTE");
+    // Lia is the target and the last of the list: both places say it
+    expect(screen.getAllByText("ativo há 12 min")).toHaveLength(2);
+  });
+  it("on your own line, how much is missing comes before the time", async () => {
+    const eu = p("Léo Alves", 230, { user_id: "eu", posicao_faturamento: 5, last_active_at: new Date(Date.now() - 2 * 60_000).toISOString() });
+    tudo.eu = eu;
+    tudo.ranking = [...SETE.slice(0, 4), eu, ...SETE.slice(4)];
+    abrir();
+    expect(await screen.findByText(/faltam .* pra Jade Prado/)).toHaveTextContent(/^DIAMANTE · faltam .* pra Jade Prado · ativo há 2 min$/);
+  });
   it("initials: first and last name, one name, accents, emoji and nothing", () => {
     expect(["Jade Maria Prado", "Nick", "ícaro nunes", "🦅 Zé", "🦅", "", null].map(iniciais)).toEqual(["JP", "N", "ÍN", "Z", "", "", ""]);
   });

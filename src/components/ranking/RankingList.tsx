@@ -3,7 +3,7 @@ import { LeaderboardEntry } from "@/hooks/useLeaderboard";
 import { getTier } from "./tier";
 import { rotuloSuspeita } from "./suspeita";
 import { presenceInfo } from "@/shared/lib/presence";
-import { AvatarRanking, BolinhaOnline, NomeComSelo } from "./AvatarRanking";
+import { AvatarRanking, BolinhaOnline, NomeComSelo, Presenca } from "./AvatarRanking";
 import { supabase } from "@/integrations/supabase/client";
 import { avisar } from "@/shared/lib/avisar";
 import { ChevronRight, ChevronUp, Swords } from "lucide-react";
@@ -65,7 +65,6 @@ export function LinhaDoRanking({ entry, position, isMe, subtitle, suspect, forma
   const navigate = useNavigate();
   const tier = getTier(position);
   const pres = presenceInfo(entry.last_active_at);
-  const sub = !pres.online && pres.label ? `${subtitle} · ${pres.label}` : subtitle;
   const Fora = parada ? "div" : "button";
   return (
     <Fora onClick={parada ? undefined : () => onOpenProfile?.(entry.user_id)} className="block w-full text-left active:scale-[0.99] transition-transform">
@@ -78,11 +77,16 @@ export function LinhaDoRanking({ entry, position, isMe, subtitle, suspect, forma
         <div className="flex-1 min-w-0">
           <NomeComSelo nome={entry.nome_usuario} verificado={entry.verificado} curto className="text-sm text-white">
             {!parada && <ClaSelo userId={entry.user_id} />}
-            {pres.online && <span className="ml-1.5 shrink-0 text-[9px] font-black text-green-400">no DEFCON</span>}
             {isMe && entry.nome_usuario !== "Você" && <span className="ml-1.5 shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded" style={{ background: tier.color, color: "#1a1305" }}>VOCÊ</span>}
             {lider && <span className="ml-1.5 shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded" style={{ background: "#F5B800", color: "#1a1305" }}>LEVA O PRÊMIO</span>}
           </NomeComSelo>
-          <p className="text-[10px] truncate" style={{ color: tier.color }}>{sub}</p>
+          <p className="text-[10px] truncate" style={{ color: tier.color }}>
+            {/* online first: on a narrow phone the end of the line is cut, and the league is already in the divider.
+                On your own line what matters first is how much is missing. */}
+            {pres.label && !isMe && <><Presenca visto={entry.last_active_at} /> · </>}
+            {subtitle}
+            {pres.label && isMe && <> · <Presenca visto={entry.last_active_at} /></>}
+          </p>
         </div>
         {/* 04/11 (Rick didn't understand the red "!" and tapping it opened the CRM): admin-only chip that says
             WHY ("pico 2,1x" = a day 2.1× above his own average; "conta nova" = new account selling a lot). Not clickable. */}
