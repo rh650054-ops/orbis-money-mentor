@@ -1,19 +1,5 @@
 /* Motion for the Pro showcase on the Vender tab (Rick, 25/10/2026).
    Everything is disabled under prefers-reduced-motion. */
-.vv-faixa { background: linear-gradient(90deg, #d9a800, #FFC800, #FFF1B3, #FFC800, #d9a800); background-size: 200% 100%; animation: vv-sheen 4s linear infinite; }
-@keyframes vv-sheen { to { background-position: 300% 0; } }
-
-@property --vv-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-.vv-borda::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none;
-  background: conic-gradient(from var(--vv-a), transparent 0 70%, rgba(255, 200, 0, .9) 80%, transparent 90%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
-  animation: vv-spin 5s linear infinite; }
-.vv-borda-cheia::before { background: conic-gradient(from var(--vv-a), #FFC800, #FFF1B3, #d9a800, #FFC800); padding: 2px; animation-duration: 4s; }
-@keyframes vv-spin { to { --vv-a: 360deg; } }
-
-.vv-cai { animation: vv-drop .5s cubic-bezier(.2, .9, .3, 1.3) both; }
-@keyframes vv-drop { from { transform: translateY(-16px) scale(.96); opacity: 0; } }
-
 .vv-entra { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s cubic-bezier(.2, .8, .2, 1); }
 .vv-entra.vv-in { opacity: 1; transform: none; }
 
@@ -30,6 +16,6 @@
 @keyframes vv-shine { 60%, 100% { left: 130%; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .vv-faixa, .vv-cai, .vv-moeda, .vv-sobe, .vv-borda::before, .vv-pulso::after, .vv-brilho::after { animation: none !important; }
+  .vv-moeda, .vv-sobe, .vv-pulso::after, .vv-brilho::after { animation: none !important; }
   .vv-entra { opacity: 1; transform: none; transition: none; }
 }

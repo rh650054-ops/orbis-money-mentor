@@ -36,13 +36,18 @@ describe("vender · Pro showcase for whoever is not Pro (25/10/2026)", () => {
     expect(screen.getAllByText(/912/).length).toBeGreaterThan(0);
     expect(screen.getByText("Quanto já caiu no banco?")).toBeTruthy();
     expect(screen.getByText("EXEMPLO")).toBeTruthy(); // the screen with a bank is labeled as an example
-    for (const t of ["Essencial", "Pro Anual", "Pro Mensal", "Contas em Dia", "Ranking de hoje"]) expect(screen.getAllByText(t).length).toBeGreaterThan(0);
-    expect(screen.getByText(/MAIS ESCOLHIDO/)).toBeTruthy();
-    fireEvent.click(screen.getByText("QUERO O ANUAL COM O TIME VANT"));
+    for (const t of ["Essencial", "Pro Mensal", "Pro Anual", "Sem banco", "Com 1 banco", "Com 2 bancos", "Contas em Dia", "Ranking de hoje"]) expect(screen.getAllByText(t).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("radio").map((r) => r.querySelector("b")?.textContent)).toEqual(["Essencial", "Pro Mensal", "Pro Anual"]);
+    expect(screen.getByText("R$ 418,80 no ano")).toBeTruthy(); // the annual says what is charged, not only the month
+    expect(screen.queryByText(/mais escolhido/i)).toBeNull(); // false: most of the Pro is monthly
+    fireEvent.click(screen.getByText("Assinar o Pro Anual"));
     expect(abrir.mock.calls[0]?.[0]).toContain("off=ew11enu0");
     fireEvent.click(screen.getByText("Pro Mensal"));
-    fireEvent.click(screen.getByText("QUERO O PRO MENSAL"));
+    fireEvent.click(screen.getByText("Assinar o Pro Mensal"));
     expect(abrir.mock.calls[1]?.[0]).toContain("off=5y86n311");
+    fireEvent.click(screen.getByText("Sem banco"));
+    fireEvent.click(screen.getByText("Assinar o Essencial"));
+    expect(abrir.mock.calls[2]?.[0]).not.toMatch(/ew11enu0|5y86n311|3nnrr1xn/);
     expect(screen.queryByText("CONECTAR MEU BANCO")).toBeNull();
   });
 
@@ -60,7 +65,7 @@ describe("vender · Pro showcase for whoever is not Pro (25/10/2026)", () => {
     render(<MemoryRouter><VenderPage /></MemoryRouter>);
     expect(screen.getByText("SEU PLANO")).toBeTruthy();
     expect(screen.getByText("Suba pro Pro")).toBeTruthy();
-    expect(screen.queryByText("COMEÇAR COM O ESSENCIAL")).toBeNull();
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
   });
 
   it("23/11: Essencial subscriber can buy ONLY the bank from the Vender tab (it was only on /pro)", () => {
@@ -68,19 +73,15 @@ describe("vender · Pro showcase for whoever is not Pro (25/10/2026)", () => {
     abrir.mockClear();
     render(<MemoryRouter><VenderPage /></MemoryRouter>);
     expect(screen.getByText("Só quer ligar o banco?")).toBeTruthy();
-    fireEvent.click(screen.getByText(/LIGAR SÓ O BANCO/));
+    fireEvent.click(screen.getByText(/Ligar só o banco/));
     expect(abrir.mock.calls[0]?.[0]).toContain("off=3nnrr1xn");
     expect(abrir.mock.calls[0]?.[0]).toContain("sck=banco_avulso");
   });
 
-  it("23/11: not subscribed yet: Essencial + bank in two steps (anyone can buy it)", () => {
+  it("02/01: not subscribed yet: three plans only, the bank alone is not in the comparison", () => {
     sub.status = "trial";
-    abrir.mockClear();
     render(<MemoryRouter><VenderPage /></MemoryRouter>);
-    expect(screen.getByText("Só quer ligar o banco?")).toBeTruthy();
-    fireEvent.click(screen.getByText(/1\. ASSINAR O ESSENCIAL/));
-    fireEvent.click(screen.getByText(/2\. LIGAR SÓ O BANCO/));
-    expect(abrir.mock.calls[1]?.[0]).toContain("off=3nnrr1xn");
-    expect(abrir.mock.calls[0]?.[0]).not.toContain("3nnrr1xn");
+    expect(screen.queryByText("Só quer ligar o banco?")).toBeNull();
+    expect(screen.queryByText(/12,90|42,80/)).toBeNull();
   });
 });
