@@ -1,13 +1,10 @@
-/* Extra hints under the hero, only when something is missing (state 5:
-   the money may be in an account marked personal or in a bank needing attention). */
-import type { BancoLigado } from "@/components/conectar/pluggy";
+/* Extra hint under the hero, only when something is missing: the money may be in an
+   account marked personal. */
 import type { DiaConc } from "../types";
-import { falta } from "./conciliacao";
+import { contaDoDia } from "./conciliacao";
 import { reais } from "./textos";
 
-export function dicasDoDia(d: DiaConc, _bancos: BancoLigado[]): string[] {
-  if (falta(d) < 1) return [];
-  const out: string[] = [];
-  if (d.pessoal >= 1) out.push(`${reais(d.pessoal)} caíram numa conta Pessoal. Se era venda, mude pra Trabalho.`);
-  return out;
+export function dicasDoDia(d: DiaConc): string[] {
+  if (contaDoDia(d).falta < 1 || d.pessoal < 1) return [];
+  return [`${reais(d.pessoal)} caíram numa conta Pessoal. Se era venda, mude pra Trabalho.`];
 }

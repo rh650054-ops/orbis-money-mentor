@@ -1,13 +1,9 @@
 /* Pure helpers for the Pro showcase on the Vender tab. */
 import type { DiaConc } from "../types";
 
-/** What the vendor typed in the 3 days ending `hoje` (YYYY-MM-DD, Brazil). */
-export function lancadoUltimos3Dias(dias: DiaConc[], hoje: string): number {
-  const [y, m, d] = hoje.split("-").map(Number);
-  const inicio = new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1));
-  inicio.setUTCDate(inicio.getUTCDate() - 2);
-  const desde = inicio.toISOString().slice(0, 10);
-  return dias.filter((x) => x.dia >= desde && x.dia <= hoje).reduce((s, x) => s + (x.fez || 0), 0);
+/** The latest day with sales among the days loaded (up to `hoje`), or null. */
+export function ultimoDiaComVenda(dias: DiaConc[], hoje: string): DiaConc | null {
+  return dias.filter((d) => d.fez > 0 && d.dia <= hoje).sort((a, b) => b.dia.localeCompare(a.dia))[0] ?? null;
 }
 
 /** Whole days left in the trial (0 = ends today), or null when not on trial. */

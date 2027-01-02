@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { DiaConc } from "../types";
-import { assinaEssencial, diasRestantesDeTeste, lancadoUltimos3Dias } from "./vitrine";
+import { assinaEssencial, diasRestantesDeTeste, ultimoDiaComVenda } from "./vitrine";
 
 const dia = (d: string, fez: number): DiaConc => ({ dia: d, fez, dinheiro: 0, caiu: null, depois: 0, pessoal: 0, qtd: 1, conferido: false });
 
 describe("vitrine do Pro", () => {
-  it("sums only what was typed today and the 2 days before", () => {
-    const dias = [dia("2026-10-21", 500), dia("2026-10-23", 300), dia("2026-10-24", 212), dia("2026-10-25", 400)];
-    expect(lancadoUltimos3Dias(dias, "2026-10-25")).toBe(912);
-    expect(lancadoUltimos3Dias([], "2026-10-25")).toBe(0);
+  it("the hero uses the latest day he sold, never a future or empty one", () => {
+    const dias = [dia("2026-10-23", 300), dia("2026-10-25", 0), dia("2026-10-24", 212), dia("2026-10-26", 90)];
+    expect(ultimoDiaComVenda(dias, "2026-10-25")?.dia).toBe("2026-10-24");
+    expect(ultimoDiaComVenda([], "2026-10-25")).toBeNull();
   });
 
   it("counts trial days left, across a month boundary, never negative", () => {

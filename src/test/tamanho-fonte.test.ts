@@ -51,6 +51,7 @@ const EXCECOES = new Map<string, string>([
   ["pages/ModoOffline.tsx", "modo offline — próxima rodada"],
   ["pages/NotFound.tsx", "página não encontrada"],
   ["components/dashboard/Dashboard.tsx", "faturamento do mês na Dashboard (encolhe até 33–37 px) — próxima rodada"],
+  ["features/vender/components/numero-heroi.tsx", "aba Vender: o número do dia em 48 px, único da tela (Rick aprovou a imagem em 02/01/2027)"],
   ["components/competitions/GoldenTicket.tsx", "bilhete dourado da competição"],
 ]);
 
