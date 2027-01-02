@@ -95,7 +95,7 @@ export function CorridaRanking({ corrida: c, porVenda, exemplo = false, botao = 
           {mudouDeLiga && <p className="pt-3 text-[15px] font-black" style={{ color: tier.color }}>{desce ? "Você caiu pra" : "Você subiu pra"} liga {tier.label}</p>}
           {naFrente ? (
             <div className="my-4 flex items-center gap-3.5 rounded-[18px] px-4 py-3.5 text-left" style={{ background: "linear-gradient(160deg,#1C1608,#0E0E10 65%)", border: "1px solid rgba(245,184,0,.4)" }}>
-              <AvatarRanking url={naFrente.foto} name="" icon={getTier(c.depois - 1).icon} imgClassName="w-12 h-12 flex-none rounded-full object-cover border-2" imgStyle={{ borderColor: getTier(c.depois - 1).color }} iconClassName="w-12 h-12 flex-none object-contain" />
+              <span aria-hidden className="flex-none"><AvatarRanking url={naFrente.foto} name={naFrente.nome} icon={getTier(c.depois - 1).icon} imgClassName="w-12 h-12 rounded-full object-cover border-2" imgStyle={{ borderColor: getTier(c.depois - 1).color }} iconClassName="w-12 h-12 object-contain" /></span>
               <div className="min-w-0">
                 <p className="text-[22px] font-black tracking-[-.03em] leading-tight">{porVenda <= 0 ? `faltam R$ ${Math.ceil(Math.max(1, falta)).toLocaleString("pt-BR")}` : vendas === 1 ? "falta 1 venda" : `faltam ${vendas} vendas`}</p>
                 <p className="text-[14px] truncate" style={{ color: "#B9B3A6" }}>{`${desce ? "pra subir de novo e passar" : "e você passa"} ${nomeCurto(naFrente.nome)}`}</p>

@@ -72,6 +72,19 @@ describe("vender · starting a bank connection", () => {
     expect(estado.ligar).toHaveBeenCalledWith("item-b");
   });
 
+  it("a sales bank waiting for the vendor also goes to the top; today is unknown only when no other one reads", () => {
+    estado.bancos = [banco("b", "WAITING_USER_INPUT")];
+    const { unmount } = abrir();
+    expect(screen.getByText("Banco b parou de mandar")).toBeInTheDocument();
+    expect(screen.getByText("HOJE, SEM LEITURA")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Autorizar de novo" }));
+    expect(estado.ligar).toHaveBeenCalledWith("item-b");
+    unmount();
+    estado.bancos = [banco("a", "UPDATED"), banco("b", "WAITING_USER_INPUT")];
+    abrir();
+    expect(screen.getByText("CAIU NO BANCO HOJE")).toBeInTheDocument();
+  });
+
   it("a bank that is merely out (OUTDATED): no 'Autorizar' — it is not the vendor's turn", () => {
     estado.bancos = [banco("a", "OUTDATED")];
     abrir();

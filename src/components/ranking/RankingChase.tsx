@@ -1,79 +1,14 @@
-import { ReactNode } from "react";
 import { LeaderboardEntry } from "@/hooks/useLeaderboard";
 import { getTier } from "./tier";
-import { presenceInfo } from "@/shared/lib/presence";
 import { useNavigate } from "react-router-dom";
-import { Zap, Crown, Swords, TrendingUp, Clock, Target } from "lucide-react";
-import { AvatarRanking, NomeComSelo } from "./AvatarRanking";
-import { ClaSelo, TEM_X1 } from "@/app/so-web";
+import { Crown, Swords, TrendingUp, Clock, Target } from "lucide-react";
+import { LadoDuelo, Stat, Versus } from "./duelo";
+import { TEM_X1 } from "@/app/so-web";
 
 interface Props {
   ranking: LeaderboardEntry[];
   me: LeaderboardEntry | null;
   formatCurrency: (v: number) => string;
-}
-
-function DuelAvatar({ url, name, color, glow, icon }: { url: string | null; name: string | null; color: string; glow: string; icon: string }) {
-  return (
-    <AvatarRanking
-      url={url}
-      name={name}
-      imgClassName="w-[78px] h-[78px] rounded-full object-cover border-[3px] mx-auto block"
-      imgStyle={{ borderColor: color, boxShadow: `0 0 30px ${glow}` }}
-      icon={icon}
-      iconClassName="w-[88px] h-[88px] object-contain mx-auto block"
-      iconStyle={{ filter: `drop-shadow(0 0 16px ${glow})` }}
-    />
-  );
-}
-
-function DuelSide({
-  entry,
-  position,
-  tag,
-  tagColor,
-  formatCurrency,
-}: {
-  entry: LeaderboardEntry;
-  position: number;
-  tag: string;
-  tagColor: string;
-  formatCurrency: (v: number) => string;
-}) {
-  const tier = getTier(position);
-  return (
-    <div className="text-center flex-1 min-w-0">
-      <div className="relative w-[78px] mx-auto">
-        <span
-          className="absolute -top-2 left-1/2 -translate-x-1/2 z-10 text-white text-[9px] font-black px-2 py-0.5 rounded-full tracking-wider whitespace-nowrap"
-          style={{ background: tagColor }}
-        >
-          {tag}
-        </span>
-        <DuelAvatar url={entry.avatar_url} name={entry.nome_usuario} color={tier.color} glow={tier.glow} icon={tier.icon} />
-        {/* Bolinha: verde = no DEFCON agora, cinza = offline. */}
-        <span
-          className="absolute w-4 h-4 rounded-full border-2"
-          style={{ bottom: 2, right: 6, borderColor: "#070707", background: presenceInfo(entry.last_active_at).online ? "#22c55e" : "#6b7280" }}
-        />
-      </div>
-      <NomeComSelo nome={entry.nome_usuario} verificado={entry.verificado} curto centro className="text-[14px] font-black mt-2 px-1" style={{ color: tier.color }}><ClaSelo userId={entry.user_id} /></NomeComSelo>
-      <p className="text-[11px] text-muted-foreground">
-        #{position} · <span className="font-black tracking-wider" style={{ color: tier.color }}>{tier.label}</span>
-      </p>
-      <p className="text-white text-[15px] font-black mt-0.5">{formatCurrency(entry.faturamento_total_mes || 0)}</p>
-    </div>
-  );
-}
-
-function Stat({ icon, value, label }: { icon: ReactNode; value: string; label: string }) {
-  return (
-    <div className="bg-[#100f0a] border border-[#241f12] rounded-xl py-2.5 px-1.5 text-center">
-      <div className="flex justify-center">{icon}</div>
-      <div className="text-white text-sm font-black mt-1 truncate">{value}</div>
-      <div className="text-[#6f6a60] text-[10px] leading-tight">{label}</div>
-    </div>
-  );
 }
 
 export function RankingChase({ ranking, me, formatCurrency }: Props) {
@@ -128,12 +63,9 @@ export function RankingChase({ ranking, me, formatCurrency }: Props) {
       <p className="text-center tracking-[0.3em] text-[11px]" style={{ color: meTier.color }}>PRÓXIMO ALVO · ULTRAPASSAGEM</p>
 
       <div className="flex items-start justify-center gap-2 mt-5">
-        <DuelSide entry={me} position={me.posicao_faturamento} tag="VOCÊ" tagColor="#2e7d32" formatCurrency={formatCurrency} />
-        <div className="text-center w-[54px] shrink-0 pt-6">
-          <p className="text-2xl font-black text-white leading-none">VS</p>
-          <Zap className="w-5 h-5 text-primary mx-auto mt-1" />
-        </div>
-        <DuelSide entry={ahead} position={myIdx} tag="ALVO" tagColor="#e24b4a" formatCurrency={formatCurrency} />
+        <LadoDuelo entry={me} position={me.posicao_faturamento} tag="VOCÊ" formatCurrency={formatCurrency} />
+        <Versus />
+        <LadoDuelo entry={ahead} position={myIdx} tag="ALVO" formatCurrency={formatCurrency} />
       </div>
 
       <div className="text-center mt-4">

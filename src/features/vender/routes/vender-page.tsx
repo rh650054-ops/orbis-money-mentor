@@ -1,15 +1,13 @@
-/* /verificar — the "Vender" tab: the vendor's Open Finance control panel
-   (Rick, 18/10/2026). Not a dashboard, not a report. Order follows the brief:
-   reconciliation today → 7 days → income proof → where you receive →
-   work × personal → manage. Three cases: not Pro (the Pro showcase), Pro without bank, with bank. */
+/* /verificar — the "Vender" tab, "Vendas Conectadas" (Rick, 18/10/2026; redesign 02/01/2027).
+   With a bank: what entered today and the parts that add up to what was sold → last entries → 7 days →
+   income proof → where you receive. Without one: the seller's own sale and the way to connect.
+   Three cases: not Pro (showcase with the plans), Pro without bank, with bank. */
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { SkeletonCard } from "@/shared/components/skeletons";
 import { COR } from "@/shared/components/vant-ui";
-import { Pilula } from "@/shared/components/vant-status";
-import { SeloVerificado } from "@/components/ranking/AvatarRanking";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useVoltaDoCheckout } from "@/hooks/useVoltaDoCheckout";
 import { getBrazilDate } from "@/shared/lib/date-utils";
@@ -20,17 +18,23 @@ import { useAtualizarAgoraMutation } from "../api/use-vender-mutations";
 import { useLigarBanco } from "../api/use-ligar-banco";
 import { useRetornoDoBanco } from "../api/use-retorno-do-banco";
 import { useLeituraAoAbrir } from "../api/use-leitura-ao-abrir";
-import { diaDoHeroi } from "../lib/conciliacao";
+import type { DiaConc } from "../types";
+import { diaDoHeroi, marcarSemLeitura } from "../lib/conciliacao";
 import { dicasDoDia } from "../lib/dicas";
-import { HeroiConciliacao } from "../components/heroi-conciliacao";
+import { statusDoBanco } from "../lib/bancos";
+import { Cabecalho } from "../components/cabecalho";
+import { BancoDesconectado } from "../components/banco-desconectado";
+import { HeroiCaiu } from "../components/heroi-caiu";
+import { UltimasEntradas } from "../components/ultimas-entradas";
 import { SemanaCard } from "../components/semana-card";
 import { ComprovanteCard } from "../components/comprovante-card";
 import { OndeRecebe } from "../components/onde-recebe";
 import { GerenciarFolha } from "../components/gerenciar-folha";
-import { PrimeiroBanco } from "../components/primeiro-banco";
+import { HeroiSemBanco, SenhaSegura } from "../components/heroi-sem-banco";
+import { ComoLigar, ExemploComBanco, OQueGanha } from "../components/por-que-ligar";
 import { VitrinePro } from "../components/vitrine/vitrine-pro";
 import { VitrineCortesia } from "../components/vitrine/vitrine-cortesia";
-import { assinaEssencial, diasRestantesDeTeste, lancadoUltimos3Dias } from "../lib/vitrine";
+import { assinaEssencial, diasRestantesDeTeste, ultimoDiaComVenda } from "../lib/vitrine";
 import { AvisoRenovacaoPix } from "@/features/renovacao";
 
 export default function VenderPage() {
@@ -55,67 +59,78 @@ export default function VenderPage() {
 
   const d = bancosQ.data;
   const pro = d?.pro;
-  const CabecalhoSo = () => (
-    <header className="flex items-center justify-between px-1">
-      <div>
-        <p className="text-[10.5px] font-black tracking-[.16em]" style={{ color: COR.apagado }}>VENDER</p>
-        <h1 className="text-[21px] font-black leading-tight flex items-center gap-1.5">
-          Open Finance {pro?.verificado && <SeloVerificado size={17} />}
-        </h1>
-      </div>
-      {pro?.pro && <Pilula tom="ok">PRO ATIVO</Pilula>}
-    </header>
+  const hoje = concQ.data?.hoje ?? getBrazilDate();
+  const essencial = assinaEssencial(assinatura);
+  // the renewal Pix warning goes right under the title, in every case of the screen
+  const cabecalho = (
+    <>
+      <Cabecalho verificado={pro?.verificado} pro={pro?.pro} assinaEssencial={essencial}
+        diasDeTeste={diasRestantesDeTeste(assinatura.status, assinatura.graceUntil, hoje)} />
+      <AvisoRenovacaoPix />
+    </>
   );
-  // o aviso do Pix da renovação vai logo abaixo do título, em todas as variações da tela
-  const cabecalho = <><CabecalhoSo /><AvisoRenovacaoPix /></>;
 
-  if (!user?.id || bancosQ.isLoading || !d || !pro) {
+  // without a bank the whole hero depends on the sales: wait for them instead of flashing "nothing sold"
+  if (!user?.id || bancosQ.isLoading || !d || !pro || (!temBanco && concQ.isLoading)) {
     return <div className="max-w-md mx-auto flex flex-col gap-3">{cabecalho}<SkeletonCard /><SkeletonCard /><SkeletonCard /></div>;
   }
 
-  // A) not Pro yet: the VANT Pro showcase with the plans and direct checkout (25/10/2026)
+  const diaVendido = ultimoDiaComVenda(concQ.data?.dias ?? [], hoje);
+
+  // A) not Pro yet: his own sale, the question the bank answers, and the plans
   if (semPro) {
-    const hoje = concQ.data?.hoje ?? getBrazilDate();
     return (
       <div className="max-w-md mx-auto flex flex-col gap-4" style={{ color: COR.texto }}>
-        {/* 25/10 (Rick): sem o título "Vender · Open Finance" na vitrine; o aviso do Pix da renovação fica */}
-        <AvisoRenovacaoPix />
-        <div data-tour="conectar-banco">
-          {/* 29/10: Pro de cortesia sem banco pago → o banco avulso, não os planos */}
-          {bancosQ.data?.pro.origem === "cortesia"
-            ? <VitrineCortesia email={user?.email} />
-            : <VitrinePro lancado={lancadoUltimos3Dias(concQ.data?.dias ?? [], hoje)} assinaEssencial={assinaEssencial(assinatura)}
-                diasDeTeste={diasRestantesDeTeste(assinatura.status, assinatura.graceUntil, hoje)} />}
-        </div>
+        {cabecalho}
+        {/* 29/10: courtesy Pro without a paid bank → the bank alone, not the plans */}
+        {pro.origem === "cortesia"
+          ? <><HeroiSemBanco dia={diaVendido} hoje={hoje} chamada={null} /><VitrineCortesia email={user?.email} /><ExemploComBanco /><ComoLigar /><OQueGanha /></>
+          : <VitrinePro dia={diaVendido} hoje={hoje} assinaEssencial={essencial} />}
       </div>
     );
   }
 
-  // B) Pro without a bank: one goal only
+  // B) the bank is already in the plan: one goal only
   if (!temBanco) {
     return (
-      <div className="max-w-md mx-auto flex flex-col gap-4" style={{ color: COR.texto }}>
+      <div className="max-w-md mx-auto flex flex-col gap-5" style={{ color: COR.texto }}>
         {cabecalho}
         {banco.precisaExtra && <BancoExtra usados={d.bancos.length} email={user.email} onFechar={banco.fecharExtra} />}
-        <PrimeiroBanco pro={pro.pro} ligando={banco.ligando} onLigar={() => void banco.ligar()} onConferir={() => void bancosQ.refetch()} />
+        <HeroiSemBanco dia={diaVendido} hoje={hoje} chamada={{ texto: "Ligar meu banco", nota: "Já vem no seu plano.", onClick: () => void banco.ligar(), carregando: banco.ligando }} />
+        <SenhaSegura />
+        <ExemploComBanco />
+        <ComoLigar />
+        <OQueGanha />
+        <button type="button" onClick={() => void bancosQ.refetch()} className="text-[12px] font-extrabold underline underline-offset-4" style={{ color: COR.apagado }}>
+          Já liguei e não apareceu? Conferir de novo
+        </button>
       </div>
     );
   }
 
   // C) with bank
+  // a sales bank waiting for the seller goes to the top; with none reading, the days since are unknown, not zero
+  const deVenda = d.bancos.filter((b) => b.papel !== "pessoal");
+  const parados = deVenda.filter((b) => statusDoBanco(b.status, b.last_synced_at).autorizar);
+  const tudoParado = parados.length > 0 && parados.length === deVenda.length;
+  const ultimaVenda = deVenda.map((b) => b.last_synced_at).filter((x): x is string => !!x).sort().pop() ?? null;
   const conc = concQ.data;
-  const heroi = conc ? diaDoHeroi(conc.dias, conc.hoje) : null;
+  const lidos = (l: DiaConc[]) => (tudoParado ? marcarSemLeitura(l, ultimaVenda) : l);
+  const dias = lidos(conc?.dias ?? []);
+  const heroi = conc ? lidos([diaDoHeroi(dias, conc.hoje)])[0] ?? null : null;
   const nomes = d.bancos.map((b) => b.institution_name);
   const atualizarAgora = () => atualizar.mutate();
 
   return (
     <div className="max-w-md mx-auto flex flex-col gap-5" style={{ color: COR.texto }}>
       {cabecalho}
+      {parados.map((b) => <BancoDesconectado key={b.id} banco={b} ligando={banco.ligando} onAutorizar={() => void banco.ligar(b.item_id)} />)}
       {heroi && conc
-        ? <HeroiConciliacao dia={heroi} ehHoje={heroi.dia === conc.hoje} ultimaLeitura={conc.ultima_leitura} bancos={nomes}
-            dicas={dicasDoDia(heroi, d.bancos)} atualizando={atualizar.isPending} onAtualizar={atualizarAgora} />
+        ? <HeroiCaiu semLeitura={tudoParado} dia={heroi} ehHoje={heroi.dia === conc.hoje} ultimaLeitura={tudoParado ? ultimaVenda : conc.ultima_leitura} bancos={nomes}
+            dicas={dicasDoDia(heroi)} atualizando={atualizar.isPending} onAtualizar={atualizarAgora} />
         : <SkeletonCard />}
-      {conc && <SemanaCard dias={conc.dias} />}
+      {conc && heroi && <UltimasEntradas entradas={(conc.ultimas ?? []).filter((e) => e.dia === heroi.dia)} />}
+      {conc && <SemanaCard dias={dias} hoje={conc.hoje} />}
       <ComprovanteCard />
       {banco.precisaExtra && <BancoExtra usados={d.bancos.length} email={user.email} onFechar={banco.fecharExtra} />}
       <OndeRecebe bancos={d.bancos} ligando={banco.ligando} onLigar={() => void banco.ligar()}

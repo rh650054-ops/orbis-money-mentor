@@ -1,7 +1,7 @@
 import { LeaderboardEntry } from "@/hooks/useLeaderboard";
 import { getTier } from "./tier";
 import { presenceInfo } from "@/shared/lib/presence";
-import { AvatarRanking, NomeComSelo } from "./AvatarRanking";
+import { AvatarRanking, BolinhaOnline, EscudoNoCanto, NomeComSelo, Presenca } from "./AvatarRanking";
 import { Crown, Swords } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -33,7 +33,7 @@ const EMERALD_GLOW = "rgba(56,189,248,0.55)";
 function PodAvatar({ url, name, size, color, glow, icon, online }: { url: string | null; name: string | null; size: number; color: string; glow: string; icon: string; online: boolean }) {
   const dot = Math.max(12, Math.round(size * 0.22));
   const inset = Math.round(size * 0.06);
-  // Sem foto (ou foto que falhou) -> escudo da liga
+  // Sem foto (ou foto que falhou) -> iniciais; o escudo da liga fica no canto, pra todos
   const img = (
     <AvatarRanking
       url={url}
@@ -48,11 +48,8 @@ function PodAvatar({ url, name, size, color, glow, icon, online }: { url: string
   return (
     <div className="relative inline-block">
       {img}
-      {/* Bolinha: verde = no DEFCON agora, cinza = offline (igual nas redes sociais). */}
-      <span
-        className="absolute rounded-full border-2"
-        style={{ width: dot, height: dot, bottom: inset, right: inset, borderColor: "#0a0a0d", background: online ? "#22c55e" : "#6b7280" }}
-      />
+      <EscudoNoCanto icon={icon} tamanho={size} />
+      <BolinhaOnline online={online} style={{ width: dot, height: dot, bottom: inset, left: inset, borderColor: "#0a0a0d" }} />
     </div>
   );
 }
@@ -89,6 +86,7 @@ function Col({ entry, position, avatarSize, barHeight, champion, green, formatCu
           className="text-[13px] font-black mt-2 px-0.5" style={{ color: avatarColor }}><ClaSelo userId={entry.user_id} tamanho={17} /></NomeComSelo>
         <p className="text-white text-[14px] font-black">{formatCurrency(entry.faturamento_total_mes || 0)}</p>
         <p className="text-[10px] font-black tracking-wider" style={{ color: avatarColor }}>{tier.label}</p>
+        <Presenca visto={entry.last_active_at} className="justify-center" />
       </button>
       <DesafiarPodio uid={entry.user_id} champion={champion} />
       <div

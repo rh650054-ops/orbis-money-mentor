@@ -3,7 +3,7 @@ import { LeaderboardEntry } from "@/hooks/useLeaderboard";
 import { getTier } from "./tier";
 import { rotuloSuspeita } from "./suspeita";
 import { presenceInfo } from "@/shared/lib/presence";
-import { AvatarRanking, NomeComSelo } from "./AvatarRanking";
+import { AvatarRanking, BolinhaOnline, NomeComSelo, Presenca } from "./AvatarRanking";
 import { supabase } from "@/integrations/supabase/client";
 import { avisar } from "@/shared/lib/avisar";
 import { ChevronRight, ChevronUp, Swords } from "lucide-react";
@@ -40,19 +40,16 @@ function RowAvatar({ url, name, color, icon, pres }: {
   return (
     <div className="relative shrink-0">
       {inner}
-      {/* Sempre mostra a bolinha: verde = no DEFCON agora, cinza = offline. */}
-      <span
-        className="absolute bottom-0 right-0 w-3 h-3 rounded-full border-2"
-        style={{ borderColor: "#0e0e10", background: pres.online ? "#22c55e" : "#6b7280" }}
-      />
+      <BolinhaOnline online={pres.online} className="bottom-0 right-0 w-3 h-3" style={{ borderColor: "#0e0e10" }} />
     </div>
   );
 }
 
-function Divider({ label, color }: { label: string; color: string }) {
+function Divider({ label, color, icon }: { label: string; color: string; icon: string }) {
   return (
     <div className="flex items-center gap-2 pt-2 pb-0.5">
       <div className="flex-1 h-px" style={{ background: color, opacity: 0.25 }} />
+      <img src={icon} alt="" aria-hidden className="w-[22px] h-[22px] -my-1 -mr-0.5 object-contain" style={{ filter: `drop-shadow(0 0 5px ${color}99)` }} />
       <span className="text-[11px] font-black tracking-[0.15em]" style={{ color }}>{"LIGA " + label}</span>
       <div className="flex-1 h-px" style={{ background: color, opacity: 0.25 }} />
     </div>
@@ -68,7 +65,6 @@ export function LinhaDoRanking({ entry, position, isMe, subtitle, suspect, forma
   const navigate = useNavigate();
   const tier = getTier(position);
   const pres = presenceInfo(entry.last_active_at);
-  const sub = !pres.online && pres.label ? `${subtitle} · ${pres.label}` : subtitle;
   const Fora = parada ? "div" : "button";
   return (
     <Fora onClick={parada ? undefined : () => onOpenProfile?.(entry.user_id)} className="block w-full text-left active:scale-[0.99] transition-transform">
@@ -81,11 +77,17 @@ export function LinhaDoRanking({ entry, position, isMe, subtitle, suspect, forma
         <div className="flex-1 min-w-0">
           <NomeComSelo nome={entry.nome_usuario} verificado={entry.verificado} curto className="text-sm text-white">
             {!parada && <ClaSelo userId={entry.user_id} />}
-            {pres.online && <span className="ml-1.5 shrink-0 text-[9px] font-black text-green-400">no DEFCON</span>}
             {isMe && entry.nome_usuario !== "Você" && <span className="ml-1.5 shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded" style={{ background: tier.color, color: "#1a1305" }}>VOCÊ</span>}
             {lider && <span className="ml-1.5 shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded" style={{ background: "#F5B800", color: "#1a1305" }}>LEVA O PRÊMIO</span>}
           </NomeComSelo>
-          <p className="text-[10px] truncate" style={{ color: tier.color }}>{sub}</p>
+          <p className="text-[10px] truncate" style={{ color: tier.color }}>
+            {/* In the list the divider right above already names the league, and on a narrow phone it got cut: the line is
+                for online or not. The race has no divider, so there it keeps the league. Your own line starts with how much is missing. */}
+            {pres.label && !isMe && <Presenca visto={entry.last_active_at} />}
+            {pres.label && !isMe && parada && " · "}
+            {(isMe || parada || !pres.label) && subtitle}
+            {pres.label && isMe && <> · <Presenca visto={entry.last_active_at} /></>}
+          </p>
         </div>
         {/* 04/11 (Rick didn't understand the red "!" and tapping it opened the CRM): admin-only chip that says
             WHY ("pico 2,1x" = a day 2.1× above his own average; "conta nova" = new account selling a lot). Not clickable. */}
@@ -164,7 +166,7 @@ export function RankingList({ ranking, me, formatCurrency, onOpenProfile, liderI
     arr.forEach(({ entry, position }) => {
       const tier = getTier(position);
       if (tier.label !== last) {
-        out.push(<Divider key={keyp + "d" + position} label={tier.label} color={tier.color} />);
+        out.push(<Divider key={keyp + "d" + position} label={tier.label} color={tier.color} icon={tier.icon} />);
         last = tier.label;
       }
       out.push(

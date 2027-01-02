@@ -1,10 +1,17 @@
 import { CSSProperties, ReactNode, useEffect, useState } from "react";
 import { fotoValida } from "@/shared/lib/avatar";
+import { presenceInfo } from "@/shared/lib/presence";
+
+/** "Jade Prado" → "JP", "Nick" → "N". Empty when the name has no letter or number. */
+export function iniciais(nome: string | null | undefined): string {
+  return (nome ?? "").trim().split(/\s+/).flatMap((p) => p.match(/[\p{L}\p{N}]/u)?.[0] ?? []).filter((_, i, a) => i === 0 || i === a.length - 1).join("").toUpperCase();
+}
 
 /**
  * Foto do vendedor no ranking. Se nao tem foto valida OU a foto falhar ao
- * carregar (link morto, 403, arquivo apagado), cai no ESCUDO DA LIGA — nunca
- * mais o icone quebrado do navegador.
+ * carregar (link morto, 403, arquivo apagado), entram as INICIAIS na cor da liga
+ * (Rick, 02/01/2027: com o escudo no lugar, todo mundo sem foto ficava igual).
+ * Sem nome nenhum, cai no escudo da liga.
  */
 export function AvatarRanking({
   url, name, imgClassName, imgStyle, icon, iconClassName, iconStyle, lazy,
@@ -34,7 +41,45 @@ export function AvatarRanking({
       />
     );
   }
+  const letras = iniciais(name);
+  if (letras) {
+    const cor = String(imgStyle?.borderColor ?? "#F5B800");
+    return (
+      <svg viewBox="0 0 100 100" role="img" aria-label={name || ""} className={imgClassName}
+        style={{ ...imgStyle, background: `radial-gradient(circle at 50% 25%, ${cor}38, #101014 75%)` }}>
+        <text x="50" y="51" textAnchor="middle" dominantBaseline="central" fontSize="38" fontWeight="900" fill={cor}>{letras}</text>
+      </svg>
+    );
+  }
   return <img src={icon} alt={name || ""} className={iconClassName} style={iconStyle} />;
+}
+
+/** Small league shield on the corner of the photo (podium and duel). The parent must be `relative`. */
+export function EscudoNoCanto({ icon, tamanho }: { icon: string; tamanho: number }) {
+  const lado = Math.round(tamanho * 0.42);
+  return (
+    <img src={icon} alt="" aria-hidden className="absolute object-contain pointer-events-none"
+      style={{ width: lado, height: lado, right: -lado * 0.28, bottom: -lado * 0.2, filter: "drop-shadow(0 0 5px #000) drop-shadow(0 1px 2px #000)" }} />
+  );
+}
+
+/** Green dot on the photo: in the DEFCON right now. Who is out gets no dot there: `Presenca` says it in words. */
+export function BolinhaOnline({ online, className, style }: { online: boolean; className?: string; style?: CSSProperties }) {
+  if (!online) return null;
+  return <span data-testid="no-defcon" className={`absolute rounded-full border-2 ${className ?? ""}`} style={{ background: "#22c55e", ...style }} />;
+}
+
+/** Online or not, in words (Rick, 02/01/2027: the podium and the duel did not say it): green "no DEFCON", or
+ *  grey "ativo há 5h". Nothing for who never opened a DEFCON. */
+export function Presenca({ visto, className }: { visto: string | null | undefined; className?: string }) {
+  const { online, label } = presenceInfo(visto);
+  if (!label) return null;
+  return (
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap text-[10px] ${online ? "font-black" : "font-semibold"} ${className ?? ""}`} style={{ color: online ? "#4ade80" : "#a1a1aa" }}>
+      <span aria-hidden className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: online ? "#22c55e" : "#6b7280", boxShadow: online ? "0 0 6px #22c55e" : undefined }} />
+      {online ? "no DEFCON" : label}
+    </span>
+  );
 }
 
 /** Selo de verificado no estilo do Instagram (Rick, 02/10/2026): estrela azul
