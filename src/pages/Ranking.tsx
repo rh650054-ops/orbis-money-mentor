@@ -231,6 +231,9 @@ export default function Ranking() {
   };
 
   const isMensal = activeTab === "mensal";
+  // hasParticipated arrives after the list (the first read may run before the login is known). The list itself already
+  // says it, so who sold never sees the "entrada" card blink.
+  const semVenda = !hasParticipated && !faturamentoRanking.some((e) => e.user_id === user?.id);
 
   const handleShare = async () => {
     if (!shareCardRef.current || isSharing) return;
@@ -359,7 +362,7 @@ export default function Ranking() {
           )}
 
           {/* 02/01/2027 (Rick): no sale in the month yet → the "Próximo alvo" card, with how much to sell to enter */}
-          {user && !hasParticipated && rankingOculto === false && (
+          {user && semVenda && perfilCarregado && rankingOculto === false && (
             <RankingEntrada
               ranking={faturamentoRanking}
               eu={{ user_id: user.id, nome_usuario: userProfile.nickname || "Você", avatar_url: userProfile.avatar || null, faturamento_total_mes: 0 }}
@@ -378,7 +381,7 @@ export default function Ranking() {
             />
           )}
 
-          {!hasParticipated && faturamentoRanking.length > 0 && <DesafiarX1 />}
+          {semVenda && faturamentoRanking.length > 0 && <DesafiarX1 />}
 
           <FaturamentoLeague
             ranking={faturamentoRanking}
