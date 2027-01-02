@@ -25,6 +25,6 @@ export function papelTexto(papel: string | null | undefined): string {
 /** The role and what it means for the numbers of this tab. */
 export function papelNasVendas(papel: string | null | undefined): string {
   if (papel === "trabalho") return "Trabalho · entra nas vendas";
-  if (papel === "pessoal") return "Pessoal · fica fora das vendas";
+  if (papel === "pessoal") return "Pessoal · fora das vendas";
   return papelTexto(papel);
 }

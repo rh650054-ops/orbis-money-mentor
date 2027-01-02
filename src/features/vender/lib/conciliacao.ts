@@ -33,6 +33,13 @@ export function contaDoDia(d: DiaConc): ContaDoDia {
   return { vendido, caiu: d.caiu, dinheiro: d.dinheiro, semForma, falta: limpo(resto - semForma), sobra: limpo(-resto) };
 }
 
+/** Every sales bank stopped sending: from the last reading on, a day with nothing in the bank is
+ *  unknown (null), not "missing". `ultima` = last reading, null = never read. */
+export function marcarSemLeitura(dias: DiaConc[], ultima: string | null): DiaConc[] {
+  const desde = ultima ? new Date(ultima).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }) : "";
+  return dias.map((d) => (d.dia >= desde && d.caiu === 0 ? { ...d, caiu: null } : d));
+}
+
 /** The hero shows today, or yesterday while yesterday's Foco is the latest one. */
 export function diaDoHeroi(dias: DiaConc[], hoje: string): DiaConc {
   const ontem = new Date(`${hoje}T12:00:00Z`);
@@ -49,9 +56,10 @@ export function diaDoHeroi(dias: DiaConc[], hoje: string): DiaConc {
  *  over on one day never hides what is missing on another (it used to). */
 export function resumoSemana(dias: DiaConc[]) {
   const contas = dias.filter((d) => d.fez > 0).map(contaDoDia);
+  const semLeitura = (c: ContaDoDia) => (c.caiu === null ? Math.max(0, c.vendido - c.dinheiro - c.semForma) : 0);
   const soma = (f: (c: ContaDoDia) => number) => r2(contas.reduce((s, c) => s + f(c), 0));
   return {
     vendido: soma((c) => c.vendido), caiu: soma((c) => c.caiu ?? 0), dinheiro: soma((c) => c.dinheiro),
-    semForma: soma((c) => c.semForma), falta: soma((c) => c.falta), sobra: soma((c) => c.sobra), dias: contas.length,
+    semForma: soma((c) => c.semForma), falta: soma((c) => c.falta), sobra: soma((c) => c.sobra), semLeitura: soma(semLeitura), dias: contas.length,
   };
 }

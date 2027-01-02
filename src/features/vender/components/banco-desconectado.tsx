@@ -2,11 +2,7 @@
 import { AlertTriangle, Landmark, Loader2 } from "lucide-react";
 import type { BancoLigado } from "@/components/conectar/pluggy";
 import { COR } from "@/shared/components/vant-ui";
-
-const quando = (iso: string) => {
-  const d = new Date(iso), tz = { timeZone: "America/Sao_Paulo" } as const;
-  return `${d.toLocaleDateString("pt-BR", { ...tz, day: "2-digit", month: "2-digit" })}, às ${d.toLocaleTimeString("pt-BR", { ...tz, hour: "2-digit", minute: "2-digit" })}`;
-};
+import { quandoLeu } from "../lib/textos";
 
 export function BancoDesconectado({ banco, ligando, onAutorizar }: { banco: BancoLigado; ligando: boolean; onAutorizar: () => void }) {
   return (
@@ -15,7 +11,7 @@ export function BancoDesconectado({ banco, ligando, onAutorizar }: { banco: Banc
         <AlertTriangle className="w-[22px] h-[22px] shrink-0" style={{ color: COR.coral }} />
         <div className="min-w-0">
           <p className="text-[16px] font-black leading-snug">{banco.institution_name || "Seu banco"} parou de mandar</p>
-          <p className="text-[12.5px]" style={{ color: COR.suave }}>{banco.last_synced_at ? `Última leitura: ${quando(banco.last_synced_at)}` : "Falta autorizar no app do banco"}</p>
+          <p className="text-[12.5px]" style={{ color: COR.suave }}>{banco.last_synced_at ? quandoLeu(banco.last_synced_at) : "Falta autorizar no app do banco"}</p>
         </div>
       </div>
       <button type="button" onClick={onAutorizar} disabled={ligando}

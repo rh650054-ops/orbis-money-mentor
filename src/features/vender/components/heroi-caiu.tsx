@@ -1,18 +1,17 @@
 /* Level 1, with a bank: what entered the bank today, and the parts that add up to what was sold. */
 import type { ReactNode } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
-import { horaBR } from "@/components/conectar/pluggy";
 import { COR } from "@/shared/components/vant-ui";
 import type { DiaConc } from "../types";
 import { contaDoDia } from "../lib/conciliacao";
-import { apoioDaFalta, avisoDaSobra, origemDasEntradas, reais } from "../lib/textos";
+import { apoioDaFalta, avisoDaSobra, origemDasEntradas, quandoLeu, reais } from "../lib/textos";
 import { BarraPartes, COR_PARTE, LinhaParte, LinhaTotal } from "./partes";
 import { NumeroHeroi } from "./numero-heroi";
 
 interface Props {
   dia: DiaConc; ehHoje: boolean; ultimaLeitura: string | null; bancos: (string | null)[];
   dicas: string[]; atualizando: boolean; onAtualizar: () => void;
-  /** every sales bank is waiting for the seller: today's entries did not arrive */
+  /** every sales bank is waiting for the seller: reading again now would not help */
   semLeitura?: boolean;
 }
 
@@ -37,7 +36,7 @@ const Aviso = ({ titulo, children }: { titulo: string; children: ReactNode }) =>
 );
 
 export function HeroiCaiu({ dia, ehHoje, ultimaLeitura, bancos, dicas, atualizando, onAtualizar, semLeitura }: Props) {
-  const c = contaDoDia(semLeitura ? { ...dia, caiu: null } : dia);
+  const c = contaDoDia(dia);
   const mudo = c.caiu === null;
   const cor = mudo ? "#9a948a" : COR.ok;
   const quando = ehHoje ? "HOJE" : `${dia.dia.slice(8, 10)}/${dia.dia.slice(5, 7)}`;
@@ -50,7 +49,7 @@ export function HeroiCaiu({ dia, ehHoje, ultimaLeitura, bancos, dicas, atualizan
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-black tracking-[.14em]" style={{ color: cor }}>{mudo ? `${quando}, SEM LEITURA` : `CAIU NO BANCO ${ehHoje ? "HOJE" : `EM ${quando}`}`}</p>
-          <p className="text-[12px] font-semibold mt-0.5" style={{ color: COR.apagado }}>{ultimaLeitura ? `Lido às ${horaBR(ultimaLeitura)}` : "Aguardando o banco"}</p>
+          <p className="text-[12px] font-semibold mt-0.5" style={{ color: COR.apagado }}>{quandoLeu(ultimaLeitura)}</p>
         </div>
         {!semLeitura && <BotaoAtualizar atualizando={atualizando} onAtualizar={onAtualizar} />}
       </div>
