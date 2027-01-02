@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { marcarPasso } from "@/components/jornada/useJornada";
 import { MessageSquare, Send, Loader2, X, Plus, Menu, Trash2, Sparkles, Pencil, Mic, MicOff, Square, Download, ImagePlus, Volume2 } from "lucide-react";
 import { Button } from "@/shared/ui/button";
@@ -24,6 +25,9 @@ const USE_INSTANT_VOICE = false;
 export default function FloatingChatButton() {
   const { toast } = useToast();
   const { user } = useAuth();
+  // 02/01/2027 (Rick): on the Vender tab the button covered the amounts. There it lives on the title line,
+  // at the top of the page, and scrolls away with it (phone only; the desktop keeps the corner).
+  const noTopo = useLocation().pathname === "/verificar";
   const [isOpen, setIsOpen] = useState(false);
   // Briefing do adesivo montado na conversa (fallback: abre o Estúdio pra gerar por lá)
   const [estudioBrief, setEstudioBrief] = useState<EstudioBrief | null>(null);
@@ -752,11 +756,14 @@ export default function FloatingChatButton() {
       {/* Floating Button — abre direto no CHAT DE TEXTO (a voz fica a 1 toque, no topo) */}
       <Button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 md:bottom-8 md:right-8 h-14 w-14 rounded-full shadow-glow-primary bg-[#0a0a0a] border border-primary/30 hover:opacity-90 transition-smooth z-40 p-0 overflow-hidden flex items-center justify-center"
+        className={cn(
+          "right-4 md:fixed md:top-auto md:bottom-8 md:right-8 md:h-14 md:w-14 rounded-full shadow-glow-primary bg-[#0a0a0a] border border-primary/30 hover:opacity-90 transition-smooth z-40 p-0 overflow-hidden flex items-center justify-center",
+          noTopo ? "absolute top-[calc(max(env(safe-area-inset-top),0.5rem)-4px)] h-11 w-11" : "fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] h-14 w-14",
+        )}
         size="icon"
         aria-label="Abrir Vant IA"
       >
-        <OrbisSphere size={44} state="idle" />
+        <OrbisSphere key={noTopo ? "topo" : "canto"} size={noTopo ? 34 : 44} state="idle" />
       </Button>
 
       <audio ref={audioRef} className="hidden" preload="auto" />

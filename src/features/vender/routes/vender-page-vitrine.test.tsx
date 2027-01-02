@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
@@ -27,10 +27,15 @@ vi.mock("../api/use-conciliacao-query", () => ({
 
 import VenderPage from "./vender-page";
 
+beforeEach(() => { abrir.mockClear(); });
+
 describe("vender · Pro showcase for whoever is not Pro (25/10/2026)", () => {
   it("trial: shows the 3 plans, the annual open by default, and opens that plan's checkout", () => {
     render(<MemoryRouter><VenderPage /></MemoryRouter>);
-    expect(screen.getByText("R$ 912")).toBeTruthy(); // the vendor's own last 3 days
+    expect(screen.getByText("HOJE VOCÊ VENDEU")).toBeTruthy(); // the vendor's own sale, and the question
+    expect(screen.getAllByText(/912/).length).toBeGreaterThan(0);
+    expect(screen.getByText("Quanto já caiu no banco?")).toBeTruthy();
+    expect(screen.getByText("EXEMPLO")).toBeTruthy(); // the screen with a bank is labeled as an example
     for (const t of ["Essencial", "Pro Anual", "Pro Mensal", "Contas em Dia", "Ranking de hoje"]) expect(screen.getAllByText(t).length).toBeGreaterThan(0);
     expect(screen.getByText(/MAIS ESCOLHIDO/)).toBeTruthy();
     fireEvent.click(screen.getByText("QUERO O ANUAL COM O TIME VANT"));
@@ -39,6 +44,15 @@ describe("vender · Pro showcase for whoever is not Pro (25/10/2026)", () => {
     fireEvent.click(screen.getByText("QUERO O PRO MENSAL"));
     expect(abrir.mock.calls[1]?.[0]).toContain("off=5y86n311");
     expect(screen.queryByText("CONECTAR MEU BANCO")).toBeNull();
+  });
+
+  it("the gold button takes him to the plans", () => {
+    const rolar = vi.fn();
+    Element.prototype.scrollIntoView = rolar;
+    render(<MemoryRouter><VenderPage /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: /Quero ligar meu banco/ }));
+    expect(rolar).toHaveBeenCalledTimes(1);
+    expect(abrir).not.toHaveBeenCalled();
   });
 
   it("Essencial subscriber: upgrade only, the Essencial marked as their plan", () => {

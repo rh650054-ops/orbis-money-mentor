@@ -1,64 +1,61 @@
-/* Level 2 — "Você fez × caiu · 7 dias": totals, then one short status per day.
-   Discrepancies become a chip, not a red sentence on every line. */
-import { Lock } from "lucide-react";
+/* Level 2, "Seus 7 dias": the week's total and its parts, then one bar per day. */
 import { COR, Secao } from "@/shared/components/vant-ui";
-import { Pilula } from "@/shared/components/vant-status";
 import type { DiaConc } from "../types";
-import { estadoDoDia, recebido, resumoSemana } from "../lib/conciliacao";
-import { ROTULO_DO_ESTADO, TOM_DO_ESTADO, reais } from "../lib/textos";
+import { contaDoDia, resumoSemana } from "../lib/conciliacao";
+import { reais, rotuloDoDia, statusDoDia, type TomDoDia } from "../lib/textos";
+import { BarraPartes, COR_PARTE, Ponto } from "./partes";
 
-const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
-const rotulo = (iso: string) => `${SEMANA[new Date(`${iso}T12:00:00`).getDay()] ?? ""} ${iso.slice(8, 10)}`;
 const inteiro = (v: number) => reais(Math.round(v));
+const COR_TOM: Record<TomDoDia, string> = { ok: COR.ok, pendente: COR.ouro, falta: COR.coral, sobra: COR.ouro, sem_leitura: COR.apagado };
 
-function Total({ valor, texto, cor, borrado }: { valor: string; texto: string; cor: string; borrado?: boolean }) {
+function Quadro({ valor, texto, cor, corValor, tracejada }: { valor: number; texto: string; cor: string; corValor: string; tracejada?: boolean }) {
   return (
-    <div className="flex-1 min-w-0">
-      <p className={`text-[17px] font-black tabular-nums leading-none truncate ${borrado ? "blur-[6px] select-none" : ""}`} style={{ color: cor }}>{valor}</p>
-      <p className="text-[11px] font-bold mt-1" style={{ color: COR.apagado }}>{texto}</p>
+    <div className="flex-1 min-w-0 rounded-[13px] px-2.5 py-2.5" style={{ background: "#070707", border: `1px solid ${COR.borda}` }}>
+      <p className="flex items-center gap-1.5 text-[11.5px] font-bold whitespace-nowrap" style={{ color: COR.apagado }}><Ponto cor={cor} tracejada={tracejada} />{texto}</p>
+      <p className="text-[17px] font-black tabular-nums mt-1 truncate" style={{ color: corValor }}>{inteiro(valor)}</p>
     </div>
   );
 }
 
-export function SemanaCard({ dias, travado, onDesbloquear }: { dias: DiaConc[]; travado?: boolean; onDesbloquear?: () => void }) {
+export function SemanaCard({ dias, hoje }: { dias: DiaConc[]; hoje: string }) {
   const lista = dias.filter((d) => d.fez > 0);
+  if (lista.length === 0) return null;
   const t = resumoSemana(lista);
-  if (lista.length === 0 && !travado) return null;
+  const maior = Math.max(...lista.map((d) => contaDoDia(d).vendido), 1);
 
   return (
-    <Secao titulo="VOCÊ FEZ × CAIU · 7 DIAS" id="sec-semana">
-      <div className="flex gap-3">
-        <Total valor={inteiro(t.fez)} texto="você fez" cor={COR.texto} />
-        <Total valor={travado ? "R$ 0.000" : inteiro(t.caiu)} texto="caiu" cor={COR.ok} borrado={travado} />
-        <Total valor={travado ? "R$ 000" : t.diferenca >= 1 ? inteiro(t.diferenca) : "—"} texto="diferença" cor={t.diferenca >= 1 ? COR.ouro : COR.apagado} borrado={travado} />
+    <Secao titulo="SEUS 7 DIAS" id="sec-semana">
+      <p className="flex items-baseline gap-2"><span className="text-[26px] font-black tabular-nums leading-none tracking-[-.02em]">{inteiro(t.vendido)}</span>
+        <span className="text-[13px] font-bold" style={{ color: COR.suave }}>você vendeu</span></p>
+      <div className="flex gap-2 mt-3 mb-2">
+        <Quadro valor={t.caiu} texto="no banco" cor={COR_PARTE.banco} corValor={COR.ok} />
+        <Quadro valor={t.dinheiro} texto="em dinheiro" cor={COR_PARTE.dinheiro} corValor={COR.texto} />
+        <Quadro valor={t.falta} texto="falta" cor={COR_PARTE.falta} tracejada corValor={t.falta >= 1 ? COR.coral : COR.apagado} />
       </div>
-
-      <div className="relative mt-3.5" style={{ minHeight: travado ? 120 : undefined }}>
-        <div className="grid grid-cols-[1fr_72px_66px_88px] gap-x-2 text-[10px] font-black tracking-[.08em] pb-1.5" style={{ color: COR.apagado, borderBottom: "1px solid #1b1a17" }}>
-          <span>DIA</span><span className="text-right">FEZ</span><span className="text-right">CAIU</span><span className="text-right">STATUS</span>
-        </div>
-        {lista.map((d) => {
-          const e = estadoDoDia(d);
-          return (
-            <div key={d.dia} className="grid grid-cols-[1fr_72px_66px_88px] gap-x-2 items-center py-2 text-[12.5px] tabular-nums" style={{ borderBottom: "1px solid #1b1a17" }}>
-              <span className="font-bold truncate">{rotulo(d.dia)}</span>
-              <span className="text-right font-extrabold">{reais(d.fez)}</span>
-              <span className={`text-right font-extrabold ${travado ? "blur-[5px] select-none" : ""}`} style={{ color: COR.ok }}>{travado ? "R$ 000" : d.caiu === null ? "—" : reais(recebido(d))}</span>
-              <span className="flex flex-col items-end gap-0.5">
-                {travado ? <span className="text-[11px]" style={{ color: COR.apagado }}>—</span> : <Pilula tom={TOM_DO_ESTADO[e]}>{ROTULO_DO_ESTADO[e]}</Pilula>}
-              </span>
+      {(t.semForma >= 1 || t.sobra >= 1) && (
+        <p className="text-[12px] leading-snug mb-2" style={{ color: COR.apagado }}>
+          {[t.semForma >= 1 ? `${inteiro(t.semForma)} sem forma ainda` : "", t.sobra >= 1 ? `${inteiro(t.sobra)} que caíram a mais, pra conferir` : ""].filter(Boolean).join(" · ")}
+        </p>
+      )}
+      {lista.map((d) => {
+        const c = contaDoDia(d);
+        const ehHoje = d.dia === hoje;
+        const s = statusDoDia(c, ehHoje);
+        return (
+          <div key={d.dia} className="py-2.5" style={{ borderTop: "1px solid #1b1a17" }}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-baseline gap-2 min-w-0"><b className="text-[14px] font-extrabold whitespace-nowrap">{rotuloDoDia(d.dia, hoje)}</b>
+                <span className="text-[12.5px] font-extrabold truncate" style={{ color: COR_TOM[s.tom] }}>{s.texto}</span></span>
+              <span className="text-[15.5px] font-black tabular-nums whitespace-nowrap">{reais(c.vendido)}</span>
             </div>
-          );
-        })}
-        {travado && (
-          <button type="button" onClick={onDesbloquear} className="absolute inset-y-0 right-0 w-[62%] flex flex-col items-center justify-center gap-1.5 text-center active:opacity-70"
-            style={{ background: "linear-gradient(90deg,transparent,rgba(14,14,16,.94) 28%)" }}>
-            <Lock className="w-4 h-4" style={{ color: COR.ouro }} />
-            <span className="text-[12.5px] font-black leading-tight">Quanto disso caiu de verdade?</span>
-            <span className="text-[11px] font-extrabold" style={{ color: COR.ouro }}>Ver com o VANT Pro →</span>
-          </button>
-        )}
-      </div>
+            <div className="mt-1.5" style={{ width: `${Math.max(12, Math.round((c.vendido / maior) * 100))}%` }}>
+              <BarraPartes altura={9} partes={[
+                { valor: c.caiu ?? 0, cor: COR_PARTE.banco }, { valor: Math.max(0, c.dinheiro - c.sobra), cor: COR_PARTE.dinheiro }, { valor: c.semForma, cor: COR_PARTE.mudo },
+                { valor: c.falta, cor: ehHoje ? COR_PARTE.aberto : COR_PARTE.falta, tracejada: true }]} />
+            </div>
+          </div>
+        );
+      })}
     </Secao>
   );
 }
