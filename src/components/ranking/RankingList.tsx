@@ -3,7 +3,7 @@ import { LeaderboardEntry } from "@/hooks/useLeaderboard";
 import { getTier } from "./tier";
 import { rotuloSuspeita } from "./suspeita";
 import { presenceInfo } from "@/shared/lib/presence";
-import { AvatarRanking, NomeComSelo } from "./AvatarRanking";
+import { AvatarRanking, BolinhaOnline, NomeComSelo } from "./AvatarRanking";
 import { supabase } from "@/integrations/supabase/client";
 import { avisar } from "@/shared/lib/avisar";
 import { ChevronRight, ChevronUp, Swords } from "lucide-react";
@@ -40,19 +40,16 @@ function RowAvatar({ url, name, color, icon, pres }: {
   return (
     <div className="relative shrink-0">
       {inner}
-      {/* Sempre mostra a bolinha: verde = no DEFCON agora, cinza = offline. */}
-      <span
-        className="absolute bottom-0 right-0 w-3 h-3 rounded-full border-2"
-        style={{ borderColor: "#0e0e10", background: pres.online ? "#22c55e" : "#6b7280" }}
-      />
+      <BolinhaOnline online={pres.online} className="bottom-0 right-0 w-3 h-3" style={{ borderColor: "#0e0e10" }} />
     </div>
   );
 }
 
-function Divider({ label, color }: { label: string; color: string }) {
+function Divider({ label, color, icon }: { label: string; color: string; icon: string }) {
   return (
     <div className="flex items-center gap-2 pt-2 pb-0.5">
       <div className="flex-1 h-px" style={{ background: color, opacity: 0.25 }} />
+      <img src={icon} alt="" aria-hidden className="w-[22px] h-[22px] -my-1 -mr-0.5 object-contain" style={{ filter: `drop-shadow(0 0 5px ${color}99)` }} />
       <span className="text-[11px] font-black tracking-[0.15em]" style={{ color }}>{"LIGA " + label}</span>
       <div className="flex-1 h-px" style={{ background: color, opacity: 0.25 }} />
     </div>
@@ -164,7 +161,7 @@ export function RankingList({ ranking, me, formatCurrency, onOpenProfile, liderI
     arr.forEach(({ entry, position }) => {
       const tier = getTier(position);
       if (tier.label !== last) {
-        out.push(<Divider key={keyp + "d" + position} label={tier.label} color={tier.color} />);
+        out.push(<Divider key={keyp + "d" + position} label={tier.label} color={tier.color} icon={tier.icon} />);
         last = tier.label;
       }
       out.push(

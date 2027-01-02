@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { DepoisDaPermissao } from "@/features/consentimento-ia";
-import { Trophy, Crown, Medal, Flame, TrendingUp, ChevronRight, Star, Zap, AlertCircle, Edit2, Sparkles, Share2, Download, Loader2, Gift, Shield } from "lucide-react";
+import { Trophy, Crown, Medal, Flame, TrendingUp, ChevronRight, Star, Zap, Edit2, Sparkles, Share2, Download, Loader2, Gift, Shield } from "lucide-react";
 import { Card, CardContent } from "@/shared/ui/card";
 import { Button } from "@/shared/ui/button";
 import { Progress } from "@/shared/ui/progress";
@@ -15,6 +15,7 @@ import PublicProfileModal from "@/components/PublicProfileModal";
 import { RankingShareCard } from "@/components/RankingShareCard";
 import { DesafiarX1 } from "@/components/ranking/DesafiarX1";
 import { RankingChase } from "@/components/ranking/RankingChase";
+import { PrimeiroLugarVazio, RankingEntrada } from "@/components/ranking/ranking-entrada";
 import { RankingPodium } from "@/components/ranking/RankingPodium";
 import { leagueRank } from "@/components/ranking/tier";
 import { LeagueTransition } from "@/components/ranking/LeagueTransition";
@@ -328,8 +329,6 @@ export default function Ranking() {
         lider={(() => { const lista = faturamentoRanking; if (lista.length === 0) return undefined; const l = liderDoPremio(lista); return l ? { nome: l.entry.nome_usuario || "Vendedor", pos: l.pos, eu: l.entry.user_id === user?.id } : null; })()}
         faltaPro1={(() => { const top = faturamentoRanking[0]; return top && currentUserStats ? Number(top.faturamento_total_mes) - Number(currentUserStats.faturamento_total_mes) : null; })()} />
 
-      <DesafiarX1 />
-
       {/* Primeira visita: convida a colocar foto + Instagram (os concorrentes te veem) */}
       {user && perfilCarregado && (
         <ConviteRanking
@@ -359,20 +358,18 @@ export default function Ranking() {
             </div>
           )}
 
-          {!hasParticipated && !rankingOculto && (
-            <Card className="border border-dashed border-primary/30 bg-card/50">
-              <CardContent className="p-6 text-center space-y-3">
-                <AlertCircle className="w-10 h-10 mx-auto text-primary" />
-                <h3 className="text-lg font-semibold text-foreground">Você ainda não entrou na liga</h3>
-                <p className="text-muted-foreground text-sm">
-                  Conclua seu primeiro dia de vendas para aparecer no ranking!
-                </p>
-              </CardContent>
-            </Card>
+          {/* 02/01/2027 (Rick): no sale in the month yet → the "Próximo alvo" card, with how much to sell to enter */}
+          {user && !hasParticipated && rankingOculto === false && (
+            <RankingEntrada
+              ranking={faturamentoRanking}
+              eu={{ user_id: user.id, nome_usuario: userProfile.nickname || "Você", avatar_url: userProfile.avatar || null, faturamento_total_mes: 0 }}
+              formatCurrency={formatCurrency}
+            />
           )}
 
-          {/* Ocultar meu resultado — o vendedor decide se aparece no ranking */}
-          {user && (
+          {/* "Ocultar meu resultado" is chosen in Minha Conta ("Aparecer no ranking"). Here it only shows for who is
+              hidden, so they know why they are out and can come back. */}
+          {user && rankingOculto && (
             <OcultarResultado
               userId={user.id}
               oculto={rankingOculto}
@@ -380,6 +377,8 @@ export default function Ranking() {
               onMudou={() => { loadLeaderboard(); }}
             />
           )}
+
+          {!hasParticipated && faturamentoRanking.length > 0 && <DesafiarX1 />}
 
           <FaturamentoLeague
             ranking={faturamentoRanking}
@@ -475,14 +474,10 @@ function FaturamentoLeague({ ranking, currentUserStats, hasParticipated, formatC
 
   if (ranking.length === 0) {
     return (
-      <Card className="border border-dashed border-border/50 bg-card/30">
-        <CardContent className="p-8 text-center">
-          <Trophy className="w-14 h-14 mx-auto mb-4 text-muted-foreground/30" />
-          <p className="text-muted-foreground text-sm">
-            Nenhum vendedor ainda. Seja o primeiro!
-          </p>
-        </CardContent>
-      </Card>
+      <div className="space-y-4">
+        <PrimeiroLugarVazio />
+        <DesafiarX1 />
+      </div>
     );
   }
 
@@ -497,6 +492,7 @@ function FaturamentoLeague({ ranking, currentUserStats, hasParticipated, formatC
       {hasParticipated && (
         <RankingChase ranking={ranking} me={currentUserStats} formatCurrency={formatCurrency} />
       )}
+      {hasParticipated && <DesafiarX1 />}
 
       <RankingList ranking={ranking} me={currentUserStats} formatCurrency={formatCurrency} onOpenProfile={onOpenProfile}
         liderId={(() => { const h = getBrazilDate(); return !TEM_PREMIO || h < PREMIO_INICIO || h > PREMIO_FIM ? null : liderDoPremio(ranking)?.entry.user_id ?? null; })()} />

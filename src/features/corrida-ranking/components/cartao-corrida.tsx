@@ -1,4 +1,4 @@
-/* The lines of the race ARE the lines of the ranking (LinhaDoRanking): same photo or league shield, colour of
+/* The lines of the race ARE the lines of the ranking (LinhaDoRanking): same photo or initials, colour of
    the league, verified badge and cents. Here they only get the movement and the light. */
 import { memo, useMemo, type ReactNode } from "react";
 import type { LeaderboardEntry } from "@/hooks/useLeaderboard";
