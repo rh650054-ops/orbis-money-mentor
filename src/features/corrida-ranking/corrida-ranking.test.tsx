@@ -80,8 +80,9 @@ describe("corrida do ranking: a tela", () => {
     expect(screen.getByText("passou 26 pessoas")).toBeInTheDocument();
     expect(screen.getByText("falta 1 venda")).toBeInTheDocument();
     expect(screen.getByText("e você passa Edu")).toBeInTheDocument();
-    // the same line of the ranking: league, cents, verified badge, and the shield for whoever has no photo
-    expect(screen.getAllByText(/^BRONZE/).length).toBeGreaterThan(5);
+    // the same line of the ranking: online or not and then the league (02/01/2027), cents, verified badge, and the initials for whoever has no photo
+    expect(screen.getAllByText(/^(· )?BRONZE/).length).toBeGreaterThan(5);
+    expect(screen.getAllByText(/^ativo há/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/R\$\s170,00/).length).toBe(1);
     expect(screen.getAllByRole("img", { name: "Verificado" }).length).toBeGreaterThan(0);
     expect(container.querySelectorAll('img[src*="/avatares/"]').length).toBeGreaterThan(0);
