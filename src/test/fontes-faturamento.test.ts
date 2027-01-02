@@ -33,7 +33,7 @@ describe("the 15 revenue writers follow one rule", () => {
     expect(ajustarDinheiro({ cash: 0, pix: 100, card: 0, caiu: 100, debt: 0 }, 30)).toMatchObject({ cash: 30, pix: 70, caiu: 100 });
   });
   it("6 end-of-day cash count: received above sold is refused", () => {
-    expect(ler("src/components/defcon/DefconEndScreen.tsx")).toMatch(/O total recebido excede o vendido/);
+    expect(ler("src/components/defcon/DefconEndScreen.tsx")).toMatch(/Valor maior que o vendido/);
   });
   it("7 Pix que caiu depois: lowers 'faltou' of the older day, never a new sale", () => {
     expect(ler("src/components/defcon/foco/pix-depois.tsx")).toMatch(/receberDepois\(/);

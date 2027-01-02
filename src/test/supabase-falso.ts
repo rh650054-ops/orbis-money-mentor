@@ -16,6 +16,8 @@ export interface Mundo {
   cofre: { tipo: TipoCofre; conexao: string | null; falta_vista: number; saldo_visto: number | null; marcas: Marca[] } | null;
   /** false = a database without the vault functions, as production is today */
   temCofre: boolean;
+  /** functions only one test (or one preview) needs; they win over the ones below */
+  funcoes: Record<string, (a: Linha) => unknown>;
 }
 
 export function mundoNovo(): Mundo {
@@ -37,6 +39,7 @@ export function mundoNovo(): Mundo {
     ],
     cofre: null,
     temCofre: true,
+    funcoes: {},
   };
 }
 
@@ -155,7 +158,7 @@ const canal = { on: () => canal, subscribe: () => canal, unsubscribe: () => unde
 export const supabase = {
   from: (t: string) => new Consulta(t),
   rpc: async (nome: string, args: Linha = {}): Promise<Resposta> => {
-    const f = RPC[nome];
+    const f = mundo.atual.funcoes[nome] ?? RPC[nome];
     if (!f || (nome.startsWith("financas_cofre") && !mundo.atual.temCofre)) return { data: null, error: { message: `Could not find the function public.${nome}` } };
     return { data: structuredClone(f(args)), error: null };
   },

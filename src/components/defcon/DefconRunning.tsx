@@ -1373,7 +1373,7 @@ export function DefconRunning({
                           {formatCurrency(Number(s.amount) || 0)}
                         </span>
                         <span className="text-[11px] font-mono text-muted-foreground leading-tight flex items-center gap-1.5">
-                          {methodLabel(s.method)}
+                          {s.forma_aberta ? "Vant Quick" : methodLabel(s.method)}
                           {s.late && (
                             <span
                               className="px-1.5 py-px rounded-full text-[10px] font-bold text-white"
