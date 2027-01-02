@@ -173,8 +173,10 @@ describe("VANT IA button", () => {
     render(<MemoryRouter initialEntries={[rota]}><FloatingChatButton /></MemoryRouter>);
     return screen.getByRole("button", { name: "Abrir Vant IA" }).className.split(" ");
   };
-  it("on the ranking it sits at the top of the page and scrolls away", () => {
+  it("on the ranking and on the Vender tab it sits at the top of the page and scrolls away", () => {
     expect(botao("/ranking")).toContain("absolute");
+    cleanup();
+    expect(botao("/verificar")).toContain("absolute");
   });
   it("on the other screens it stays on the corner", () => {
     const classes = botao("/insights");

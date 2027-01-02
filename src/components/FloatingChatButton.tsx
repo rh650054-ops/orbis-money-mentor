@@ -22,12 +22,14 @@ import { ptBR } from "date-fns/locale";
 // true = voz do aparelho (instantânea, robótica). Se o servidor falhar, cai nela sozinho.
 const USE_INSTANT_VOICE = false;
 
+const NO_TOPO = ["/ranking", "/verificar"];
+
 export default function FloatingChatButton() {
   const { toast } = useToast();
   const { user } = useAuth();
-  // 02/01/2027 (Rick): on the ranking the button covered the amounts of the list. There it lives on the
-  // "Voltar" line, at the top of the page, and scrolls away with it (phone only; the desktop keeps the corner).
-  const noTopo = useLocation().pathname === "/ranking";
+  // 02/01/2027 (Rick): on the ranking and on the Vender tab the button covered the amounts. There it lives on the
+  // first line, at the top of the page, and scrolls away with it (phone only; the desktop keeps the corner).
+  const noTopo = NO_TOPO.includes(useLocation().pathname);
   const [isOpen, setIsOpen] = useState(false);
   // Briefing do adesivo montado na conversa (fallback: abre o Estúdio pra gerar por lá)
   const [estudioBrief, setEstudioBrief] = useState<EstudioBrief | null>(null);

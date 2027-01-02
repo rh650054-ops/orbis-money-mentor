@@ -3,7 +3,7 @@ import { Landmark, Plus, Loader2 } from "lucide-react";
 import type { BancoLigado } from "@/components/conectar/pluggy";
 import { COR, Secao } from "@/shared/components/vant-ui";
 import { LinhaToque, Pilula } from "@/shared/components/vant-status";
-import { papelTexto, statusDoBanco } from "../lib/bancos";
+import { papelNasVendas, statusDoBanco } from "../lib/bancos";
 
 function Logo({ b }: { b: BancoLigado }) {
   return b.institution_logo
@@ -46,9 +46,9 @@ export function OndeRecebe({ bancos, ligando, onLigar, onAbrir, onAutorizar }: P
               <Logo b={b} />
               <div className="flex-1 min-w-0">
                 <p className="text-[14px] font-black truncate">{b.institution_name || "Banco"}</p>
-                <p className="text-[11.5px] truncate" style={{ color: sem ? COR.ouro : COR.apagado }}>{papelTexto(b.papel)}</p>
+                <p className="text-[11.5px] truncate" style={{ color: sem ? COR.ouro : COR.apagado }}>{papelNasVendas(b.papel)}</p>
               </div>
-              <Pilula tom={st.tom}>{st.rotulo}</Pilula>
+              <Pilula tom={st.tom === "ok" && b.papel === "pessoal" ? "neutro" : st.tom}>{st.rotulo}</Pilula>
             </LinhaToque>
           );
         })}

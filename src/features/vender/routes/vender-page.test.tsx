@@ -32,19 +32,30 @@ const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Pau
 vi.mock("../api/use-conciliacao-query", () => ({
   useConciliacaoQuery: () => ({
     data: { hoje, tem_banco: true, ultima_leitura: new Date().toISOString(),
-      dias: [{ dia: hoje, fez: 1092, dinheiro: 0, caiu: 960, depois: 0, pessoal: 0, qtd: 14, conferido: false }] },
+      dias: [{ dia: hoje, fez: 1092, lancado: 1092, sem_forma: 40, maq: 60, maq_qtd: 2, dinheiro: 100, caiu: 820, depois: 0, pessoal: 0, qtd: 14, conferido: false }],
+      ultimas: [{ dia: hoje, quando: new Date().toISOString(), valor: 20, maq: false, nome: "Ana" }, { dia: "2020-01-01", quando: null, valor: 9, maq: false, nome: "Outro" }] },
   }),
 }));
 
 import VenderPage from "./vender-page";
 
+/** The text of the row (name + value) that holds this name. */
+const linha = (nome: string) => screen.getByText(nome).closest("div")?.textContent ?? "";
+
 describe("vender", () => {
-  it("shows the day's reconciliation, the 7 days, the banks and what is missing", () => {
+  it("shows what entered, the parts that add up to the sale, the last entries, the 7 days and the banks", () => {
     render(<MemoryRouter><VenderPage /></MemoryRouter>);
-    expect(screen.getByText("CONCILIADO HOJE")).toBeTruthy();
-    expect(screen.getByText("Faltam R$ 132 pra conciliar")).toBeTruthy();
+    expect(screen.getByText("CAIU NO BANCO HOJE")).toBeTruthy();
+    expect(screen.getByText("12 no Pix e 2 na maquininha")).toBeTruthy();
+    expect(linha("Caiu no banco")).toMatch(/820/);
+    expect(linha("Em dinheiro, você marcou")).toMatch(/100/);
+    expect(linha("Sem forma ainda")).toMatch(/40/);
+    expect(linha("Ainda não caiu")).toMatch(/132/);
+    expect(linha("Você vendeu hoje")).toMatch(/1\.092/);
     expect(screen.getByText(/Lido às/)).toBeTruthy();
-    for (const t of ["VOCÊ FEZ × CAIU · 7 DIAS", "COMPROVANTE DE RENDA", "ONDE VOCÊ RECEBE"]) expect(screen.getByText(t)).toBeTruthy();
+    expect(screen.getByText("Pix de Ana")).toBeTruthy();
+    expect(screen.queryByText("Pix de Outro")).toBeNull(); // another day's entry stays out
+    for (const t of ["ÚLTIMAS QUE CAÍRAM", "SEUS 7 DIAS", "COMPROVANTE DE RENDA", "ONDE VOCÊ RECEBE"]) expect(screen.getByText(t)).toBeTruthy();
     expect(screen.getAllByText("ATIVO")).toHaveLength(2);
     expect(screen.getByText("1 conta sem classificação")).toBeTruthy();
   });
