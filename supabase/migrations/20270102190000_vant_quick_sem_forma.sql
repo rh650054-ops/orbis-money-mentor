@@ -17,7 +17,7 @@
 --     ("dinheiro" typed, the rest is Pix) is the one that already exists. It is decided in ONE place
 --     (defcon_lancar_conta, by the origin), so the iPhones already installed, which may still send a
 --     method, and the sales kept offline follow it with no new version;
---  2. the buttons are 1 and 2 units of ONE product (or value): no other tier, no second product;
+--  2. the buttons are 1 and 2 units of ONE price (same-price flavours together): no other tier, no second price;
 --  3. a day left without the cash typed can be asked for later (quick_dinheiro_pendente).
 -- Unchanged: sales launched in the app with the method chosen, banco_reconciliar, the ranking, the
 -- edge function vant-quick, comeco_config. Sales already written are NOT touched here.
@@ -110,32 +110,43 @@ begin
                + (select count(*) from public.defcon_abordagens where session_id = p_sessao)));
 end $$;
 
--- 2. the two buttons: 1 and 2 units of the product sold the most today (then the cheapest), or of the
--- value sold the most today, or of the VANT Quick configuration. The price of 2 is the registered
--- "2 por" price; with none, twice the price of 1 (never an invented discount).
+-- 2. the two buttons: 1 and 2 units of ONE price, whatever the flavour (Rick, 02/01/2027: "somente uma venda
+-- e 2 vendas"; "levo muita mercadoria de varios sabores... senao vai ficar um monte de botao"). Products of
+-- today with the same price and the same "2 por" price are one group: the group sold the most today, then the
+-- cheapest. This REPLACES the rule of 28/11 ("two products at the same price are never merged"). The flavour is
+-- settled by the count at the end of the day (20270102160000); until then each sale is booked to the flavour
+-- with most left of what was taken. `ref` names the group and does not change with the sales, so a button
+-- already drawn on the phone keeps working. No product: the value sold the most today, or the configuration.
+-- The price of 2 is the registered "2 por" price; with none, twice the price of 1 (never an invented discount).
 create or replace function public.vant_quick_opcoes(p_uid uuid) returns jsonb
 language plpgsql stable security definer set search_path to 'public' as $$
-declare v_dia date := (now() at time zone 'America/Sao_Paulo')::date; v_sessao uuid; r record; v_varios boolean; v_dois numeric;
+declare v_dia date := (now() at time zone 'America/Sao_Paulo')::date; v_sessao uuid; r record;
 begin
   select id into v_sessao from public.challenge_sessions where user_id = p_uid and date = v_dia;
 
-  select p.id, p.name, round(p.sale_price, 2) as valor, count(*) over () as n,
-         (select count(*) from public.defcon_sales ds where ds.session_id = v_sessao and ds.product_id = p.id and not coalesce(ds.late, false)) as usos
+  with prods as (
+    select p.id, p.name, round(p.sale_price, 2) as valor,
+           (select min(round(t.price, 2)) from public.product_price_tiers t
+             where t.user_id = p_uid and t.product_id = p.id and t.qty = 2 and t.price > 0 and t.price <= 5000) as dois,
+           (select count(*) from public.defcon_sales ds where ds.session_id = v_sessao and ds.product_id = p.id and not coalesce(ds.late, false)) as usos,
+           coalesce((select l.qty_initial - l.qty_sold from public.defcon_daily_loadout l
+                      where l.user_id = p_uid and l.date = v_dia and l.product_id = p.id limit 1), 0) as resta
+      from public.products p
+     where p.user_id = p_uid and p.is_active and not p.open_price and p.sale_price > 0 and p.sale_price <= 5000
+       and (exists (select 1 from public.defcon_daily_loadout l where l.user_id = p_uid and l.date = v_dia and l.product_id = p.id)
+            or exists (select 1 from public.defcon_sales ds where ds.session_id = v_sessao and ds.product_id = p.id)))
+  select valor, coalesce(dois, valor * 2) as dois, count(*) as quantos, min(name) as nome, min(id::text)::uuid as ref,
+         (array_agg(id order by resta desc, id::text))[1] as produto, sum(usos) as usos, count(*) over () as grupos
     into r
-    from public.products p
-   where p.user_id = p_uid and p.is_active and not p.open_price and p.sale_price > 0 and p.sale_price <= 5000
-     and (exists (select 1 from public.defcon_daily_loadout l where l.user_id = p_uid and l.date = v_dia and l.product_id = p.id)
-          or exists (select 1 from public.defcon_sales ds where ds.session_id = v_sessao and ds.product_id = p.id))
-   order by usos desc, p.sale_price asc, p.name asc, p.id limit 1;
+    from prods group by prods.valor, coalesce(prods.dois, prods.valor * 2)
+   order by usos desc, valor asc, nome asc limit 1;
   if found then
-    v_varios := r.n > 1;   -- more than one product today: the button says which one it sells
-    select round(t.price, 2) into v_dois from public.product_price_tiers t
-     where t.user_id = p_uid and t.product_id = r.id and t.qty = 2 and t.price > 0 and t.price <= 5000 order by t.price limit 1;
-    v_dois := coalesce(v_dois, r.valor * 2);
-    return (select jsonb_agg(jsonb_build_object('id', 'p:' || r.id || ':' || q.qtd, 'valor', q.valor, 'qtd', q.qtd, 'produto', r.id,
-                     'nome', r.name, 'metodo', null, 'fonte', 'produto',
-                     'rotulo', case when v_varios then r.name || ' · ' || q.qtd || ' un' when q.qtd = 1 then '1 unidade' else '2 unidades' end) order by q.qtd)
-              from (values (1, r.valor), (2, v_dois)) as q(qtd, valor) where q.valor <= 5000);
+    return (select jsonb_agg(jsonb_build_object('id', 'p:' || r.ref || ':' || q.qtd, 'valor', q.valor, 'qtd', q.qtd, 'produto', r.produto,
+                     'nome', case when r.quantos = 1 then r.nome end, 'metodo', null, 'fonte', 'produto',
+                     -- the name only when today has other prices and this one is of a single product
+                     'rotulo', case when r.grupos > 1 and r.quantos = 1 then r.nome || ' · ' || q.qtd || ' un'
+                                    when q.qtd = 1 then '1 unidade' else '2 unidades' end) order by q.qtd)
+              from (values (1, r.valor), (2, r.dois)) as q(qtd, valor) where q.valor <= 5000);
   end if;
 
   -- no product today: the value of one sale (a "2 vendas" tap never becomes the new value of one)

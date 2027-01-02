@@ -130,7 +130,7 @@ class Consulta implements PromiseLike<Resposta> {
   maybeSingle() { this.uma = true; return this; }
   private rodar(): Resposta {
     if (this.tabela === "bank_connections") {
-      mundo.atual.tabelas.bank_connections = mundo.atual.bancos.map((b) => ({ id: b.id, user_id: EU, item_id: b.id, institution_name: b.nome, institution_logo: null, status: b.status, last_synced_at: b.lido, created_at: b.lido, papel: b.papel }));
+      mundo.atual.tabelas.bank_connections = mundo.atual.bancos.map((b) => ({ id: b.id, user_id: EU, item_id: b.id, institution_name: b.nome, institution_logo: null, status: b.status, last_synced_at: b.lido, created_at: b.lido, papel: b.papel, leitura_ok_em: b.lido, pausado_em: null }));
     }
     const t = (mundo.atual.tabelas[this.tabela] ??= []);
     const bate = (l: Linha) => this.filtros.every((f) => f(l));

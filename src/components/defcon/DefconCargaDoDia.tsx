@@ -13,15 +13,19 @@
    ============================================================ */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Loader2, Minus, Package, Play, Plus, TrendingUp, X } from "lucide-react";
+import { Loader2, Package, Play, TrendingUp } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { avisar } from "@/shared/lib/avisar";
-import { arrumarDinheiro, limparDinheiro, reaisDeTexto, textoDeReais } from "@/shared/lib/dinheiro";
 import { useDefconLoadout, type ProductOption } from "@/hooks/useDefconLoadout";
 import { getBrazilDateDaysAgo } from "@/shared/lib/date-utils";
 import { AvisoEstoqueCarga } from "./aviso-estoque-carga";
+import { ContagemPendente, SugestaoDeCarga, gruposDeVenda, useContagensRecentes } from "@/features/contagem-do-dia";
+import { fraseDeOntem } from "./carga-ontem";
 import { CargaEscolher } from "./carga-escolher";
+import { CargaGrupo } from "./carga-grupo";
+import { CargaProduto } from "./carga-produto";
 import { CargaResumo } from "./carga-resumo";
+import { CargaSabores } from "./carga-sabores";
 
 const brl0 = (n: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(Math.round(n));
 const brl2 = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -29,81 +33,11 @@ const brl2 = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2
 type Tier = { qty: number; price: number };
 type Ontem = { qty_initial: number; qty_sold: number };
 
-/* ---------- campo de preço: regra do app (12/10) — digitou "5" = R$ 5,00, a vírgula é dele ---------- */
-/** "Batida" -> "Batidas", "Água" -> "Águas", "Pão" -> "Pães" nao: fica "Pães" fora
- *  do alcance. Regra simples de portugues que cobre quase todo produto de rua;
- *  quando erra, erra num plural feio, nunca num numero errado. */
-function plural(nome: string) {
-  const n = (nome || "").trim();
-  if (!n) return n;
-  const f = n.slice(-1).toLowerCase();
-  if (n.toLowerCase().endsWith("ao")) return n.slice(0, -2) + "oes";
-  if (n.toLowerCase().endsWith("\u00e3o")) return n.slice(0, -2) + "\u00f5es";
-  if ("aeiou\u00e1\u00e9\u00ed\u00f3\u00fa\u00e2\u00ea\u00f4\u00e3\u00f5".includes(f)) return n + "s";
-  if (f === "m") return n.slice(0, -1) + "ns";
-  if (f === "r" || f === "z") return n + "es";
-  if (f === "l") return n.slice(0, -1) + "is";
-  if (f === "s") return n;
-  return n + "s";
-}
-
-function PrecoBox({ rotulo, valor, destaque, onCommit, onRemover, autoFocus }: {
-  rotulo: string; valor: number; destaque?: boolean; onCommit: (n: number) => void; onRemover?: () => void; autoFocus?: boolean;
-}) {
-  const [texto, setTexto] = useState(valor > 0 ? textoDeReais(valor) : "");
-  const [foco, setFoco] = useState(false);
-  if (!foco && valor > 0 && texto !== textoDeReais(valor)) setTexto(textoDeReais(valor));
-  const num = () => reaisDeTexto(texto);
-  return (
-    <div className="flex-1 min-w-0 rounded-[13px] border px-2.5 pt-2 pb-2 relative"
-      style={{ borderColor: destaque ? "rgba(245,184,0,.32)" : "rgba(255,255,255,.10)", background: destaque ? "rgba(245,184,0,.06)" : "rgba(0,0,0,.35)" }}>
-      <div className="flex items-center justify-between">
-        <span className="text-[9.5px] font-bold uppercase tracking-[.1em]" style={{ color: destaque ? "var(--orbis-gold)" : "var(--orbis-fg-3)" }}>{rotulo}</span>
-        {onRemover && (
-          <button type="button" onClick={onRemover} aria-label="Tirar esse preço" className="-mr-1 -mt-1 p-1" style={{ color: "var(--orbis-fg-3)" }}><X className="w-3 h-3" /></button>
-        )}
-      </div>
-      <div className="flex items-baseline gap-1 mt-0.5">
-        <span className="text-[11px] font-semibold" style={{ color: "var(--orbis-fg-3)" }}>R$</span>
-        <input
-          type="text" inputMode="decimal" value={texto} placeholder="0" autoFocus={autoFocus}
-          onFocus={() => setFoco(true)}
-          onChange={(e) => setTexto(limparDinheiro(e.target.value))}
-          onBlur={() => { setFoco(false); setTexto(arrumarDinheiro(texto)); onCommit(num()); }}
-          onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-          className="w-full bg-transparent outline-none text-[17px] font-extrabold tabular-nums"
-          aria-label={rotulo}
-        />
-      </div>
-    </div>
-  );
-}
-
-/* ---------- stepper de quantidade (persiste no blur / no toque) ---------- */
-function Stepper({ valor, onCommit }: { valor: number; onCommit: (q: number) => void }) {
-  const [texto, setTexto] = useState(String(valor));
-  const [foco, setFoco] = useState(false);
-  if (!foco && texto !== String(valor)) setTexto(String(valor));
-  const commit = (n: number) => { if (Number.isFinite(n) && n >= 1 && n !== valor) onCommit(n); else setTexto(String(valor)); };
-  return (
-    <div className="flex items-center h-[42px] rounded-[13px] border overflow-hidden shrink-0" style={{ borderColor: "rgba(255,255,255,.12)" }}>
-      <button type="button" onClick={() => commit(valor - 1)} className="w-[38px] h-full flex items-center justify-center active:bg-white/10" aria-label="Menos" style={{ color: "var(--orbis-fg-2)" }}><Minus className="w-4 h-4" /></button>
-      <input type="number" inputMode="numeric" min={1} value={texto}
-        onChange={(e) => setTexto(e.target.value)} onFocus={() => setFoco(true)}
-        onBlur={() => { setFoco(false); commit(parseInt(texto, 10)); }}
-        onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-        className="w-[46px] h-full bg-transparent text-center text-[17px] font-extrabold outline-none border-x tabular-nums" style={{ borderColor: "rgba(255,255,255,.10)" }} aria-label="Quantidade" />
-      <button type="button" onClick={() => commit(valor + 1)} className="w-[38px] h-full flex items-center justify-center active:bg-white/10" aria-label="Mais" style={{ color: "var(--orbis-fg-2)" }}><Plus className="w-4 h-4" /></button>
-    </div>
-  );
-}
-
 export function DefconCargaDoDia({ userId, dailyGoal = 0, onComecar, starting }: { userId: string; dailyGoal?: number; onComecar: () => void; starting?: boolean }) {
-  const { loadout, products, loading, updateQty, levarVarios, aviso, confirmarAviso, levarSoOQueTem, fecharAviso } = useDefconLoadout(userId);
+  const { loadout, products, loading, reload, updateQty, levarVarios, aviso, confirmarAviso, levarSoOQueTem, fecharAviso } = useDefconLoadout(userId);
   const [tiers, setTiers] = useState<Record<string, Tier[]>>({});
   const [precoLocal, setPrecoLocal] = useState<Record<string, number>>({});
   const [ontem, setOntem] = useState<Record<string, Ontem>>({});
-  const [novoTier, setNovoTier] = useState<Record<string, number | undefined>>({});
   const [escolher, setEscolher] = useState(false);
 
   // faixas de preço + carga de ontem (uma vez)
@@ -136,7 +70,6 @@ export function DefconCargaDoDia({ userId, dailyGoal = 0, onComecar, starting }:
   }, [userId]);
 
   const salvarTier = useCallback(async (pid: string, qty: number, price: number) => {
-    setNovoTier((m) => ({ ...m, [pid]: undefined }));
     if (price <= 0) return;
     setTiers((m) => {
       const lista = (m[pid] ?? []).filter((x) => x.qty !== qty).concat({ qty, price }).sort((a, b) => a.qty - b.qty);
@@ -170,22 +103,14 @@ export function DefconCargaDoDia({ userId, dailyGoal = 0, onComecar, starting }:
     return { itens, custo, potencial, sobra, unidadesMeta, pctMeta, bateMeta, produtos: loadout.length };
   }, [loadout, products, precoDe, dailyGoal]);
 
-  // card verde: o que ontem contou
-  const frase = useMemo(() => {
-    const zerou: string[] = [], sobrou: string[] = [];
-    for (const l of loadout) {
-      const o = ontem[l.product_id];
-      if (!o || o.qty_initial <= 0) continue;
-      const resto = o.qty_initial - o.qty_sold;
-      if (resto <= 0) zerou.push(l.product_name.toLowerCase());
-      else sobrou.push(`${resto} ${l.product_name.toLowerCase()}`);
-    }
-    if (!zerou.length && !sobrou.length) return null;
-    const a = zerou.length ? `zerou ${zerou.join(" e ")}` : "";
-    const b = sobrou.length ? `sobrou ${sobrou.join(" e ")}` : "";
-    return `Ontem você ${[a, b].filter(Boolean).join(" e ")}.`;
-  }, [loadout, ontem]);
+  // flavours at the same price and combos are one card: on the street they are one button
+  const grupos = useMemo(() => gruposDeVenda(
+    loadout.map((l) => { const p = products.find((x) => x.id === l.product_id); return { ...l, linha: l.id, id: l.product_id, name: l.product_name, sale_price: precoDe(p) }; }), tiers,
+  ).map((g) => g.map((x) => ({ ...x, id: x.linha }))), [loadout, products, precoDe, tiers]);
 
+  // card verde: o que ontem contou (com a contagem do fim do dia, quando ele fez)
+  const contadas = useContagensRecentes(userId).data?.dias;
+  const frase = useMemo(() => fraseDeOntem(loadout, ontem, contadas?.find((d) => d.dia === getBrazilDateDaysAgo(1))?.itens, grupos.some((g) => g.length > 1)), [loadout, ontem, contadas, grupos]);
 
   return (
     <div className="min-h-[100dvh] bg-background pt-safe pb-safe px-5 pt-5 pb-10 max-w-md mx-auto orbis-stagger">
@@ -195,6 +120,10 @@ export function DefconCargaDoDia({ userId, dailyGoal = 0, onComecar, starting }:
 
       <CargaResumo itens={resumo.itens} produtos={resumo.produtos} potencial={resumo.potencial} custo={resumo.custo} sobra={resumo.sobra}
         meta={dailyGoal} unidadesMeta={resumo.unidadesMeta} onEscolher={() => setEscolher(true)} />
+
+      <ContagemPendente userId={userId} onContou={() => { void reload(); }} />
+      {products.length > 0 && <SugestaoDeCarga userId={userId} produtos={products} carga={loadout}
+        onLevar={(itens) => levarVarios(itens.flatMap((i) => { const product = products.find((p) => p.id === i.id); return product ? [{ product, qty: i.qtd }] : []; }))} />}
 
       {loading ? (
         <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin" style={{ color: "var(--orbis-fg-3)" }} /></div>
@@ -216,51 +145,18 @@ export function DefconCargaDoDia({ userId, dailyGoal = 0, onComecar, starting }:
               <span className="text-[12px] font-bold" style={{ color: "var(--orbis-fg-3)" }}>{resumo.produtos} {resumo.produtos === 1 ? "produto" : "produtos"}</span>
             </div>
           )}
-          {loadout.map((l) => {
-            const p = products.find((x) => x.id === l.product_id);
-            const preco1 = precoDe(p);
-            const faixas = tiers[l.product_id] ?? [];
-            const proximaQtd = (faixas.length ? Math.max(...faixas.map((f) => f.qty)) : 1) + 1;
-            const abrindo = novoTier[l.product_id];
-            return (
-              <div key={l.id} className="rounded-[20px] border mt-2.5 px-4 pt-3.5 pb-3" style={{ borderColor: "rgba(255,255,255,.09)", background: "linear-gradient(180deg,#151515,#0f0f0f)" }}>
-                <div className="flex items-center gap-3">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[17px] font-extrabold truncate tracking-tight">{l.product_name}</p>
-                    <p className="text-[12px] font-semibold mt-0.5 truncate" style={{ color: "var(--orbis-fg-3)" }}>
-                      {Number(p?.cost) > 0 ? `custa R$ ${brl2(Number(p!.cost))} cada` : "sem custo cadastrado"}
-                    </p>
-                  </div>
-                  <Stepper valor={Number(l.qty_initial)} onCommit={(q) => updateQty(l.id, q)} />
-                </div>
-
-                <div className="flex gap-2 mt-3">
-                  <PrecoBox rotulo={`1 ${l.product_name}`} valor={preco1} onCommit={(n) => salvarPreco1(l.product_id, n)} />
-                  {faixas.map((f) => (
-                    <PrecoBox key={f.qty} rotulo={`${f.qty} ${plural(l.product_name)}`} valor={f.price} destaque onCommit={(n) => (n > 0 ? salvarTier(l.product_id, f.qty, n) : removerTier(l.product_id, f.qty))} onRemover={() => removerTier(l.product_id, f.qty)} />
-                  ))}
-                  {abrindo ? (
-                    <PrecoBox rotulo={`${abrindo} ${plural(l.product_name)}`} valor={0} destaque autoFocus onCommit={(n) => salvarTier(l.product_id, abrindo, n)} onRemover={() => setNovoTier((m) => ({ ...m, [l.product_id]: undefined }))} />
-                  ) : faixas.length < 3 ? (
-                    <button type="button" onClick={() => setNovoTier((m) => ({ ...m, [l.product_id]: proximaQtd }))}
-                      className="rounded-[13px] border border-dashed px-2.5 text-[12px] font-bold shrink-0" style={{ borderColor: "rgba(245,184,0,.32)", color: "var(--orbis-gold)", flex: faixas.length ? ".55" : "1" }}>
-                      {faixas.length ? `+ ${proximaQtd}` : `+ combo`}
-                    </button>
-                  ) : null}
-                </div>
-
-                <div className="flex items-start justify-between gap-3 mt-2.5">
-                  {/* the current DEFCON rule, said plainly (not changed): a combo sale takes N from stock, 1 sale */}
-                  <p className="text-[11.5px] leading-snug" style={{ color: "var(--orbis-fg-3)" }}>
-                    {faixas.length
-                      ? <>Combo {faixas[0]!.qty} por R$ {brl2(faixas[0]!.price)}: no Foco, essa venda baixa <b style={{ color: "#d8d2c4" }}>{faixas[0]!.qty} do estoque</b> e conta como <b style={{ color: "#d8d2c4" }}>1 venda</b>.</>
-                      : <>Tem combo (ex.: 2 por R$ 35)? Toque em "+ combo".</>}
-                  </p>
-                  <button type="button" onClick={() => updateQty(l.id, 0)} className="shrink-0 text-[12px] font-bold inline-flex items-center gap-1" style={{ color: "#E5737F" }}><X className="w-3.5 h-3.5" /> tirar</button>
-                </div>
-              </div>
-            );
-          })}
+          {grupos.map((g) => g.length > 1 ? (
+            <CargaGrupo key={g.map((x) => x.id).join()} itens={g} custoDe={(pid) => Number(products.find((x) => x.id === pid)?.cost) || 0} preco={precoDe(products.find((x) => x.id === g[0]!.product_id))}
+              faixas={tiers[g[0]!.product_id] ?? []} onQtd={updateQty}
+              onPreco={(n) => { for (const l of g) void salvarPreco1(l.product_id, n); }}
+              onFaixa={(qty, n) => { for (const l of g) void (n > 0 ? salvarTier(l.product_id, qty, n) : removerTier(l.product_id, qty)); }} />
+          ) : (
+            <CargaProduto key={g[0]!.id} l={g[0]!} custo={Number(products.find((x) => x.id === g[0]!.product_id)?.cost) || 0} preco={precoDe(products.find((x) => x.id === g[0]!.product_id))}
+              faixas={tiers[g[0]!.product_id] ?? []} onQtd={updateQty} onPreco={(n) => void salvarPreco1(g[0]!.product_id, n)}
+              onFaixa={(qty, n) => void (n > 0 ? salvarTier(g[0]!.product_id, qty, n) : removerTier(g[0]!.product_id, qty))}>
+              <CargaSabores userId={userId} l={g[0]!} onSalvou={reload} />
+            </CargaProduto>
+          ))}
 
           <button type="button" onClick={() => setEscolher(true)} data-tour="loadout-add"
             className="w-full h-[54px] rounded-[16px] mt-3 flex items-center justify-center gap-2 text-[14.5px] font-extrabold active:scale-[.98]"

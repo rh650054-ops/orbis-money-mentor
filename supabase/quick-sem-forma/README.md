@@ -7,8 +7,9 @@ sale of the same value and, with none, wrote cash. The first guess of the day be
 - The button offers 1 and 2 units of one product (the one most sold today). It never says a payment form.
 - The sale is saved as `method = 'pix'` with `defcon_sales.forma_aberta = true`, so totals, goal and ranking
   count it at once and no cash is invented. Older apps that send a form are ignored: the server decides.
-- At the closing the seller types the cash (`daily_sales.dinheiro_informado`). With a bank the rest is what the
-  bank shows. Without one the rest is Pix (`SEM_BANCO_RESTO_VIRA_PIX` in `src/features/fechamento-dinheiro/lib/conta.ts`).
+- At the closing the seller types the cash (`daily_sales.dinheiro_informado`). With a bank the Pix and the
+  card come from it, locked. With no bank (or a bank that did not read the day) the seller says Pix, card and cash: nothing
+  is guessed, and the screen says how much is still missing (Rick, 02/01).
 - A day left without an answer is asked on the Foco for 7 days (`quick_dinheiro_pendente`).
 - Cash above or below what was launched is only said on the screen. No sale is created.
 

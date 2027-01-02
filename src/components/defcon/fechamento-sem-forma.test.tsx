@@ -16,8 +16,9 @@ const salvar = vi.fn(async (_d: number, _c: number, _p: number) => undefined);
 const sair = vi.fn();
 const venda = (amount: number, forma_aberta: boolean, method = "pix"): Linha => ({ user_id: EU, amount, method, forma_aberta, late: false, created_at: new Date().toISOString(), block_index: 0 });
 
-function montar({ banco, vendas, dinheiroInformado = null }: { banco: number | null; vendas: Linha[]; dinheiroInformado?: number | null }) {
+function montar({ banco, vendas, dinheiroInformado = null, leitura }: { banco: number | null; vendas: Linha[]; dinheiroInformado?: number | null; leitura?: string }) {
   mundo.atual = mundoNovo();
+  if (leitura) mundo.atual.bancos.forEach((b) => { b.lido = leitura; });
   const soma = (m: string) => vendas.filter((v) => v.method === m).reduce((t, v) => t + Number(v.amount), 0);
   const total = vendas.reduce((t, v) => t + Number(v.amount), 0);
   mundo.atual.tabelas.defcon_sales = vendas;
@@ -86,19 +87,56 @@ describe("closing with VANT Quick sales", () => {
     expect(informado()).toBe(0);
   });
 
-  it("without bank: the rest becomes Pix, and touching the card is not an answer about the cash", async () => {
-    montar({ banco: null, vendas: QUICK });
-    const p = await passo();
-    const cartao = screen.getByText("Cartão").closest("div")!.querySelector("input")!;
-    fireEvent.change(cartao, { target: { value: "3200" } });
+  const campo = (nome: string) => within(document.getElementById("passo-dinheiro")!).getByLabelText(nome);
+  const por = (nome: string, v: string) => fireEvent.change(campo(nome), { target: { value: `${v}00` } });
+
+  it("without bank: Pix, card and cash are open, nothing is guessed as Pix, and it closes only when all is said", async () => {
+    montar({ banco: null, vendas: [...QUICK, venda(10, false, "dinheiro")] });   // 342 sold, 27 with a form
+    await screen.findByText(/Como você recebeu os/);
+    await waitFor(() => expect(campo("Pix")).toHaveValue("17,00"));   // only the Pix chosen in the app
+    expect(campo("Dinheiro")).toHaveValue("10,00");
+    expect(within(document.getElementById("passo-dinheiro")!).getByText(/Falta dizer .*315,00/)).toBeInTheDocument();
     finalizar();
     expect(sair).not.toHaveBeenCalled();
-    digitar(p, "200");
-    expect(within(p).getByRole("status")).toHaveTextContent(/200,00 em dinheiro e .*100,00 no Pix/);
+    por("Dinheiro", "210"); por("Cartão", "32");
+    expect(within(document.getElementById("passo-dinheiro")!).getByText(/Falta dizer .*83,00/)).toBeInTheDocument();
+    por("Pix", "100");
+    expect(screen.getByText(/Fechou os .*342,00/)).toBeInTheDocument();
     finalizar();
     await waitFor(() => expect(sair).toHaveBeenCalled());
-    expect(salvar).toHaveBeenLastCalledWith(200, 32, 100);
-    expect(informado()).toBe(200);
+    expect(salvar).toHaveBeenLastCalledWith(210, 32, 100);
+    expect(informado()).toBe(210);
+  });
+
+  it("without bank: above what was sold is said and does not close", async () => {
+    montar({ banco: null, vendas: QUICK });
+    await screen.findByText(/Como você recebeu os/);
+    await waitFor(() => expect(campo("Pix")).toHaveValue("17,00"));
+    por("Dinheiro", "400");
+    expect(screen.getByText(/Passou .*85,00 do que você vendeu/)).toBeInTheDocument();
+    finalizar();
+    expect(sair).not.toHaveBeenCalled();
+    expect(salvar).not.toHaveBeenCalled();
+  });
+
+  it("without bank: 'Deixar pra depois' saves nothing; 'Não me pagaram o resto' is an answer", async () => {
+    montar({ banco: null, vendas: QUICK });
+    await screen.findByText(/Como você recebeu os/);
+    await waitFor(() => expect(campo("Pix")).toHaveValue("17,00"));
+    por("Dinheiro", "200");
+    finalizar();
+    fireEvent.click(screen.getByRole("button", { name: "Não me pagaram o resto" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ignorar" }));
+    finalizar();
+    await waitFor(() => expect(sair).toHaveBeenCalled());
+    expect(salvar).toHaveBeenLastCalledWith(200, 0, 17);
+  });
+
+  it("bank connected but not read today: the fields open, never locked at zero", async () => {
+    montar({ banco: 0, vendas: QUICK, leitura: "2026-12-20T12:00:00Z" });
+    expect(await screen.findByText("Seu banco não foi lido hoje, então ponha você mesmo.")).toBeInTheDocument();
+    expect(campo("Pix")).toBeEnabled();
+    expect(screen.queryByText(/o que caiu no banco/)).not.toBeInTheDocument();
   });
 
   it("day launched only in the app: the cash chosen sale by sale comes filled, with no question", async () => {

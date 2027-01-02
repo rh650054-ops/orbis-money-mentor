@@ -13,6 +13,7 @@ describe("the day left without the cash typed", () => {
   beforeEach(() => {
     mundo.atual = mundoNovo();
     mundo.atual.tabelas.daily_sales = [{ id: "d", user_id: EU, date: "2027-01-01", cash_sales: 0, pix_sales: 115, card_sales: 0, total_profit: 115, total_debt: 185, dinheiro_informado: null }];
+    mundo.atual.funcoes.banco_entrou_do_dia = () => [{ tem_banco: true, pix: 115, maquininha: 0, total: 115, qtd: 1, status: "UPDATED", trava: true }];
     mundo.atual.funcoes.quick_dinheiro_pendente = () => (linha().dinheiro_informado == null ? [{ dia: "2027-01-01", vendeu: 300, aberto: 300 }] : []);
   });
   it("is asked once: the answer comes out of what was missing, sold stays 300", async () => {
@@ -35,5 +36,25 @@ describe("the day left without the cash typed", () => {
     montar();
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.queryByText(/Quanto foi em dinheiro/)).not.toBeInTheDocument();
+  });
+  it("no bank: asks the three, with what was marked in the app filled, and saves them", async () => {
+    mundo.atual.funcoes.banco_entrou_do_dia = () => [];
+    Object.assign(linha(), { pix_sales: 280, cash_sales: 20, total_profit: 300, total_debt: 0 });   // 250 from VANT Quick, 30 marked as Pix
+    mundo.atual.funcoes.quick_dinheiro_pendente = () => (linha().dinheiro_informado == null ? [{ dia: "2027-01-01", vendeu: 300, aberto: 250 }] : []);
+    const onSalvo = montar();
+    expect(await screen.findByText(/Como você recebeu na sexta-feira/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Pix")).toHaveValue("30,00");
+    expect(screen.getByText(/Falta dizer .*250,00/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Pix"), { target: { value: "18000" } });
+    fireEvent.change(screen.getByLabelText("Dinheiro"), { target: { value: "12000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(onSalvo).toHaveBeenCalled());
+    expect(linha()).toMatchObject({ cash_sales: 120, pix_sales: 180, card_sales: 0, total_profit: 300, total_debt: 0, dinheiro_informado: 120 });
+  });
+  it("the bank dropped before reading that day: asks the three too", async () => {
+    mundo.atual.bancos.forEach((b) => { b.lido = "2027-01-01T13:00:00Z"; });
+    montar();
+    expect(await screen.findByText(/Como você recebeu na sexta-feira/)).toBeInTheDocument();
   });
 });

@@ -9,8 +9,9 @@ import { avisar } from "@/shared/lib/avisar";
 import { getBrazilDate, getBrazilDateLabel, getBrazilDateDaysAgo } from "@/shared/lib/date-utils";
 import { SobrouHoje } from "@/features/objetivo-lucro";
 import { FechamentoDoDia, argsDoFechamento, semRespostas, useFechamentoCustos, useSalvarFechamentoCustos, type Respostas } from "@/features/fechamento-custos";
+import { ContagemDoDiaCard, sobrouPorProduto, temCaixa, useContagemDoDia } from "@/features/contagem-do-dia";
 import { SobrouHojeNoBolso } from "@/features/comeco";
-import { PassoDinheiro, PassosDoFechamento, SEM_BANCO_RESTO_VIRA_PIX, somaDinheiroMarcado, somaSemForma } from "@/features/fechamento-dinheiro";
+import { PassoDinheiro, PassoFormas, PassosDoFechamento, contaDasFormas, somaDinheiroMarcado, somaSemForma, useBancoSemLeitura, type Formas } from "@/features/fechamento-dinheiro";
 import { OfertaDoDia } from "@/components/jornada/OfertaDoDia";
 import { useMarcarPasso } from "@/components/jornada/useJornada";
 import jsPDF from "jspdf";
@@ -98,6 +99,7 @@ export function DefconEndScreen({
   const [cartao, setCartao] = useState("");
   const [dinheiro, setDinheiro] = useState("");
   const [dinheiroLancado, setDinheiroLancado] = useState("");
+  const [pixLancadoNoDia, setPixLancadoNoDia] = useState(0);   // with the VANT Quick sales, which sit in the Pix bucket
   const [dinheiroInformado, setDinheiroInformado] = useState<string | null>(null);
   // O vendedor encostou nos campos de recebimento? Sem isso não dá pra
   // diferenciar "ainda não carregou" de "ele zerou porque ninguém pagou".
@@ -134,9 +136,12 @@ export function DefconEndScreen({
   const qFech = useFechamentoCustos(userId, getBrazilDate());
   const fech = qFech.data ?? null;
   const [respFech, setRespFech] = useState<Respostas>(semRespostas);
+  const [diaDaCaixa] = useState(getBrazilDate);   // does not change if midnight passes with the screen open
+  const qCaixa = useContagemDoDia(userId ?? undefined, diaDaCaixa);
+  const caixa = qCaixa.data;
   const salvarFech = useSalvarFechamentoCustos();
-  // reopened day (one more hour): read the costs again when the screen comes back
-  useEffect(() => { if (userId) void qFech.refetch(); }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // reopened day (one more hour): read the costs and the box again when the screen comes back
+  useEffect(() => { if (userId) { void qFech.refetch(); void qCaixa.refetch(); } }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [editingTip, setEditingTip] = useState(false);
   const [tipInput, setTipInput] = useState("");
   const [savingTip, setSavingTip] = useState(false);
@@ -245,6 +250,7 @@ export function DefconEndScreen({
         const inf = (data as any)?.dinheiro_informado;
         setDinheiroInformado(inf == null ? null : String(Number(inf)));
         if (cd) setCartao(String(cd));
+        setPixLancadoNoDia(px);
         if (px) setPix(String(px));
       });
   }, [userId]);
@@ -584,21 +590,29 @@ export function DefconEndScreen({
   // "ainda não caiu", não como calote. Sem banco, segue digitando como sempre.
   // 09/10 18:46 (Rick): Pix E maquininha travados pra todo Pro com banco, sem
   // exceção (o "destravar" dos sócios saiu em 01/11 — ninguém usou).
-  const travado = pixBanco.temBanco;
+  // 02/01/2027: a bank that dropped or was not read today shows zero; then the three are typed, as with no bank.
+  const bancoSemLeitura = useBancoSemLeitura(userId, diaDaCaixa, pixBanco.temBanco);
+  const travado = pixBanco.temBanco && !bancoSemLeitura;
   // Dinheiro do fechamento: sem banco, vem o que foi lançado no Foco; com banco, começa
   // vazio e o vendedor digita quanto recebeu em dinheiro de verdade (Rick, 18/10 23:10).
-  // 02/01/2027 (Rick): what VANT Quick registered has no form. The cash is asked here and the rest is
-  // Pix; a day launched only in the app, form by form, stays exactly as it was (semForma = 0).
+  // 02/01/2027 (Rick): what VANT Quick registered has no form. With a bank, the cash is asked here; with no
+  // bank, the three are (Pix, card, cash) and nothing is guessed: what was marked in the app comes filled and
+  // the rest shows as still to be said. A day launched only in the app stays exactly as it was (semForma = 0).
   const semForma = useMemo(() => somaSemForma(daySales), [daySales]);
   const marcado = useMemo(() => Math.max(0, somaDinheiroMarcado(daySales) - totalTips), [daySales, totalTips]);
-  const [pixNaMao, setPixNaMao] = useState(false);
   const [pedindoDinheiro, setPedindoDinheiro] = useState(false);
-  const [disse, setDisse] = useState(false);   // touching the Pix or the card is not an answer about the cash
-  const faltaDizer = semForma > 0 && !disse && dinheiroInformado == null;
+  const [disse, setDisse] = useState(false);
+  const [naoPagaram, setNaoPagaram] = useState(false);   // no bank: "what is missing was not paid"
+  const tresFormas = !travado && semForma > 0;
+  const formas: Formas = { pix: parseFloat(pix) || 0, cartao: parseFloat(cartao) || 0, dinheiro: parseFloat(dinheiro) || 0 };
+  const faltaDizer = tresFormas
+    ? !naoPagaram && (mexeu || dinheiroInformado == null) && contaDasFormas(totalSold, formas).falta > 0
+    : semForma > 0 && !disse && dinheiroInformado == null;
   useEffect(() => {
     if (mexeu) return;
-    setDinheiro(travado || semForma > 0 ? (dinheiroInformado ?? "") : dinheiroLancado);
-  }, [travado, semForma, dinheiroLancado, dinheiroInformado, mexeu]);
+    setDinheiro(travado ? (dinheiroInformado ?? "") : tresFormas ? (dinheiroInformado ?? dinheiroLancado) : dinheiroLancado);
+    if (tresFormas) { const p = Math.max(0, Math.round((pixLancadoNoDia - (dinheiroInformado == null ? semForma : 0)) * 100) / 100); setPix(p ? String(p) : ""); }
+  }, [travado, tresFormas, semForma, pixLancadoNoDia, dinheiroLancado, dinheiroInformado, mexeu]);
   // maquininha que caiu = cartão (travado), até o que falta depois do dinheiro
   const cartaoNum = travado
     ? Math.max(0, pixBanco.maquininha) // tudo que caiu na maquininha (sem teto — Rick, 18/10)
@@ -609,8 +623,7 @@ export function DefconEndScreen({
   // O Pix travado é o resto do vendido (não se digita); o banco só informa quanto
   // já caiu. À meia-noite banco_reconciliar troca pelo que caiu de verdade.
   const pixLancado = Math.max(0, Math.round((totalSold - dinheiroNum - cartaoNum) * 100) / 100);
-  const pixAuto = !travado && semForma > 0 && SEM_BANCO_RESTO_VIRA_PIX && !pixNaMao;
-  const pixNum = travado || pixAuto ? pixLancado : (parseFloat(pix) || 0);
+  const pixNum = travado ? pixLancado : (parseFloat(pix) || 0);
   const totalRecebido = pixNum + cartaoNum + dinheiroNum;
   // Meio centavo de margem: 10,70 + 5,60 dá 16,299999999999997 em ponto
   // flutuante. Sem isso o app inventava um calote de R$ 0,000000000000004,
@@ -1011,7 +1024,7 @@ export function DefconEndScreen({
     }, 1500);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dinheiroNum, mexeu, disse, travado, semForma]);
+  }, [dinheiroNum, tresFormas ? pixNum : 0, tresFormas ? cartaoNum : 0, mexeu, faltaDizer, travado, semForma]);
 
   const handleFinalize = async (depois = false) => {
     // nobody said how much was cash: ask before leaving; "Deixar pra depois" goes out with the day open
@@ -1190,9 +1203,9 @@ export function DefconEndScreen({
               </div>
             ) : (
               <>
-                <PaymentInput iconSrc={pixLogo} label={faltaDizer ? "Pix (o que não foi dinheiro)" : "Pix"} value={pixAuto ? (faltaDizer ? "" : String(pixLancado)) : pix} onChange={(v) => { setMexeu(true); setPixNaMao(true); setPix(v); }} accent="text-muted-foreground" />
+                {!tresFormas && <PaymentInput iconSrc={pixLogo} label="Pix" value={pix} onChange={(v) => { setMexeu(true); setPix(v); }} accent="text-muted-foreground" />}
                 {/* banco ligado sem trava (sócios, 09/10): o banco só informa, o lançado vale */}
-                {pixBanco.temBanco && (
+                {pixBanco.temBanco && (!bancoSemLeitura || pixBanco.total > 0) && (
                   <p className="text-[11px] text-muted-foreground px-1 leading-relaxed">
                     No banco: <b className="text-success tabular-nums">{formatCurrency(pixBanco.total)}</b>
                     {pixBanco.maquininha > 0 && <> ({formatCurrency(pixBanco.pix)} Pix + {formatCurrency(pixBanco.maquininha)} maquininha)</>}
@@ -1217,27 +1230,39 @@ export function DefconEndScreen({
                 </div>
                 <span className="text-base font-black text-success tabular-nums">{formatCurrency(cartaoNum)}</span>
               </div>
-            ) : (
+            ) : !tresFormas && (
               <PaymentInput emoji="💳" label="Cartão" value={cartao} onChange={(v) => { setMexeu(true); setCartao(v); }} accent="text-muted-foreground" />
             )}
-            {semForma > 0 ? (
-              <PassosDoFechamento passos={[{
-                id: "dinheiro", titulo: "Dinheiro",
-                conteudo: (
-                  <PassoDinheiro vendeu={totalSold} cartao={cartaoNum} valor={dinheiroNum} respondeu={!faltaDizer} marcado={marcado} gorjeta={totalTips}
-                    caiu={travado ? pixDoBancoNoDia.entra + cartaoNum : pixAuto ? null : pixNum + cartaoNum}
-                    pedindo={pedindoDinheiro} onValor={(v) => { setMexeu(true); setDisse(true); setDinheiro(String(v)); }} onDepois={() => void handleFinalize(true)} />
-                ),
-              }]} />
-            ) : (
+            {semForma <= 0 && (
               <PaymentInput emoji="💵" label="Dinheiro" value={dinheiro} onChange={(v) => { setMexeu(true); setDinheiro(v); }} accent="text-muted-foreground" />
             )}
+            {/* 02/01/2027: how it was paid (only with VANT Quick sales), then the box: what came back of each flavour settles
+                the stock. The box never holds "Finalizar". */}
+            <PassosDoFechamento passos={[tresFormas ? {
+              id: "formas", titulo: "Como recebeu",
+              conteudo: (
+                <PassoFormas vendeu={totalSold} formas={formas} preenchido={totalSold - semForma > 0.004} bancoSemLeitura={bancoSemLeitura} pedindo={pedindoDinheiro} naoPagaram={naoPagaram}
+                  onFormas={(f) => { setMexeu(true); setNaoPagaram(false); setPix(String(f.pix || "")); setCartao(String(f.cartao || "")); setDinheiro(String(f.dinheiro || "")); }}
+                  onNaoPagaram={() => { setMexeu(true); setNaoPagaram(true); }} onDepois={() => void handleFinalize(true)} />
+              ),
+            } : semForma > 0 && {
+              id: "dinheiro", titulo: "Dinheiro",
+              conteudo: (
+                <PassoDinheiro vendeu={totalSold} cartao={cartaoNum} valor={dinheiroNum} respondeu={!faltaDizer} marcado={marcado} gorjeta={totalTips}
+                  caiu={pixDoBancoNoDia.entra + cartaoNum}
+                  pedindo={pedindoDinheiro} onValor={(v) => { setMexeu(true); setDisse(true); setDinheiro(String(v)); }} onDepois={() => void handleFinalize(true)} />
+              ),
+            }, !!userId && temCaixa(caixa) && {
+              id: "mercadoria", titulo: "Caixa",
+              // the cost step of the same screen ("Quantas sobraram?") comes already answered
+              conteudo: <ContagemDoDiaCard userId={userId} dia={diaDaCaixa} onSalvo={(itens) => setRespFech((r) => ({ ...r, sobraram: sobrouPorProduto(itens) }))} />,
+            }]} />
 
             {/* CAIU NO BOLSO — o mesmo bloco do Financeiro (Rick, 17/10 21:29): vendido,
                 verde = o que caiu, vermelho = o que não caiu. Com banco, "caiu" é o que o
                 banco mostrou; o Pix lançado que ainda não apareceu entra no vermelho. */}
             {(totalSold > 0 || recebidoNaTela > 0) && (
-              <CaiuNoBolso vendido={totalSold} caiu={faltaDizer && pixAuto ? cartaoNum : recebidoNaTela} rotuloFaltou={faltaDizer ? "Falta dizer" : travado ? "Falta cair" : "Faltou cair"} compacto />
+              <CaiuNoBolso vendido={totalSold} caiu={recebidoNaTela} rotuloFaltou={faltaDizer ? "Falta dizer" : travado ? "Falta cair" : "Faltou cair"} compacto />
             )}
             {/* SOBROU PRA VOCÊ (Rick, 29/10): o que é dele de verdade; sem custo cadastrado vira
                 "R$ ?" com o cadastro de 1 minuto ali mesmo */}
@@ -1596,6 +1621,8 @@ export function DefconEndScreen({
             <button
               onClick={async () => {
                 setExtending(true);
+                // no bank: the sales of the next hour are still to be said, so the day is asked again at the end
+                if (tresFormas && userId && dinheiroInformado != null) await supabase.from("daily_sales").update({ dinheiro_informado: null } as never).eq("user_id", userId).eq("date", getBrazilDate());
                 await onExtend();
                 setExtending(false);
               }}

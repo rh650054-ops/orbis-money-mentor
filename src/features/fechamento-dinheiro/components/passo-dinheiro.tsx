@@ -1,15 +1,15 @@
 /* The cash of the day, typed once at the closing (Rick, 02/01/2027): "ele vai colocar o tanto que ele
-   fez no dinheiro". Only shows when VANT Quick registered sales with no form. */
-import type { ReactNode } from "react";
-import { Banknote, Check, CircleAlert } from "lucide-react";
+   fez no dinheiro". For who has the bank connected (Pix and card come from it), with VANT Quick sales. */
+import { Banknote } from "lucide-react";
 import { formatCurrency } from "@/shared/lib/utils";
 import { MoneyInput } from "@/shared/ui/money-input";
 import { contaDoDinheiro } from "../lib/conta";
+import { Linha } from "./linha";
 
 interface Props {
   vendeu: number;
-  /** Pix + card machine the bank showed today; null = no bank: the rest becomes Pix */
-  caiu: number | null;
+  /** Pix + card machine the bank showed today */
+  caiu: number;
   cartao: number;
   valor: number;
   respondeu: boolean;
@@ -57,9 +57,6 @@ function Resultado({ vendeu, valor, cartao, caiu, falta, sobra, passou }: Return
   if (passou > 0) {
     return <Linha tom="alerta">Passou {formatCurrency(passou)} do que você vendeu hoje. Confira o valor. Se faltou lançar uma venda, toque em Voltar e lance.</Linha>;
   }
-  if (caiu == null) {
-    return <Linha tom="ok">{formatCurrency(valor)} em dinheiro e {formatCurrency(falta)} no Pix.</Linha>;
-  }
   if (sobra > 0) {
     return <Linha tom="alerta">Sobram {formatCurrency(sobra)}: entrou mais do que você lançou. Pode ser venda esquecida ou troco. A VANT não cria venda com isso.</Linha>;
   }
@@ -67,13 +64,4 @@ function Resultado({ vendeu, valor, cartao, caiu, falta, sobra, passou }: Return
     return <Linha tom="alerta">Faltam {formatCurrency(falta)} pra fechar os {formatCurrency(vendeu)}. Pode ser Pix que ainda vai cair ou alguém que não pagou.</Linha>;
   }
   return <Linha tom="ok">Bateu: {formatCurrency(caiu)} {cartao > 0 ? "em Pix e cartão" : "no Pix"} e {formatCurrency(valor)} em dinheiro.</Linha>;
-}
-
-function Linha({ tom, children }: { tom: "ok" | "alerta"; children: ReactNode }) {
-  const Icone = tom === "ok" ? Check : CircleAlert;
-  return (
-    <p role="status" className={`flex items-start gap-2 text-[13px] leading-snug ${tom === "ok" ? "text-success" : "text-warning"}`}>
-      <Icone className="w-4 h-4 mt-px shrink-0" /> <span>{children}</span>
-    </p>
-  );
 }

@@ -1,6 +1,5 @@
 /* The questions of the closing, one under the other on the same screen. With a single one there is no
-   number; from two on, each gets its "1 de 2". The next one is the goods that came back, by flavour
-   ("Estoque por sabor"): add { id: "mercadoria", titulo: "Mercadoria", conteudo: ... } after the cash. */
+   number; from two on, each gets its "1 de 2": the cash, then the box (what came back of each flavour). */
 import { Fragment, type ReactNode } from "react";
 
 export interface PassoDoFechamento { id: string; titulo: string; conteudo: ReactNode }
