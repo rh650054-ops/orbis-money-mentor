@@ -5,7 +5,13 @@
    ============================================================ */
 export type EstadoFoco = "antes" | "rodando" | "encerrado";
 
-export interface ItemCarga { nome: string; levou: number; vendeu: number; preco: number; custo: number }
+export interface ItemCarga {
+  id?: string;
+  nome: string; levou: number; vendeu: number; preco: number; custo: number;
+  /** 02/01/2027: shares price and combos with another product of the load and was not counted yet: the
+   *  total is right, how much of EACH left is only known after the count */
+  aContar?: boolean;
+}
 
 export interface DayTotals {
   cash: number; card: number; pix: number; debt: number; profit: number; cost: number; tips: number;

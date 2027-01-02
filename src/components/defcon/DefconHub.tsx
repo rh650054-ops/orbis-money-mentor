@@ -24,6 +24,7 @@ import { ArrowRight } from "lucide-react";
 import { FocoCabecalho } from "./foco/foco-cabecalho";
 import { FocoHero } from "./foco/foco-hero";
 import { AcoesRapidas } from "./foco/acoes-rapidas";
+import { cargaContada, useContagemDoDia } from "@/features/contagem-do-dia";
 import { MercadoriaDoDia } from "./foco/mercadoria-do-dia";
 import { CustoRapido, type CustosDia } from "./foco/custo-rapido";
 import { MesCard } from "./foco/mes-card";
@@ -117,6 +118,7 @@ export default function DefconHub() {
   const [horaInicio, setHoraInicio] = useState<number | null>(null);
   const [nome, setNome] = useState("");
   const [carga, setCarga] = useState<ItemCarga[]>([]);
+  const contagemHoje = useContagemDoDia(user?.id, getBrazilDate(), carga.length > 0).data;
   // Banco que conta (Open Finance) — mesma regra do servidor (banco_conta_de_venda):
   // conta de trabalho, conta sem papel ou banco único. Pix e cartão vêm do banco,
   // então nem "Corrigir recebimentos" nem "Pix que caiu depois" aparecem (Rick, 18/10).
@@ -311,7 +313,8 @@ export default function DefconHub() {
       const ps = ((prods.data as any[]) || []);
       setCarga(((ld.data as any[]) || []).map((l) => {
         const p = ps.find((x) => x.id === l.product_id);
-        return { nome: String(l.product_name || "produto"), levou: Number(l.qty_initial) || 0, vendeu: Number(l.qty_sold) || 0, preco: Number(p?.sale_price) || 0, custo: Number(p?.cost) || 0 };
+        const igual = ((ld.data as any[]) || []).filter((o) => { const q = ps.find((x) => x.id === o.product_id); return Number(q?.sale_price) > 0 && Number(q?.sale_price) === Number(p?.sale_price); }).length > 1;
+        return { id: String(l.product_id), nome: String(l.product_name || "produto"), levou: Number(l.qty_initial) || 0, vendeu: Number(l.qty_sold) || 0, preco: Number(p?.sale_price) || 0, custo: Number(p?.cost) || 0, aContar: igual };
       }));
     }
   };
@@ -519,7 +522,7 @@ export default function DefconHub() {
             <ArrowRight className="w-5 h-5 shrink-0" style={{ color: "var(--orbis-gold)" }} />
           </button>
         ) : (
-        <MercadoriaDoDia estado={estado} carga={carga} editando={editandoCarga && estado === "antes"}
+        <MercadoriaDoDia estado={estado} carga={cargaContada(carga, contagemHoje?.contagem?.itens)} editando={editandoCarga && estado === "antes"}
           onVerEstoque={() => navigate("/products")} onRepor={() => irAoMercado()}>
           <DefconLoadoutManager userId={user.id} />
           <button type="button" onClick={() => { setEditandoCarga(false); void loadAll(); }} className="mt-2 text-[12px] font-bold" style={{ color: "var(--orbis-gold)" }}>fechar</button>
