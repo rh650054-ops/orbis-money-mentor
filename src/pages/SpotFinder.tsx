@@ -209,8 +209,9 @@ function SpotFinderTela() {
     <div className="space-y-3 pb-8 max-w-2xl mx-auto">
       {/* ===== TOP: title and search. After a search the form becomes one line ===== */}
       <div className="relative -mx-4 px-4 pt-1 pb-1">
+        {/* wide screens: the glow fades before the edge of the column */}
         {!center && (
-          <span className="absolute inset-x-0 -top-[52px] bottom-0 overflow-hidden pointer-events-none" style={{ background: "radial-gradient(70% 56% at 88% 14%,rgba(245,184,0,.19),transparent 72%)" }}>
+          <span className="absolute inset-x-0 -top-[52px] bottom-0 overflow-hidden pointer-events-none md:[mask-image:linear-gradient(90deg,#000_78%,transparent)]" style={{ background: "radial-gradient(70% 56% at 88% 14%,rgba(245,184,0,.19),transparent 72%)" }}>
             {[110, 180, 250].map((d, i) => <span key={d} className="absolute rounded-full" style={{ right: 52 - d / 2, top: 66 - d / 2, width: d, height: d, border: `1px solid rgba(245,184,0,${[0.38, 0.22, 0.13][i]})` }} />)}
           </span>
         )}
