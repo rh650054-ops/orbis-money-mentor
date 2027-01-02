@@ -70,7 +70,8 @@ export default function VenderPage() {
     </>
   );
 
-  if (!user?.id || bancosQ.isLoading || !d || !pro) {
+  // without a bank the whole hero depends on the sales: wait for them instead of flashing "nothing sold"
+  if (!user?.id || bancosQ.isLoading || !d || !pro || (!temBanco && concQ.isLoading)) {
     return <div className="max-w-md mx-auto flex flex-col gap-3">{cabecalho}<SkeletonCard /><SkeletonCard /><SkeletonCard /></div>;
   }
 
