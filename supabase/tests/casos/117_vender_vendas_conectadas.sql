@@ -62,3 +62,10 @@ select t.logar(:'e');
 select t.igual('E1 open form', pg_temp.campo(0, 'sem_forma'), 100);
 update public.daily_sales set dinheiro_informado = 30 where user_id = :'e';
 select t.igual('E2 after informing the cash nothing is open', pg_temp.campo(0, 'sem_forma'), 0);
+update public.daily_sales set dinheiro_informado = null, pix_manual = true where user_id = :'e';
+select t.igual('E3 the day split by hand has nothing open', pg_temp.campo(0, 'sem_forma'), 0);
+update public.daily_sales set pix_manual = false where user_id = :'e';
+select t.igual('E4 back to open', pg_temp.campo(0, 'sem_forma'), 100);
+insert into public.defcon_ajustes (id, user_id, session_id, block_index, tipo, dinheiro, pix, origem)
+select gen_random_uuid(), :'e', id, 0, 'redistribuicao', 40, -40, 'app' from public.challenge_sessions where user_id = :'e';
+select t.igual('E5 the block split by hand has nothing open', pg_temp.campo(0, 'sem_forma'), 0);

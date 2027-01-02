@@ -34,12 +34,14 @@ begin
       from public.challenge_sessions cs where cs.user_id = u and cs.date between hoje - 1 and hoje
      group by cs.date
   ),
-  -- sales of VANT Quick stored with the form still open (#507). to_jsonb: works before that column exists
+  -- sales of VANT Quick stored with the form still open: closed by the same three answers as quick_sem_forma
+  -- (20270102190000). to_jsonb: works before that column exists
   aberta as (
     select cs.date as d, round(sum(s.amount), 2) as valor
       from public.challenge_sessions cs
       join public.defcon_sales s on s.session_id = cs.id and not coalesce(s.late, false)
      where cs.user_id = u and cs.date between de and hoje and coalesce((to_jsonb(s) ->> 'forma_aberta')::boolean, false)
+       and not exists (select 1 from public.defcon_ajustes j where j.session_id = cs.id and j.tipo = 'redistribuicao')
      group by cs.date
   ),
   det as (select * from public.banco_entradas_detalhe(u, de, hoje) where tem_banco),
@@ -63,7 +65,7 @@ begin
            -- past day comes from the taps, unless he corrected the day by hand or never tapped (then fez is his own number)
            case when coalesce(v.d, f.d, b.d) < hoje and coalesce(v.tocado, 0) > 0 and not v.manual then v.tocado
                 else greatest(coalesce(v.fez, 0), coalesce(f.vendido, 0)) end as lancado,
-           case when coalesce(v.informou, false) then 0 else coalesce(a.valor, 0) end as sem_forma,
+           case when coalesce(v.informou or v.manual, false) then 0 else coalesce(a.valor, 0) end as sem_forma,
            coalesce(b.maq, 0) as maq, coalesce(b.maq_qtd, 0) as maq_qtd,
            coalesce(v.din, 0) as dinheiro,
            case when tem_banco then coalesce(b.caiu, 0) end as caiu,
