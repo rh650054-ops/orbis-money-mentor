@@ -235,7 +235,7 @@ function SpotFinderTela() {
             <p className="orbis-num text-[20px] font-black leading-snug shrink-0" style={{ color: OK }}>{formatCurrency(melhorMeu.rs_hora).replace(/,00$/, "")}<span className="text-[13px] font-bold">/h</span></p>
           </div>
           <p className="text-[13px] leading-relaxed mt-1" style={{ color: TXT2 }}>
-            {melhorMeu.dias} dia{melhorMeu.dias === 1 ? "" : "s"} vendendo lá.
+            {melhorMeu.dias} dia{melhorMeu.dias === 1 ? "" : "s"} lá.
             {melhorMeu.melhor_dia_semana != null && melhorMeu.melhor_hora != null && <> Seu melhor horário é {DIAS_SEM[melhorMeu.melhor_dia_semana]} às {melhorMeu.melhor_hora}h.</>}
             {meuHoje && meuHoje.osm_id !== melhorMeu.osm_id && <> Hoje ({DIAS_SEM[agora.getDay()]}) seu melhor histórico é em <b className="text-foreground">{nomeDoSinal({ vias: meuHoje.vias, osm_id: meuHoje.osm_id })}</b>.</>}
           </p>
@@ -243,7 +243,7 @@ function SpotFinderTela() {
       )}
 
       {!loading && center && sinais.length > 0 && (
-        <div>
+        <div className="isolate" /* the map library uses z-index up to 1000: without this it draws over the bottom bar */>
           <SpotMap
             center={center}
             spots={[
