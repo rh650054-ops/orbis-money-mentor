@@ -16,7 +16,8 @@ select t.pix(:'ca', t.hora(3, '10:00'), 100, 'CLIENTE DOMINGO');
 insert into public.premio_fechamento (tipo, inicio, fim, user_id, posicao, valor, dias, verificado, leva_premio, congelado_em, status, homologado_em)
 values ('semana', t.dia(9), t.dia(3), :'a', 1, 100, 1, true, true, now() - interval '1 day', 'homologado', now() - interval '1 day');
 insert into public.ranking_dia_cache (user_id, dia, valor, pelo_banco, atualizado_em) values (:'a', t.dia(3), 100, true, now() - interval '2 days');
-insert into public.leaderboard_stats (user_id, mes_referencia, faturamento_total_mes) values (:'a', to_char(t.dia(3), 'YYYY-MM'), 100);
+insert into public.leaderboard_stats (user_id, mes_referencia, faturamento_total_mes) values (:'a', to_char(t.dia(3), 'YYYY-MM'), 100)
+on conflict (user_id, mes_referencia) do update set faturamento_total_mes = excluded.faturamento_total_mes;  -- since 02/01/2027 the sale itself creates the row
 select (public.financeiro_periodo_de(:'a', t.dia(9), t.dia(0)) ->> 'faturamento')::numeric as fat_antes \gset
 
 -- before Maria pays: the bank saw 100 of the 150, so 50 is "faltou"
