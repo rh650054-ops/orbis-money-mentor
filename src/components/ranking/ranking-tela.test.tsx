@@ -105,6 +105,13 @@ describe("who already sold", () => {
     expect(antes(x1, screen.getByText("LIGA DIAMANTE"))).toBe(true);
     expect(screen.queryByText("PRÓXIMO ALVO · ENTRADA")).toBeNull();
   });
+  it("the list arrives before the person's own numbers: no blink of the entrada card", async () => {
+    tudo.eu = null;
+    abrir();
+    expect(await screen.findByText("PÓDIO DO MÊS")).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByText("PRÓXIMO ALVO · ENTRADA")).toBeNull();
+  });
   it("the iPhone has no X1", async () => {
     tudo.x1 = false;
     abrir();
