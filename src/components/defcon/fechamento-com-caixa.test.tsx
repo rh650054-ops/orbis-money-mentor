@@ -34,14 +34,18 @@ function montar({ quick = true, caixa = true, banco = true }: { quick?: boolean;
 const finalizar = () => fireEvent.click(screen.getByRole("button", { name: /finalizar/i }));
 const caixaNaTela = () => screen.findByRole("region", { name: "Contagem da caixa" });
 
-describe("closing: the cash and the box on one screen", () => {
+describe("closing: the payment as always, then the box", () => {
   beforeEach(() => { salvar.mockClear(); sair.mockClear(); contou.mockClear(); localStorage.clear(); Element.prototype.scrollIntoView = vi.fn(); });
+  const depois = (a: Element, b: Element) => expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-  it("asks 1 de 2 the cash and 2 de 2 the box, in this order; each answer is saved on its own", async () => {
+  it("the start stays as today (Pix, card, cash, Caiu no bolso) and the box comes after; each is saved on its own", async () => {
     montar();
     const box = await caixaNaTela();
-    const um = await screen.findByText("1 de 2 · Dinheiro"), dois = screen.getByText("2 de 2 · Caixa");
-    expect(um.compareDocumentPosition(dois) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await screen.findByText("o que caiu no banco");
+    depois(screen.getByText("o que caiu no banco"), screen.getByLabelText("Dinheiro"));
+    depois(screen.getByLabelText("Dinheiro"), screen.getByText("Caiu no bolso"));
+    depois(screen.getByText("Caiu no bolso"), box);
+    expect(screen.queryByText(/de 2 ·|Quanto você recebeu em dinheiro/)).toBeNull();
     fireEvent.change(within(box).getByRole("textbox", { name: "Voltaram Maracujá" }), { target: { value: "7" } });
     fireEvent.change(within(box).getByRole("textbox", { name: "Voltaram Morango" }), { target: { value: "9" } });
     fireEvent.click(within(box).getByRole("button", { name: "Dar baixa no estoque" }));
@@ -49,7 +53,7 @@ describe("closing: the cash and the box on one screen", () => {
     expect(contou.mock.calls[0]![0].p_itens).toEqual([expect.objectContaining({ product_id: "mara", voltou: 7 }), expect.objectContaining({ product_id: "mora", voltou: 9 })]);
     expect(salvar).not.toHaveBeenCalled();   // the box never touches the money
 
-    fireEvent.change(within(document.getElementById("passo-dinheiro")!).getByRole("textbox"), { target: { value: "3000" } });
+    fireEvent.change(screen.getByLabelText("Dinheiro"), { target: { value: "3000" } });
     finalizar();
     await waitFor(() => expect(sair).toHaveBeenCalled());
     expect(salvar).toHaveBeenLastCalledWith(30, 0, 50);
@@ -58,30 +62,16 @@ describe("closing: the cash and the box on one screen", () => {
   it("the box not counted never holds the day: with the cash answered, it closes", async () => {
     montar();
     await caixaNaTela();
-    fireEvent.click(await screen.findByRole("button", { name: "Não teve dinheiro" }));
+    await screen.findByText("o que caiu no banco");
+    fireEvent.change(screen.getByLabelText("Dinheiro"), { target: { value: "3000" } });
     finalizar();
     await waitFor(() => expect(sair).toHaveBeenCalled());
     expect(contou).not.toHaveBeenCalled();
   });
 
-  it("no VANT Quick sale: the cash field as always, and the box alone, with no number", async () => {
-    montar({ quick: false, banco: false });
-    await caixaNaTela();
-    expect(screen.queryByText("Quanto você recebeu em dinheiro?")).toBeNull();
-    expect(screen.queryByText(/de 2 ·/)).toBeNull();
-  });
-
-  it("no load in the morning: only the cash, with no number and no box", async () => {
-    montar({ caixa: false });
-    expect(await screen.findByText("Quanto você recebeu em dinheiro?")).toBeInTheDocument();
-    expect(screen.queryByText(/de 2 ·/)).toBeNull();
+  it("no load in the morning: no box, and the rest is the same", async () => {
+    montar({ caixa: false, banco: false });
+    await waitFor(() => expect(screen.getByText(/Falta dizer .*80,00/)).toBeInTheDocument());
     expect(screen.queryByRole("region", { name: "Contagem da caixa" })).toBeNull();
-  });
-
-  it("no bank: the first step is the three forms, then the box", async () => {
-    montar({ banco: false });
-    await caixaNaTela();
-    expect(await screen.findByText("1 de 2 · Como recebeu")).toBeInTheDocument();
-    expect(screen.getByText("2 de 2 · Caixa")).toBeInTheDocument();
   });
 });

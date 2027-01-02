@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contaDasFormas, contaDoDinheiro, somaDinheiroMarcado, somaSemForma } from "./conta";
+import { contaDasFormas, contaDoDinheiro, somaSemForma } from "./conta";
 
 const dia = [
   { amount: 30, method: "pix", forma_aberta: true }, { amount: "15.5", method: "pix", forma_aberta: true },
@@ -7,9 +7,8 @@ const dia = [
 ];
 
 describe("the day of who sells by VANT Quick", () => {
-  it("splits what has no form from the cash chosen in the app", () => {
+  it("adds up only what has no form", () => {
     expect(somaSemForma(dia)).toBe(45.5);
-    expect(somaDinheiroMarcado(dia)).toBe(25);
   });
   it("a day launched only in the app, or a database without the column, has nothing open", () => {
     expect(somaSemForma([{ amount: 10, method: "dinheiro" }, { amount: 20, method: "pix" }])).toBe(0);

@@ -9,9 +9,9 @@ import { avisar } from "@/shared/lib/avisar";
 import { getBrazilDate, getBrazilDateLabel, getBrazilDateDaysAgo } from "@/shared/lib/date-utils";
 import { SobrouHoje } from "@/features/objetivo-lucro";
 import { FechamentoDoDia, argsDoFechamento, semRespostas, useFechamentoCustos, useSalvarFechamentoCustos, type Respostas } from "@/features/fechamento-custos";
-import { ContagemDoDiaCard, sobrouPorProduto, temCaixa, useContagemDoDia } from "@/features/contagem-do-dia";
+import { ContagemDoDiaCard, sobrouPorProduto, useContagemDoDia } from "@/features/contagem-do-dia";
 import { SobrouHojeNoBolso } from "@/features/comeco";
-import { PassoDinheiro, PassoFormas, PassosDoFechamento, contaDasFormas, somaDinheiroMarcado, somaSemForma, useBancoSemLeitura, type Formas } from "@/features/fechamento-dinheiro";
+import { AvisoRecebimento, contaDasFormas, contaDoDinheiro, somaSemForma, useBancoSemLeitura, type Formas } from "@/features/fechamento-dinheiro";
 import { OfertaDoDia } from "@/components/jornada/OfertaDoDia";
 import { useMarcarPasso } from "@/components/jornada/useJornada";
 import jsPDF from "jspdf";
@@ -138,7 +138,6 @@ export function DefconEndScreen({
   const [respFech, setRespFech] = useState<Respostas>(semRespostas);
   const [diaDaCaixa] = useState(getBrazilDate);   // does not change if midnight passes with the screen open
   const qCaixa = useContagemDoDia(userId ?? undefined, diaDaCaixa);
-  const caixa = qCaixa.data;
   const salvarFech = useSalvarFechamentoCustos();
   // reopened day (one more hour): read the costs and the box again when the screen comes back
   useEffect(() => { if (userId) { void qFech.refetch(); void qCaixa.refetch(); } }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -599,7 +598,6 @@ export function DefconEndScreen({
   // bank, the three are (Pix, card, cash) and nothing is guessed: what was marked in the app comes filled and
   // the rest shows as still to be said. A day launched only in the app stays exactly as it was (semForma = 0).
   const semForma = useMemo(() => somaSemForma(daySales), [daySales]);
-  const marcado = useMemo(() => Math.max(0, somaDinheiroMarcado(daySales) - totalTips), [daySales, totalTips]);
   const [pedindoDinheiro, setPedindoDinheiro] = useState(false);
   const [disse, setDisse] = useState(false);
   const [naoPagaram, setNaoPagaram] = useState(false);   // no bank: "what is missing was not paid"
@@ -625,6 +623,8 @@ export function DefconEndScreen({
   const pixLancado = Math.max(0, Math.round((totalSold - dinheiroNum - cartaoNum) * 100) / 100);
   const pixNum = travado ? pixLancado : (parseFloat(pix) || 0);
   const totalRecebido = pixNum + cartaoNum + dinheiroNum;
+  const daConta = contaDasFormas(totalSold, formas), doBanco = contaDoDinheiro({ vendeu: totalSold, dinheiro: dinheiroNum, cartao: cartaoNum, caiu: pixBanco.pix + cartaoNum });
+  const avisos = travado ? { passou: doBanco.passou, sobra: dinheiroNum > 0 ? doBanco.sobra : 0, falta: 0 } : { passou: daConta.passou, sobra: 0, falta: daConta.falta };
   // Meio centavo de margem: 10,70 + 5,60 dá 16,299999999999997 em ponto
   // flutuante. Sem isso o app inventava um calote de R$ 0,000000000000004,
   // nunca mostrava "100% recebido" e ainda travava o fechamento do dia.
@@ -1190,20 +1190,21 @@ export function DefconEndScreen({
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-bold text-foreground">Pix</p>
                   <p className="text-[11px] text-success font-semibold flex items-center gap-1 truncate">
-                    <Lock className="w-3 h-3 shrink-0" /> o que caiu no banco{/* 06/11: qtd also counts the maquininha, so it only shows when there is none (Rick saw "3 entradas" for 2 Pix) */}{pixBanco.maquininha > 0 ? "" : ` · ${pixBanco.qtd} ${pixBanco.qtd === 1 ? "entrada" : "entradas"}`}
+                    <Lock className="w-3 h-3 shrink-0" /> o que caiu no banco
                   </p>
                   {/* 17/10 21:28 (Rick): só a hora que o banco foi lido. Sem "lançado", sem "ao vivo", sem aviso de banco lento. */}
                   <p className="text-[10.5px] text-muted-foreground flex items-center gap-1 truncate">
                     {lendoBanco
                       ? <><RefreshCw className="w-3 h-3 shrink-0 animate-spin" /> conferindo o banco agora…</>
-                      : pixBanco.ultimaSync ? `banco lido ${horaDaLeitura(pixBanco.ultimaSync)}` : null}
+                      : pixBanco.ultimaSync ? `banco lido ${horaDaLeitura(pixBanco.ultimaSync)}${pixBanco.maquininha > 0 ? "" : ` · ${pixBanco.qtd} ${pixBanco.qtd === 1 ? "entrada" : "entradas"}`}` : null}{/* 06/11: qtd also counts the maquininha, so it only shows when there is none. 02/01: in this line, it was cut in the one above */}
                   </p>
                 </div>
                 <span className={`text-base font-black tabular-nums ${pixDoBancoNoDia.entra > 0 ? "text-success" : "text-muted-foreground"}`}>{formatCurrency(pixDoBancoNoDia.entra)}</span>
               </div>
             ) : (
               <>
-                {!tresFormas && <PaymentInput iconSrc={pixLogo} label="Pix" value={pix} onChange={(v) => { setMexeu(true); setPix(v); }} accent="text-muted-foreground" />}
+                {bancoSemLeitura && <p className="text-xs text-muted-foreground px-1">Seu banco não foi lido hoje. Ponha o Pix e o cartão.</p>}
+                <PaymentInput iconSrc={pixLogo} label="Pix" value={pix} onChange={(v) => { setMexeu(true); setNaoPagaram(false); setPix(v); }} accent="text-muted-foreground" />
                 {/* banco ligado sem trava (sócios, 09/10): o banco só informa, o lançado vale */}
                 {pixBanco.temBanco && (!bancoSemLeitura || pixBanco.total > 0) && (
                   <p className="text-[11px] text-muted-foreground px-1 leading-relaxed">
@@ -1230,33 +1231,15 @@ export function DefconEndScreen({
                 </div>
                 <span className="text-base font-black text-success tabular-nums">{formatCurrency(cartaoNum)}</span>
               </div>
-            ) : !tresFormas && (
-              <PaymentInput emoji="💳" label="Cartão" value={cartao} onChange={(v) => { setMexeu(true); setCartao(v); }} accent="text-muted-foreground" />
+            ) : (
+              <PaymentInput emoji="💳" label="Cartão" value={cartao} onChange={(v) => { setMexeu(true); setNaoPagaram(false); setCartao(v); }} accent="text-muted-foreground" />
             )}
-            {semForma <= 0 && (
-              <PaymentInput emoji="💵" label="Dinheiro" value={dinheiro} onChange={(v) => { setMexeu(true); setDinheiro(v); }} accent="text-muted-foreground" />
+            <PaymentInput id="passo-dinheiro" emoji="💵" label="Dinheiro" falta={faltaDizer && (travado || (pedindoDinheiro && !dinheiroNum))} value={dinheiro}
+              onChange={(v) => { setMexeu(true); setNaoPagaram(false); setDisse(v !== ""); setDinheiro(v); }} accent="text-muted-foreground" />
+            {semForma > 0 && (
+              <AvisoRecebimento {...avisos} soDinheiro={travado} pedindo={pedindoDinheiro && faltaDizer}
+                onNada={() => { setMexeu(true); if (travado) { setDisse(true); setDinheiro("0"); } else setNaoPagaram(true); }} onDepois={() => void handleFinalize(true)} />
             )}
-            {/* 02/01/2027: how it was paid (only with VANT Quick sales), then the box: what came back of each flavour settles
-                the stock. The box never holds "Finalizar". */}
-            <PassosDoFechamento passos={[tresFormas ? {
-              id: "formas", titulo: "Como recebeu",
-              conteudo: (
-                <PassoFormas vendeu={totalSold} formas={formas} preenchido={totalSold - semForma > 0.004} bancoSemLeitura={bancoSemLeitura} pedindo={pedindoDinheiro} naoPagaram={naoPagaram}
-                  onFormas={(f) => { setMexeu(true); setNaoPagaram(false); setPix(String(f.pix || "")); setCartao(String(f.cartao || "")); setDinheiro(String(f.dinheiro || "")); }}
-                  onNaoPagaram={() => { setMexeu(true); setNaoPagaram(true); }} onDepois={() => void handleFinalize(true)} />
-              ),
-            } : semForma > 0 && {
-              id: "dinheiro", titulo: "Dinheiro",
-              conteudo: (
-                <PassoDinheiro vendeu={totalSold} cartao={cartaoNum} valor={dinheiroNum} respondeu={!faltaDizer} marcado={marcado} gorjeta={totalTips}
-                  caiu={pixDoBancoNoDia.entra + cartaoNum}
-                  pedindo={pedindoDinheiro} onValor={(v) => { setMexeu(true); setDisse(true); setDinheiro(String(v)); }} onDepois={() => void handleFinalize(true)} />
-              ),
-            }, !!userId && temCaixa(caixa) && {
-              id: "mercadoria", titulo: "Caixa",
-              // the cost step of the same screen ("Quantas sobraram?") comes already answered
-              conteudo: <ContagemDoDiaCard userId={userId} dia={diaDaCaixa} onSalvo={(itens) => setRespFech((r) => ({ ...r, sobraram: sobrouPorProduto(itens) }))} />,
-            }]} />
 
             {/* CAIU NO BOLSO — o mesmo bloco do Financeiro (Rick, 17/10 21:29): vendido,
                 verde = o que caiu, vermelho = o que não caiu. Com banco, "caiu" é o que o
@@ -1264,6 +1247,9 @@ export function DefconEndScreen({
             {(totalSold > 0 || recebidoNaTela > 0) && (
               <CaiuNoBolso vendido={totalSold} caiu={recebidoNaTela} rotuloFaltou={faltaDizer ? "Falta dizer" : travado ? "Falta cair" : "Faltou cair"} compacto />
             )}
+            {/* 02/01/2027: the box, after what he already knows: what came back of each flavour settles the stock. It never
+                holds "Finalizar", and the cost below ("Quantas sobraram?") comes already answered. */}
+            {userId && <ContagemDoDiaCard userId={userId} dia={diaDaCaixa} onSalvo={(itens) => setRespFech((r) => ({ ...r, sobraram: sobrouPorProduto(itens) }))} />}
             {/* SOBROU PRA VOCÊ (Rick, 29/10): o que é dele de verdade; sem custo cadastrado vira
                 "R$ ?" com o cadastro de 1 minuto ali mesmo */}
             {totalSold > 0 && (fech
@@ -1690,6 +1676,9 @@ function ReportRow({ label, value, valueClass = "text-foreground" }: { label: st
 }
 
 interface PaymentInputProps {
+  id?: string;
+  /** nothing typed yet and the day needs it: gold border and "falta pôr", on the same row */
+  falta?: boolean;
   emoji?: string;
   iconSrc?: string;
   label: string;
@@ -1698,13 +1687,13 @@ interface PaymentInputProps {
   accent: string;
 }
 
-function PaymentInput({ emoji, iconSrc, label, value, onChange, accent }: PaymentInputProps) {
+function PaymentInput({ emoji, iconSrc, label, value, onChange, accent, id, falta }: PaymentInputProps) {
   const hasIcon = !!emoji || !!iconSrc;
   // Máscara BR ao vivo (estilo banco): digita só números, 2 últimos são centavos.
   const num = parseFloat(value) || 0;
   const display = num ? num.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
   return (
-    <div className="relative h-11 rounded-lg bg-card border border-border focus-within:border-muted-foreground transition-colors">
+    <div id={id} className={`relative h-11 rounded-lg bg-card border ${falta ? "border-primary" : "border-border"} focus-within:border-muted-foreground transition-colors scroll-mt-24`}>
       {iconSrc ? (
         <img
           src={iconSrc}
@@ -1716,8 +1705,8 @@ function PaymentInput({ emoji, iconSrc, label, value, onChange, accent }: Paymen
           {emoji}
         </span>
       ) : null}
-      <span className={`absolute ${hasIcon ? 'left-10' : 'left-3'} top-1/2 -translate-y-1/2 text-xs font-medium ${accent}`}>
-        {label}
+      <span className={`absolute ${hasIcon ? 'left-10' : 'left-3'} top-1/2 -translate-y-1/2 text-xs font-medium pointer-events-none ${accent}`}>
+        {label}{falta && <span className="text-primary font-semibold"> · falta pôr</span>}
       </span>
       <span className="absolute right-[72px] top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
         R$
@@ -1731,6 +1720,7 @@ function PaymentInput({ emoji, iconSrc, label, value, onChange, accent }: Paymen
           onChange(d ? String(parseInt(d, 10) / 100) : "");
         }}
         placeholder="0,00"
+        aria-label={label}
         className="w-full h-full bg-transparent text-right text-base font-bold text-foreground pr-3 pl-28 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded placeholder:text-muted-foreground"
       />
     </div>

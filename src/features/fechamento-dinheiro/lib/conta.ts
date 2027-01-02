@@ -10,10 +10,6 @@ export interface VendaDoDia { amount?: number | string | null; method?: string |
 export const somaSemForma = (vendas: VendaDoDia[]) =>
   emCentavos(vendas.reduce((t, v) => t + (v.forma_aberta ? Number(v.amount) || 0 : 0), 0));
 
-/** Cash already chosen sale by sale in the app (a tip is cash too). */
-export const somaDinheiroMarcado = (vendas: VendaDoDia[]) =>
-  emCentavos(vendas.reduce((t, v) => t + (!v.forma_aberta && ["dinheiro", "gorjeta"].includes(v.method ?? "dinheiro") ? Number(v.amount) || 0 : 0), 0));
-
 export interface ContaDoDinheiro {
   /** what the bank showed (Pix + card machine) */
   caiu: number;
