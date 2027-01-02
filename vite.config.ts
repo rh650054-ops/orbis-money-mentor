@@ -18,6 +18,7 @@ export default defineConfig(({ mode }) => {
     define: { "import.meta.env.VITE_ALVO": JSON.stringify(IOS ? "ios" : "") },
     build: {
       outDir: 'dist',
+      rollupOptions: { input: { main: 'index.html', teste: 'teste-sinal.html', galeria: 'galeria-sinal.html' } },
     },
     server: {
       host: "::",
