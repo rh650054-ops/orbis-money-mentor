@@ -7,10 +7,10 @@ type P = [nome: string, total: number, foto: string, verificado: boolean, minuto
 const TOPO: P[] = [["Nina Faria", 21350, "nina", true, 300], ["Otávio Ramos", 16720, "", false, 90], ["Tito Lemos", 14110, "tito", true, 45]];
 const MEIO: P[] = [["Jade Prado", 12980, "", true, 600], ["Ravi Costa", 12640, "ravi", true, 0], ["Cora Viana", 12310, "cora", false, 26], ["Ícaro Nunes", 11870, "", true, 120], ["Lia Teles", 11420, "lia", false, 31], ["Samuel Kato", 10990, "", false, 2880], ["Maitê Gomes", 10560, "maite", true, 240]];
 const NOMES = ["Bela Moura", "Caio Reis", "Duna Alves", "Enzo Brito", "Flora Dias", "Guto Lins", "Hana Sato", "Ivo Matos", "Joana Pires", "Kléber Luz"];
-const RESTO: P[] = Array.from({ length: 60 }, (_, i) => [NOMES[i % 10]!, Math.round(10100 - i * 165 + (i % 3) * 20), "", i % 2 === 0, 60 * (i + 1)] as P);
-RESTO[11] = ["Edu", 8390, "edu", false, 180];
+const RESTO: P[] = Array.from({ length: 60 }, (_, i) => [NOMES[i % 10]!, Math.round(10100 * (1 - i / 61) ** 1.6), "", i % 2 === 0, 60 * (i + 1)] as P);
+RESTO[11] = ["Edu", 7420, "edu", false, 180];
 const DIA2: P[] = [["Nina Faria", 1180, "nina", true, 300], ["Otávio Ramos", 1090, "", false, 90], ["Tito Lemos", 440, "tito", false, 45], ["Jade Prado", 260, "", false, 5], ["Ravi Costa", 210, "ravi", true, 25], ["Samuel Kato", 120, "", false, 960], ["Lia Teles", 48, "lia", false, 0]];
-const MEU: P = ["Léo Alves", estado === "lider" ? 22100 : 7960, "leo", true, 2];
+const MEU: P = ["Léo Alves", estado === "lider" ? 22100 : 7160, "leo", true, 2];
 const gente: P[] = estado === "vazio" ? [] : estado === "sem" || estado === "oculto" ? DIA2 : [...TOPO, ...MEIO, ...RESTO];
 const linhas = (estado === "vendeu" || estado === "lider" ? [...gente, MEU] : gente).map(([nome, total, foto, verificado, min], i) => ({
   id: `l${i}`, user_id: nome === "Léo Alves" ? EU : `u${i}`, nome_usuario: nome, nickname: nome, avatar_url: foto ? `/avatares/teste${foto}.svg` : null, mes_referencia: "2027-01",
