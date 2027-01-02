@@ -148,9 +148,11 @@ describe("photo, shield and dot", () => {
     expect(nome("Nina F\\.")).toHaveTextContent("no DEFCON");
     expect(nome("Otávio R\\.")).toHaveTextContent("ativo há 5h");
     expect(nome("Tito L\\.")).not.toHaveTextContent(/DEFCON|ativo/);
-    expect(nome("Jade P\\.")).toHaveTextContent("ativo há 26 min · DIAMANTE");
-    expect(nome("Ravi C\\.")).toHaveTextContent("no DEFCON · DIAMANTE");
-    expect(nome("Samuel K\\.")).toHaveTextContent("ativo há 2d · DIAMANTE");
+    expect(nome("Jade P\\.")).toHaveTextContent("ativo há 26 min");
+    expect(nome("Ravi C\\.")).toHaveTextContent("no DEFCON");
+    expect(nome("Samuel K\\.")).toHaveTextContent("ativo há 2d");
+    // the divider above names the league; each line does not repeat it
+    expect(nome("Jade P\\.")).not.toHaveTextContent("DIAMANTE");
     // Lia is the target and the last of the list: both places say it
     expect(screen.getAllByText("ativo há 12 min")).toHaveLength(2);
   });
